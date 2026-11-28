@@ -6,23 +6,23 @@ using TapedLoaded.Domain.Rewards;
 
 namespace TapedLoaded.Content
 {
-    /// <summary>집 안의 벌레들과 보스 셋(고양이, 로봇청소기, 여왕 바퀴벌레).</summary>
+    /// <summary>고장 나서 폭주한 집 안 기계들과 보스 셋(로봇 경비견, 로봇청소기, 3D 프린터). 부수면 잡동사니가 떨어진다.</summary>
     public sealed class BuiltInEnemies
     {
         public BuiltInEnemies()
         {
-            // 일반 적은 행동이 저마다 다르다(R-30). 바퀴벌레는 지그재그로 달려들고, 파리는 빙빙 돌며 다가오고,
-            // 거미는 거리를 두고 거미줄을 뱉고, 쥐며느리는 웅크렸다가 굴러 온다.
-            Cockroach = new EnemyDefinition("cockroach", "바퀴벌레", "#8B5A2B",
+            // 일반 적은 행동이 저마다 다르다(R-30). 미니 청소봇은 이리저리 내달리다 멈칫하고, 드론은 물결치듯 날아오고,
+            // 경비 로봇은 거리를 두고 조준한 뒤 쏘고, 쇠공 로봇은 몸을 말고 충전했다가 굴러 온다.
+            MiniCleaner = new EnemyDefinition("mini_cleaner", "미니 청소봇", "#8FA5B5",
                 maxHealth: 10f, moveSpeed: 3.0f, radius: 0.32f, contactDamage: 6f, junkValue: 1,
                 behavior: new ScurryBehavior());
-            Fly = new EnemyDefinition("fly", "파리", "#9AA5B1",
+            Drone = new EnemyDefinition("drone", "드론", "#7DBB6E",
                 maxHealth: 6f, moveSpeed: 4.0f, radius: 0.25f, contactDamage: 4f, junkValue: 1,
                 behavior: new WeaveBehavior());
-            Spider = new EnemyDefinition("spider", "거미", "#7A7A7A",
+            SecurityBot = new EnemyDefinition("security_bot", "경비 로봇", "#C08850",
                 maxHealth: 26f, moveSpeed: 2.2f, radius: 0.45f, contactDamage: 10f, junkValue: 2,
-                behavior: new SpitterBehavior());
-            PillBug = new EnemyDefinition("pill_bug", "쥐며느리", "#6C7A89",
+                behavior: new ShooterBehavior());
+            BallBot = new EnemyDefinition("ball_bot", "쇠공 로봇", "#9C8AA8",
                 maxHealth: 60f, moveSpeed: 1.4f, radius: 0.55f, contactDamage: 14f, junkValue: 4,
                 behavior: new ChargerBehavior());
             DustBunny = new EnemyDefinition("dust_bunny", "먼지 뭉치", "#B9B2A8",
@@ -30,7 +30,7 @@ namespace TapedLoaded.Content
                 behavior: new WeaveBehavior(amplitudeDegrees: 40f, cyclesPerSecond: 1.1f));
 
             // 보스 셋. 마지막 스테이지에서 하나가 무작위로 나온다.
-            Cat = new EnemyDefinition("cat", "고양이", "#F2994A",
+            RobotDog = new EnemyDefinition("robot_dog", "로봇 경비견", "#E08A3C",
                 maxHealth: 1500f, moveSpeed: 2.0f, radius: 1.3f, contactDamage: 25f, junkValue: 40,
                 behavior: new ChargerBehavior(triggerDistance: 10f, windUpSeconds: 0.6f, chargeSpeedMultiplier: 4.2f,
                     chargeSeconds: 0.6f, restSeconds: 0.5f, cooldownSeconds: 2.2f),
@@ -39,28 +39,28 @@ namespace TapedLoaded.Content
                 maxHealth: 1400f, moveSpeed: 3.4f, radius: 1.2f, contactDamage: 22f, junkValue: 40,
                 behavior: new BouncerBehavior(minion: DustBunny, minionsPerSuction: 4),
                 isBoss: true);
-            QueenRoach = new EnemyDefinition("queen_roach", "여왕 바퀴벌레", "#7A4A22",
+            Printer = new EnemyDefinition("printer_3d", "3D 프린터", "#7A68A6",
                 maxHealth: 1300f, moveSpeed: 1.6f, radius: 1.25f, contactDamage: 20f, junkValue: 40,
-                behavior: new BroodBehavior(brood: Cockroach),
+                behavior: new SummonerBehavior(minion: MiniCleaner),
                 isBoss: true);
         }
 
-        public EnemyDefinition Cockroach { get; }
+        public EnemyDefinition MiniCleaner { get; }
 
-        public EnemyDefinition Fly { get; }
+        public EnemyDefinition Drone { get; }
 
-        public EnemyDefinition Spider { get; }
+        public EnemyDefinition SecurityBot { get; }
 
-        public EnemyDefinition PillBug { get; }
+        public EnemyDefinition BallBot { get; }
 
         /// <summary>로봇청소기가 흡입을 마치면 뱉어 내는 작은 적.</summary>
         public EnemyDefinition DustBunny { get; }
 
-        public EnemyDefinition Cat { get; }
+        public EnemyDefinition RobotDog { get; }
 
         public EnemyDefinition RobotVacuum { get; }
 
-        public EnemyDefinition QueenRoach { get; }
+        public EnemyDefinition Printer { get; }
     }
 
     /// <summary>방 구성. 방마다 잘 나오는 부품을 다르게 해서 방 고르기가 빌드 선택이 되게 한다.</summary>
@@ -81,9 +81,9 @@ namespace TapedLoaded.Content
                     new LootEntry(parts.DuctTape, 0.3f),
                     new LootEntry(parts.BlenderBlade, 0.5f)),
                 Spawns(0.9f, 1, 3,
-                    new SpawnEntry(enemies.Cockroach, 5f),
-                    new SpawnEntry(enemies.Fly, 3f),
-                    new SpawnEntry(enemies.Spider, 1f)),
+                    new SpawnEntry(enemies.MiniCleaner, 5f),
+                    new SpawnEntry(enemies.Drone, 3f),
+                    new SpawnEntry(enemies.SecurityBot, 1f)),
                 floorColorHex: "#3D2B22"),
 
             new RoomDefinition("bathroom", "욕실", "샤워기 헤드·헤어드라이어·면도날·뚫어뻥이 잘 나와요.", RoomKind.Combat,
@@ -98,9 +98,9 @@ namespace TapedLoaded.Content
                     new LootEntry(parts.OilCan, 0.4f),
                     new LootEntry(parts.Plunger, 1f)),
                 Spawns(0.85f, 1, 3,
-                    new SpawnEntry(enemies.Fly, 4f),
-                    new SpawnEntry(enemies.Cockroach, 3f),
-                    new SpawnEntry(enemies.Spider, 1.5f)),
+                    new SpawnEntry(enemies.Drone, 4f),
+                    new SpawnEntry(enemies.MiniCleaner, 3f),
+                    new SpawnEntry(enemies.SecurityBot, 1.5f)),
                 floorColorHex: "#203238"),
 
             new RoomDefinition("garage", "차고", "건전지·구리선·부탄가스·스프링이 잘 나와요.", RoomKind.Combat,
@@ -116,9 +116,9 @@ namespace TapedLoaded.Content
                     new LootEntry(parts.PowerDrill, 0.5f),
                     new LootEntry(parts.CarBattery, 0.5f)),
                 Spawns(1.0f, 1, 3,
-                    new SpawnEntry(enemies.Spider, 3f),
-                    new SpawnEntry(enemies.PillBug, 1.5f),
-                    new SpawnEntry(enemies.Cockroach, 2f)),
+                    new SpawnEntry(enemies.SecurityBot, 3f),
+                    new SpawnEntry(enemies.BallBot, 1.5f),
+                    new SpawnEntry(enemies.MiniCleaner, 2f)),
                 floorColorHex: "#2C2D2F"),
 
             new RoomDefinition("storage", "창고", "폭죽·풍선·주사위·컴퓨터 쿨러가 잘 나와요.", RoomKind.Combat,
@@ -136,10 +136,10 @@ namespace TapedLoaded.Content
                     new LootEntry(parts.ChewingGum, 0.5f),
                     new LootEntry(parts.RubberGrip, 0.5f)),
                 Spawns(1.0f, 1, 3,
-                    new SpawnEntry(enemies.Spider, 2f),
-                    new SpawnEntry(enemies.PillBug, 2f),
-                    new SpawnEntry(enemies.Cockroach, 2f),
-                    new SpawnEntry(enemies.Fly, 1f)),
+                    new SpawnEntry(enemies.SecurityBot, 2f),
+                    new SpawnEntry(enemies.BallBot, 2f),
+                    new SpawnEntry(enemies.MiniCleaner, 2f),
+                    new SpawnEntry(enemies.Drone, 1f)),
                 floorColorHex: "#302C1E"),
         };
 
@@ -150,30 +150,30 @@ namespace TapedLoaded.Content
         /// <summary>보스 방 셋. 마지막 스테이지에서 하나가 무작위로 나온다(R-17).</summary>
         public static IReadOnlyList<RoomDefinition> CreateBossRooms(BuiltInEnemies enemies) => new[]
         {
-            new RoomDefinition("living_room", "거실", "고양이가 기다리고 있어요. 웅크렸다가 덮쳐요.", RoomKind.Boss,
+            new RoomDefinition("living_room", "거실", "로봇 경비견이 지키고 있어요. 몸을 낮췄다가 덮쳐요.", RoomKind.Boss,
                 LootTable.Empty,
                 Spawns(2.0f, 1, 2,
-                    new SpawnEntry(enemies.Cockroach, 3f),
-                    new SpawnEntry(enemies.Fly, 2f),
-                    new SpawnEntry(enemies.Spider, 1f)),
-                enemies.Cat,
+                    new SpawnEntry(enemies.MiniCleaner, 3f),
+                    new SpawnEntry(enemies.Drone, 2f),
+                    new SpawnEntry(enemies.SecurityBot, 1f)),
+                enemies.RobotDog,
                 "#35222F"),
 
             new RoomDefinition("bedroom", "안방", "로봇청소기가 돌아다녀요. 벽에 튕기고, 멈추면 빨아들여요.", RoomKind.Boss,
                 LootTable.Empty,
                 Spawns(2.0f, 1, 2,
-                    new SpawnEntry(enemies.Fly, 2f),
-                    new SpawnEntry(enemies.Cockroach, 2f),
+                    new SpawnEntry(enemies.Drone, 2f),
+                    new SpawnEntry(enemies.MiniCleaner, 2f),
                     new SpawnEntry(enemies.DustBunny, 2f)),
                 enemies.RobotVacuum,
                 "#2B2F38"),
 
-            new RoomDefinition("utility_room", "다용도실", "여왕 바퀴벌레의 둥지예요. 새끼를 부르고 침을 뱉어요.", RoomKind.Boss,
+            new RoomDefinition("workshop", "작업실", "3D 프린터가 돌아가요. 미니 청소봇을 찍어 내고 녹은 플라스틱을 뿌려요.", RoomKind.Boss,
                 LootTable.Empty,
                 Spawns(2.4f, 1, 2,
-                    new SpawnEntry(enemies.Cockroach, 2f),
-                    new SpawnEntry(enemies.Spider, 1f)),
-                enemies.QueenRoach,
+                    new SpawnEntry(enemies.MiniCleaner, 2f),
+                    new SpawnEntry(enemies.SecurityBot, 1f)),
+                enemies.Printer,
                 "#2F2A1F"),
         };
 

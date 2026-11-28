@@ -118,7 +118,7 @@ namespace TapedLoaded.Domain.Combat
             EnemySteering.Toward(enemy, context, out _) * enemy.Definition.MoveSpeed;
     }
 
-    /// <summary>바퀴벌레: 플레이어 쪽으로 비스듬히 내달리다가 방향을 홱 틀고, 가끔 멈칫한다.</summary>
+    /// <summary>미니 청소봇: 플레이어 쪽으로 비스듬히 내달리다가 방향을 홱 틀고, 가끔 멈칫한다.</summary>
     public sealed class ScurryBehavior : IEnemyBehavior
     {
         private readonly float _maxAngle;
@@ -178,7 +178,7 @@ namespace TapedLoaded.Domain.Combat
         }
     }
 
-    /// <summary>파리: 플레이어를 향하되 좌우로 크게 흔들리며 빙빙 돌듯 다가온다. 느린 탄은 잘 안 맞는다.</summary>
+    /// <summary>드론: 플레이어를 향하되 좌우로 크게 흔들리며 물결치듯 다가온다. 느린 탄은 잘 안 맞는다.</summary>
     public sealed class WeaveBehavior : IEnemyBehavior
     {
         private const float TwoPi = 6.2831853f;
@@ -204,8 +204,8 @@ namespace TapedLoaded.Domain.Combat
         }
     }
 
-    /// <summary>거미: 거리를 두고 옆걸음질하다가, 멈춰서 조준(예고)한 뒤 거미줄 덩어리를 뱉는다.</summary>
-    public sealed class SpitterBehavior : IEnemyBehavior
+    /// <summary>경비 로봇: 거리를 두고 옆걸음질하다가, 멈춰서 조준(예고)한 뒤 쏜다. 여러 발이면 부채꼴로 쏜다.</summary>
+    public sealed class ShooterBehavior : IEnemyBehavior
     {
         private readonly float _preferredDistance;
         private readonly float _tolerance;
@@ -217,7 +217,7 @@ namespace TapedLoaded.Domain.Combat
         private readonly int _shotCount;
         private readonly float _spread;
 
-        public SpitterBehavior(
+        public ShooterBehavior(
             float preferredDistance = 6f,
             float tolerance = 1.5f,
             float attackIntervalSeconds = 2.8f,
@@ -279,7 +279,7 @@ namespace TapedLoaded.Domain.Combat
     }
 
     /// <summary>
-    /// 쥐며느리·고양이: 다가오다가 거리 안에 들어오면 멈춰서 웅크리고(예고), 한 방향으로 빠르게 굴러·덮쳐 온다. 끝나면 잠깐 쉰다.
+    /// 쇠공 로봇·로봇 경비견: 다가오다가 거리 안에 들어오면 멈춰서 몸을 낮추고(예고), 한 방향으로 빠르게 굴러·덮쳐 온다. 끝나면 잠깐 쉰다.
     /// 예고 마지막 구간에는 방향을 고정해서, 보고 옆으로 피할 수 있게 한다.
     /// </summary>
     public sealed class ChargerBehavior : IEnemyBehavior
@@ -501,17 +501,17 @@ namespace TapedLoaded.Domain.Combat
     }
 
     /// <summary>
-    /// 여왕 바퀴벌레(보스): 거리를 두고 천천히 맴돈다. 주기적으로 새끼 바퀴벌레를 부르고(고리 예고),
-    /// 침을 부채꼴로 뱉는다(선 예고). 둘이 겹치면 소환이 먼저다.
+    /// 3D 프린터(보스): 거리를 두고 천천히 맴돈다. 주기적으로 부하를 찍어 내고(고리 예고),
+    /// 녹은 플라스틱을 부채꼴로 뿌린다(선 예고). 둘이 겹치면 소환이 먼저다.
     /// </summary>
-    public sealed class BroodBehavior : IEnemyBehavior
+    public sealed class SummonerBehavior : IEnemyBehavior
     {
         private const int Move = 0;
         private const int SummonWindUp = 1;
         private const int VolleyWindUp = 2;
 
-        private readonly EnemyDefinition _brood;
-        private readonly int _broodCount;
+        private readonly EnemyDefinition _minion;
+        private readonly int _minionCount;
         private readonly float _summonInterval;
         private readonly float _volleyInterval;
         private readonly float _windUp;
@@ -522,9 +522,9 @@ namespace TapedLoaded.Domain.Combat
         private readonly float _shotRadius;
         private readonly float _preferredDistance;
 
-        public BroodBehavior(
-            EnemyDefinition brood,
-            int broodCount = 4,
+        public SummonerBehavior(
+            EnemyDefinition minion,
+            int minionCount = 4,
             float summonIntervalSeconds = 6f,
             float volleyIntervalSeconds = 3.5f,
             float windUpSeconds = 0.7f,
@@ -535,8 +535,8 @@ namespace TapedLoaded.Domain.Combat
             float shotRadius = 0.28f,
             float preferredDistance = 7f)
         {
-            _brood = brood ?? throw new ArgumentNullException(nameof(brood));
-            _broodCount = broodCount;
+            _minion = minion ?? throw new ArgumentNullException(nameof(minion));
+            _minionCount = minionCount;
             _summonInterval = summonIntervalSeconds;
             _volleyInterval = volleyIntervalSeconds;
             _windUp = Math.Max(0.01f, windUpSeconds);
@@ -566,7 +566,7 @@ namespace TapedLoaded.Domain.Combat
                     enemy.SetTelegraph(TelegraphKind.Ring, 1f - enemy.PhaseTimer / _windUp, enemy.Radius + 1.5f);
                     if (enemy.PhaseTimer <= 0f)
                     {
-                        EnemySteering.SpawnRing(enemy, context, _brood, _broodCount, 0.3f);
+                        EnemySteering.SpawnRing(enemy, context, _minion, _minionCount, 0.3f);
                         enemy.Phase = Move;
                         enemy.SecondaryTimer = _summonInterval;
                         enemy.ClearTelegraph();

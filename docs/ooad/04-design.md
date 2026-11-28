@@ -225,10 +225,10 @@ classDiagram
     class ChaseBehavior
     class ScurryBehavior
     class WeaveBehavior
-    class SpitterBehavior
+    class ShooterBehavior
     class ChargerBehavior
     class BouncerBehavior
-    class BroodBehavior
+    class SummonerBehavior
     class ArenaBounds {
         <<value>>
         +Contains(Vec2, float) bool
@@ -261,10 +261,10 @@ classDiagram
     IEnemyBehavior <|.. ChaseBehavior
     IEnemyBehavior <|.. ScurryBehavior
     IEnemyBehavior <|.. WeaveBehavior
-    IEnemyBehavior <|.. SpitterBehavior
+    IEnemyBehavior <|.. ShooterBehavior
     IEnemyBehavior <|.. ChargerBehavior
     IEnemyBehavior <|.. BouncerBehavior
-    IEnemyBehavior <|.. BroodBehavior
+    IEnemyBehavior <|.. SummonerBehavior
     GunMount --> Gun
     IHitTrigger <|.. ExplosionTrigger
     IHitTrigger <|.. ChainTrigger
@@ -659,7 +659,7 @@ sequenceDiagram
 3. `PartTextFormatter`에 `Register<OnHitPoisonEffect>(설명, 범위 설명)`으로 등록한다. 빠뜨리면 `ContentTests.EveryEffectType_HasADescription`이 실패한다.
 4. `BuiltInParts`에 부품을 추가하고 방 루트 테이블에 넣는다.
 
-### 새 적 행동 추가(예: 숨었다 튀어나오는 거미)
+### 새 적 행동 추가(예: 숨었다 튀어나오는 로봇)
 
 1. `Domain/Combat`에 `IEnemyBehavior` 구현을 만든다. `Begin`에서 타이머를 엇갈리게 하고, `Update`에서 단계(`Enemy.Phase`)와 타이머를 돌리며 가고 싶은 속도를 돌려준다. 공격 전에는 `SetTelegraph`로 예고한다.
 2. 공격은 `IEnemyContext`로만 한다(`FireEnemyShot`, `SpawnMinion`, `PullPlayer`). 새 공격이 필요하면 통로에 능력을 추가한다. 계약 변경이라 `CombatWorld`도 같이 바뀐다.
@@ -703,7 +703,7 @@ sequenceDiagram
 | R-22 밀치기 | `OnHitKnockbackEffect`, `KnockbackTrigger`, `CombatWorld.TakeKnockbackStep` | `CombatWorldTests.Knockback_PushesEnemyAlongTheShot` |
 | R-23 치명타 | `GunStat.CritChance/CritMultiplier`, `Projectile.MakeCritical`, `GunStats.ExpectedCritFactor` | `CombatWorldTests.CriticalHit_MultipliesDamage`, `GunBuildTests.Crit_*` |
 | R-29 방의 벽 | `ArenaBounds`, `CombatWorld`(이동·등장·탄), `CombatRenderer`(바닥·벽·카메라) | `EnemyBehaviorTests.Arena_*`, `Player_StaysInsideTheArena`, `Spawns_*`, `Projectile_VanishesAtTheWall`, `ContentTests.EveryRoom_HasItsOwnFloorColor` |
-| R-30 적 행동, 적 탄, 예고 | `IEnemyBehavior`, `IEnemyContext`, `*Behavior`, `EnemyShot`, `CombatWorld.UpdateEnemies/UpdateEnemyShots` | `EnemyBehaviorTests.Spitter_*`, `Charger_*`, `Bouncer_*`, `Brood_*`, `EveryBuiltInEnemy_*` |
+| R-30 적 행동, 적 탄, 예고 | `IEnemyBehavior`, `IEnemyContext`, `*Behavior`, `EnemyShot`, `CombatWorld.UpdateEnemies/UpdateEnemyShots` | `EnemyBehaviorTests.Shooter_*`, `Charger_*`, `Bouncer_*`, `Summoner_*`, `EveryBuiltInEnemy_*` |
 | R-28 예상 DPS | `GunBuild.EstimatedDps`, `DamageEstimate`, `IDamageEstimating`(`ExplosionTrigger`, `BurnTrigger`) | `GunBuildTests.EstimatedDps_*`, `TextFormattingTests.GunCard_ShowsDps_*` |
 | R-24 카드 분량, 붙이기 미리보기 | `PartTextFormatter.CreateCard`, `Gun.PreviewWith`, `GunTextFormatter.CreatePreview`, `RewardScreen` | `ContentTests.EveryPart_HasAtMostThreeEffectLines`, `TextFormattingTests.RangedLine_*`, `GunPreview_*`, `GunBuildTests.PreviewWith_*` |
 | R-26 부품별 희귀도, R-14 가격 | `PartDefinition.Rarity`, `BuiltInRarities`, `EconomyRules.PriceOf` | `GunBuildTests.Rarity_DoesNotScaleEffects`, `EffectRangeTests.RolledValue_IsAppliedAsIs`, `EconomyTests.Price_FollowsRarityMultiplier`, `ContentTests.EveryPart_HasACatalogRarity_*` |

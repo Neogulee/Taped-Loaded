@@ -240,7 +240,7 @@ namespace TapedLoaded.App.Models
             return new ResultViewModel
             {
                 Victory = victory,
-                Title = victory ? "고양이를 몰아냈다!" : "쓰러졌다…",
+                Title = victory ? "집을 되찾았다!" : "쓰러졌다…",
                 Lines = lines.ToArray(),
             };
         }

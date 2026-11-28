@@ -71,27 +71,27 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
-        public void Spitter_TelegraphsBeforeSpitting_AndItsShotHurtsThePlayer()
+        public void Shooter_TelegraphsBeforeFiring_AndItsShotHurtsThePlayer()
         {
-            // R-30: 거미는 멈춰서 조준(예고)한 뒤 뱉는다. 탄에 맞으면 체력이 준다.
+            // R-30: 경비 로봇은 멈춰서 조준(예고)한 뒤 쏜다. 탄에 맞으면 체력이 준다.
             CombatWorld world = World();
-            var behavior = new SpitterBehavior(preferredDistance: 5f, tolerance: 1f, attackIntervalSeconds: 0.5f,
+            var behavior = new ShooterBehavior(preferredDistance: 5f, tolerance: 1f, attackIntervalSeconds: 0.5f,
                 windUpSeconds: 0.3f, shotSpeed: 8f, shotDamage: 7f);
-            Enemy spider = world.SpawnEnemy(Def(behavior), new Vec2(5f, 0f));
+            Enemy guard = world.SpawnEnemy(Def(behavior), new Vec2(5f, 0f));
 
             bool sawTelegraph = false;
             bool sawShot = false;
             Assert.IsTrue(TestData.StepUntil(world, () =>
             {
-                sawTelegraph |= spider.TelegraphKind == TelegraphKind.Line;
+                sawTelegraph |= guard.TelegraphKind == TelegraphKind.Line;
                 sawShot |= world.EnemyShots.Count > 0;
                 return world.Player.Health < world.Player.MaxHealth;
             }, 600));
 
-            Assert.IsTrue(sawTelegraph, "뱉기 전에 예고한다");
+            Assert.IsTrue(sawTelegraph, "쏘기 전에 예고한다");
             Assert.IsTrue(sawShot);
             Assert.AreEqual(world.Player.MaxHealth - 7f, world.Player.Health, 1e-3f);
-            Assert.Less(Vec2.Distance(spider.Position, world.Player.Position), 6.5f, "선호 거리 근처에 머문다");
+            Assert.Less(Vec2.Distance(guard.Position, world.Player.Position), 6.5f, "선호 거리 근처에 머문다");
         }
 
         [Test]
@@ -143,11 +143,11 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
-        public void Brood_SummonsBrood_AndFiresAFan()
+        public void Summoner_SummonsMinions_AndFiresAFan()
         {
             CombatWorld world = World();
-            EnemyDefinition baby = TestData.Enemy(health: 5f, radius: 0.3f);
-            var behavior = new BroodBehavior(baby, broodCount: 3, summonIntervalSeconds: 0.5f, volleyIntervalSeconds: 0.4f,
+            EnemyDefinition minion = TestData.Enemy(health: 5f, radius: 0.3f);
+            var behavior = new SummonerBehavior(minion, minionCount: 3, summonIntervalSeconds: 0.5f, volleyIntervalSeconds: 0.4f,
                 windUpSeconds: 0.2f, volleyCount: 5, volleySpreadDegrees: 60f);
             world.SpawnEnemy(Def(behavior, speed: 0f, radius: 1f, boss: true), new Vec2(6f, 0f));
 
