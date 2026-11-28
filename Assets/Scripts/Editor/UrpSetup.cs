@@ -1,22 +1,32 @@
 using UnityEditor;
+using UnityEditor.PackageManager;
+using UnityEditor.PackageManager.Requests;
 using UnityEngine;
+#if TL_URP
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
+#endif
 
 namespace TapedLoaded.EditorTools
 {
     /// <summary>
-    /// 프로젝트를 URP(2D 렌더러)로 맞춘다. 파이프라인 에셋은 GUID가 박힌 YAML이라 손으로 쓰지 않고,
-    /// 처음 열 때 URP API로 만든다. 만들어진 에셋은 커밋해서 모두가 같은 것을 쓴다.
+    /// 프로젝트를 URP(2D 렌더러)로 맞춘다.
+    /// 1) URP 패키지가 없으면 Package Manager로 설치한다. 버전은 에디터가 고른다(코어 패키지라 에디터 버전에 고정).
+    /// 2) 설치되면(TL_URP 정의) 파이프라인 에셋과 2D 렌더러를 URP API로 만들어 지정한다.
+    /// URP가 없어도 이 파일은 컴파일된다. URP 코드는 TL_URP 안에만 있다.
     /// </summary>
     [InitializeOnLoad]
     public static class UrpSetup
     {
-        private const string ParentFolder = "Assets/_Project";
+        private const string PackageName = "com.unity.render-pipelines.universal";
+        private const string InstallTriedKey = "TapedLoaded.UrpInstallTried";
+        private const string ParentFolder = "Assets";
         private const string FolderName = "Settings";
         private const string Folder = ParentFolder + "/" + FolderName;
         private const string PipelinePath = Folder + "/TapedLoaded_URP.asset";
         private const string RendererPath = Folder + "/TapedLoaded_URP_2DRenderer.asset";
+
+        private static AddRequest _install;
 
         static UrpSetup()
         {
@@ -24,26 +34,64 @@ namespace TapedLoaded.EditorTools
             EditorApplication.delayCall += EnsureConfigured;
         }
 
-        /// <summary>렌더 파이프라인이 비어 있을 때만 URP를 넣는다. 이미 누가 정한 파이프라인은 건드리지 않는다.</summary>
+        /// <summary>URP가 없으면 설치하고, 렌더 파이프라인이 비어 있으면 URP를 넣는다. 이미 정해진 파이프라인은 건드리지 않는다.</summary>
         public static void EnsureConfigured()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+#if TL_URP
             if (GraphicsSettings.defaultRenderPipeline != null) return;
             Apply();
+#else
+            // 설치가 실패해도 리로드마다 다시 시도하지 않게 에디터 세션당 한 번만 자동으로 시도한다.
+            if (SessionState.GetBool(InstallTriedKey, false)) return;
+            SessionState.SetBool(InstallTriedKey, true);
+            RequestInstall();
+#endif
         }
 
         [MenuItem("Taped-Loaded/Setup URP", false, 20)]
         public static void ApplyFromMenu()
         {
+#if TL_URP
             Apply();
+#else
+            RequestInstall();
+#endif
         }
 
+        private static void RequestInstall()
+        {
+            if (_install != null) return;
+            Debug.Log("[Taped & Loaded] URP 패키지를 설치하고 있어요. 끝나면 스크립트를 다시 컴파일하고 URP를 켭니다.");
+            _install = Client.Add(PackageName);
+            EditorApplication.update += WatchInstall;
+        }
+
+        private static void WatchInstall()
+        {
+            if (_install == null || !_install.IsCompleted) return;
+            EditorApplication.update -= WatchInstall;
+
+            if (_install.Status == StatusCode.Success)
+            {
+                Debug.Log($"[Taped & Loaded] URP {_install.Result.version} 설치 완료.");
+            }
+            else
+            {
+                string reason = _install.Error != null ? _install.Error.message : "알 수 없는 오류";
+                Debug.LogError($"[Taped & Loaded] URP 설치 실패: {reason}. Package Manager에서 Universal RP를 직접 설치한 뒤 Taped-Loaded > Setup URP를 누르세요.");
+            }
+
+            _install = null;
+        }
+
+#if TL_URP
         private static void Apply()
         {
             UniversalRenderPipelineAsset pipeline = LoadOrCreatePipeline();
             if (pipeline == null)
             {
-                Debug.LogError("[Taped & Loaded] URP 에셋을 만들지 못했어요. Universal RP 패키지가 설치됐는지 확인하세요.");
+                Debug.LogError("[Taped & Loaded] URP 에셋을 만들지 못했어요.");
                 return;
             }
 
@@ -59,7 +107,7 @@ namespace TapedLoaded.EditorTools
 
             QualitySettings.SetQualityLevel(current, false);
             AssetDatabase.SaveAssets();
-            Debug.Log($"[Taped & Loaded] URP(2D 렌더러)를 켰어요: {PipelinePath}. 이 폴더를 커밋하세요.");
+            Debug.Log($"[Taped & Loaded] URP(2D 렌더러)를 켰어요: {PipelinePath}. Settings 폴더를 커밋하세요.");
         }
 
         private static UniversalRenderPipelineAsset LoadOrCreatePipeline()
@@ -81,5 +129,6 @@ namespace TapedLoaded.EditorTools
             AssetDatabase.SaveAssets();
             return pipeline;
         }
+#endif
     }
 }

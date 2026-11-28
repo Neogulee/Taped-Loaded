@@ -8,8 +8,8 @@ Taped & Loaded는 OOAD 순서대로 만들었다. 앞 단계에서 나온 것이
 | 2. 도메인 분석 | [02-domain-model.md](02-domain-model.md) | 게임 세계에 어떤 개념이 있나 | 개념 클래스, 용어집, 비즈니스 규칙(R), 불변식(I) |
 | 3. 상위 설계 | [03-architecture.md](03-architecture.md) | 시스템을 어떻게 나누나 | 계층·어셈블리, 패키지 의존, 실행 모델, 결정성, 성능, 호환성 |
 | 4. 상세 설계 | [04-design.md](04-design.md) | 누가 무엇을 책임지나 | 클래스·시퀀스·상태 다이어그램, 패턴, GRASP, SOLID, 확장 방법, 추적성 |
-| 5. 구현 | [`Assets/_Project/Scripts`](../../Assets/_Project/Scripts) | | 코드 |
-| 6. 검증 | [`Assets/_Project/Tests/EditMode`](../../Assets/_Project/Tests/EditMode) | 규칙대로 도나 | 테스트 |
+| 5. 구현 | [`Assets/Scripts`](../../Assets/Scripts) | | 코드 |
+| 6. 검증 | [`Assets/Tests/EditMode`](../../Assets/Tests/EditMode) | 규칙대로 도나 | 테스트 |
 | 다음 계획 | [05-roadmap.md](05-roadmap.md) | 다음에 무엇을, 왜 그 순서로 | 반복 계획, 위험, 미정 사항 |
 
 ## 번호 체계

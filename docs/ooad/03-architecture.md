@@ -145,7 +145,7 @@ flowchart LR
 |---|---|
 | Unity 버전 | Unity 6(6000.0) 이상. URP 17이 필요해서다. 문법은 Unity가 지원하는 C# 9 이하만 쓴다(record·init·파일 범위 네임스페이스 없음) |
 | 입력 | `ENABLE_LEGACY_INPUT_MANAGER` / `ENABLE_INPUT_SYSTEM` 정의를 보고 켜진 쪽을 쓴다. 둘 다 못 쓰는 설정이면 시작할 때 경고를 남긴다 |
-| 패키지 | `Packages/manifest.json`에는 실제로 쓰는 것만 적는다: URP, Test Framework, IMGUI 모듈, IDE 연동. URP와 Test Framework는 Unity 6에서 에디터 버전에 고정된 코어 패키지라 적힌 버전과 달라도 에디터가 맞춘다. 내장 모듈 목록은 에디터 버전마다 달라서(예: VR 모듈은 6.3부터 obsolete이고 제거될 예정) 안 쓰는 모듈까지 적으면 새 버전에서 패키지를 못 찾을 수 있다. 오디오·물리 등은 필요할 때 Package Manager > Built-in에서 켠다 |
-| 렌더 파이프라인 | URP + 2D 렌더러. Built-In Render Pipeline은 Unity 6.5부터 지원 중단이라 쓰지 않는다. 파이프라인 에셋은 GUID가 박힌 YAML이라 손으로 쓰지 않고, `UrpSetup`이 처음 열 때 URP API로 만들어 지정한다(이미 다른 파이프라인이 지정돼 있으면 건드리지 않는다). 스프라이트는 `Sprite-Unlit-Default`를 쓰고, 셰이더가 빌드에서 빠져도 렌더러 기본 재질로 보인다 |
+| 패키지 | `Packages/manifest.json`에는 실제로 쓰는 것만 적는다: Test Framework, IMGUI 모듈, IDE 연동. URP는 버전을 손으로 적지 않고 `UrpSetup`이 에디터에 맞는 버전으로 설치한다. 내장 모듈 목록은 에디터 버전마다 달라서(예: VR 모듈은 6.3부터 obsolete이고 제거될 예정) 안 쓰는 모듈까지 적으면 새 버전에서 패키지를 못 찾을 수 있다. 오디오·물리 등은 필요할 때 Package Manager > Built-in에서 켠다 |
+| 렌더 파이프라인 | URP + 2D 렌더러. Built-In Render Pipeline은 Unity 6.5부터 지원 중단이라 쓰지 않는다. 파이프라인 에셋은 GUID가 박힌 YAML이라 손으로 쓰지 않고, `UrpSetup`이 처음 열 때 URP 패키지가 없으면 Package Manager로 설치하고(버전은 에디터가 고른다), URP API로 에셋을 만들어 지정한다. URP 코드는 `TL_URP` 정의 안에 있어서 패키지가 없어도 컴파일된다(이미 다른 파이프라인이 지정돼 있으면 건드리지 않는다). 스프라이트는 `Sprite-Unlit-Default`를 쓰고, 셰이더가 빌드에서 빠져도 렌더러 기본 재질로 보인다 |
 | 한글 | IMGUI 기본 폰트는 OS 폰트로 대체된다. 네모로 보이면 `GameBootstrapper.uiFont`에 한글 폰트를 넣는다 |
-| 씬 | 레포에 씬 파일을 넣지 않았다. 씬에는 `GameBootstrapper` 하나만 있으면 되므로 `Taped-Loaded > Create Prototype Scene` 메뉴가 만든다. 만든 씬은 커밋해도 된다 |
+| 씬 | `Assets/Scenes/Prototype.unity` 하나. 카메라와 `GameBootstrapper`만 있고 나머지는 코드가 조립한다. 빌드 설정에 등록돼 있다. 같은 씬을 `Taped-Loaded > Create Prototype Scene`으로 다시 만들 수 있다 |

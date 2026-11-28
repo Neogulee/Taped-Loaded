@@ -14,7 +14,7 @@ namespace TapedLoaded.EditorTools
     {
         // 메뉴 이름에 '&'를 쓰면 윈도우 메뉴에서 단축키 표시로 먹히므로 레포 이름을 쓴다.
         private const string MenuRoot = "Taped-Loaded/";
-        private const string SceneFolder = "Assets/_Project/Scenes";
+        private const string SceneFolder = "Assets/Scenes";
         private const string ScenePath = SceneFolder + "/Prototype.unity";
 
         [MenuItem(MenuRoot + "Create Prototype Scene", false, 0)]

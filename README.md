@@ -8,10 +8,10 @@
 
 1. Unity Hub → **Add** → **Add project from disk** → 이 레포 폴더를 고른다.
 2. 에디터 버전은 `6000.3 LTS`로 적어 뒀다. 다른 버전만 있으면 Hub가 물어보는데, **Unity 6(6000.0) 이상**이면 골라도 된다.
-3. 처음 열면 URP(2D 렌더러) 설정이 자동으로 만들어진다(`Assets/_Project/Settings`). 안 되면 메뉴 **Taped-Loaded > Setup URP**.
-4. 메뉴에서 **Taped-Loaded > Create Prototype Scene**을 누르고 **Play**.
+3. 처음 열면 URP 패키지가 없을 때 자동으로 설치되고, URP(2D 렌더러) 설정이 `Assets/Settings`에 만들어진다. 안 되면 메뉴 **Taped-Loaded > Setup URP**.
+4. `Assets/Scenes/Prototype.unity`를 열고 **Play**. (씬이 망가지면 **Taped-Loaded > Create Prototype Scene**으로 다시 만든다.)
 
-처음 열면 Unity가 `.meta` 파일, `ProjectSettings/`의 나머지 설정, `Packages/packages-lock.json`, URP 에셋(`Assets/_Project/Settings`, `UniversalRenderPipelineGlobalSettings`)을 만든다. **모두 커밋한다.** 특히 `.meta`는 에셋의 GUID라서, 사람마다 따로 생기면 씬과 프리팹의 참조가 깨진다.
+처음 열면 Unity가 `.meta` 파일, `ProjectSettings/`의 나머지 설정, `Packages/packages-lock.json`, URP 에셋(`Assets/Settings`, `UniversalRenderPipelineGlobalSettings`)을 만든다. **모두 커밋한다.** 특히 `.meta`는 에셋의 GUID라서, 사람마다 따로 생기면 씬과 프리팹의 참조가 깨진다.
 
 | 입력 | 동작 |
 |---|---|
@@ -54,15 +54,16 @@ flowchart LR
 ## 구조
 
 ```text
-Assets/_Project/
+Assets/
 ├─ Scripts/
 │  ├─ Domain/        게임 규칙·전투 시뮬레이션 (순수 C#, UnityEngine 참조 불가)
 │  ├─ Content/       기본 콘텐츠: 부품·총·적·방·상태·시너지 (순수 C#)
 │  ├─ App/           화면 흐름(상태 스택)·뷰 계약·화면 모델과 문구 (순수 C#)
 │  ├─ Presentation/  Unity 쪽: 조립(GameBootstrapper)·입력·스프라이트 렌더링·IMGUI
-│  ├─ Editor/        프로토타입 씬 생성·URP 설정 메뉴
-│  └─ Settings/      URP 에셋 (처음 열 때 생성)
-└─ Tests/EditMode/   NUnit 테스트
+│  └─ Editor/        프로토타입 씬 생성·URP 설치/설정
+├─ Tests/EditMode/   NUnit 테스트
+├─ Scenes/          Prototype.unity (카메라 + GameBootstrapper)
+└─ Settings/        URP 에셋 (처음 열 때 생성)
 docs/ooad/           설계 문서
 ```
 
