@@ -16,6 +16,9 @@ namespace TapedLoaded.Presentation.UI
         public const float ReferenceWidth = 1280f;
         public const float ReferenceHeight = 720f;
 
+        /// <summary>모달 뒤 배경. 전투 화면이 거의 안 보일 만큼 어둡게 덮는다.</summary>
+        private static readonly Color BackdropColor = new Color(0.03f, 0.03f, 0.03f, 0.88f);
+
         private readonly Queue<Action> _pending = new Queue<Action>();
         private readonly List<ImGuiScreen> _modals = new List<ImGuiScreen>();
         private ImGuiStyles _styles;
@@ -81,17 +84,30 @@ namespace TapedLoaded.Presentation.UI
             GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1f));
             var area = new Rect(0f, 0f, Screen.width / scale, Screen.height / scale);
 
-            if (Hud.IsVisible) Hud.Draw(area, _styles);
-
-            for (int i = 0; i < _modals.Count; i++)
+            // 모달이 떠 있으면 HUD는 그리지 않는다. 반투명 배경 너머로 HUD 글자가 모달 제목과 겹쳐 보였다.
+            ImGuiScreen modal = TopModal();
+            if (modal == null)
             {
-                if (!_modals[i].IsVisible) continue;
-                ImGuiDraw.Fill(area, new Color(0f, 0f, 0f, 0.62f));
-                _modals[i].Draw(area, _styles);
-                break;
+                if (Hud.IsVisible) Hud.Draw(area, _styles);
+            }
+            else
+            {
+                ImGuiDraw.Fill(area, BackdropColor);
+                modal.Draw(area, _styles);
             }
 
             GUI.matrix = previous;
+        }
+
+        /// <summary>그리는 우선순위가 가장 높은, 보이는 모달. 없으면 null.</summary>
+        private ImGuiScreen TopModal()
+        {
+            for (int i = 0; i < _modals.Count; i++)
+            {
+                if (_modals[i].IsVisible) return _modals[i];
+            }
+
+            return null;
         }
     }
 }

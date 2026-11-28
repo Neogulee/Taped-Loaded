@@ -4,6 +4,20 @@ namespace TapedLoaded.App.Models
 {
     // 화면에 그대로 그릴 수 있게 가공한 데이터(DTO). 뷰는 도메인 객체를 직접 만지지 않는다.
 
+    /// <summary>부품 효과 한 줄. 범위가 있는 줄이면 Range에 "20~35%" 같은 글이 들어 있다(R-20).</summary>
+    public sealed class EffectLineViewModel
+    {
+        /// <summary>굴린 값. 예) "피해 +27%"</summary>
+        public string Text { get; set; } = string.Empty;
+
+        /// <summary>범위. 고정 효과면 빈 문자열. 뷰가 보여 줄지 정한다.</summary>
+        public string Range { get; set; } = string.Empty;
+
+        public bool IsDrawback { get; set; }
+
+        public bool HasRange => !string.IsNullOrEmpty(Range);
+    }
+
     public sealed class PartCardViewModel
     {
         public int InstanceId { get; set; }
@@ -18,9 +32,11 @@ namespace TapedLoaded.App.Models
 
         public string Flavor { get; set; } = string.Empty;
 
-        public string[] Benefits { get; set; } = Array.Empty<string>();
+        /// <summary>효과 줄 다음에 부작용 줄. 부품 하나에 3줄까지다(R-24).</summary>
+        public EffectLineViewModel[] Lines { get; set; } = Array.Empty<EffectLineViewModel>();
 
-        public string[] Drawbacks { get; set; } = Array.Empty<string>();
+        /// <summary>상태 때문에 붙는 추가 부작용을 한 줄로. 예) "녹슨 상태: 고장 +4%p · 열기 +1.5 · 흔들림 +3°". 없으면 빈 문자열.</summary>
+        public string ConditionLine { get; set; } = string.Empty;
 
         public string WeightText { get; set; } = string.Empty;
 
@@ -80,9 +96,45 @@ namespace TapedLoaded.App.Models
         public GunCardViewModel[] Guns { get; set; } = Array.Empty<GunCardViewModel>();
     }
 
+    /// <summary>"이 부품을 이 총에 붙이면" 미리보기. 보상 화면의 붙이기 버튼에 그대로 쓴다.</summary>
+    public sealed class GunPreviewViewModel
+    {
+        public int GunIndex { get; set; }
+
+        public string GunName { get; set; } = string.Empty;
+
+        public string ColorHex { get; set; } = "#FFFFFF";
+
+        /// <summary>예) "DPS 25 → 31 (+24%)"</summary>
+        public string DpsText { get; set; } = string.Empty;
+
+        /// <summary>DPS가 오르면 1, 내리면 -1, 거의 같으면 0.</summary>
+        public int DpsTrend { get; set; }
+
+        /// <summary>예) "열 수지 -1.6 → +0.4/초"</summary>
+        public string HeatText { get; set; } = string.Empty;
+
+        /// <summary>붙인 뒤 계속 쏘면 과열되는지.</summary>
+        public bool HeatWarning { get; set; }
+
+        /// <summary>예) "적재 3.0 → 4.0 / 6.0"</summary>
+        public string LoadText { get; set; } = string.Empty;
+
+        public bool Overloaded { get; set; }
+
+        /// <summary>DPS에 안 잡히는 변화. 예) "적중 효과 +1 · 관통 1 → 3". 없으면 빈 문자열.</summary>
+        public string ExtraText { get; set; } = string.Empty;
+
+        /// <summary>이 총에 이미 붙은 부품과 시너지가 나는지.</summary>
+        public bool Synergy { get; set; }
+    }
+
     public sealed class RewardViewModel
     {
         public PartCardViewModel[] Options { get; set; } = Array.Empty<PartCardViewModel>();
+
+        /// <summary>[후보 번호][총 번호] 미리보기.</summary>
+        public GunPreviewViewModel[][] Previews { get; set; } = Array.Empty<GunPreviewViewModel[]>();
 
         public GunCardViewModel[] Guns { get; set; } = Array.Empty<GunCardViewModel>();
 

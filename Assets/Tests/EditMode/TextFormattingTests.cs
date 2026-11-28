@@ -1,12 +1,13 @@
 using NUnit.Framework;
 using TapedLoaded.App.Models;
 using TapedLoaded.Domain.Effects;
+using TapedLoaded.Domain.Guns;
 using TapedLoaded.Domain.Parts;
 using TapedLoaded.Domain.Stats;
 
 namespace TapedLoaded.Tests
 {
-    /// <summary>부품 카드 문구. 범위가 있는 줄은 굴린 값 뒤에 대괄호로 범위를 보여 준다(R-20).</summary>
+    /// <summary>부품 카드와 붙이기 미리보기 문구(R-20, R-24).</summary>
     public sealed class TextFormattingTests
     {
         private readonly PartTextFormatter _formatter = new PartTextFormatter();
@@ -27,9 +28,47 @@ namespace TapedLoaded.Tests
 
             PartCardViewModel card = _formatter.CreateCard(new PartInstance(1, part, TestData.NeutralRarity()), 3, null);
 
-            Assert.AreEqual("피해 +30% [20~40%]", card.Benefits[0]);
-            Assert.AreEqual("관통 +2", card.Benefits[1]);
-            Assert.AreEqual("피해 ×0.6 [×0.55~0.65]", card.Drawbacks[0]);
+            Assert.AreEqual(3, card.Lines.Length);
+            Assert.AreEqual("피해 +30%", card.Lines[0].Text);
+            Assert.AreEqual("20~40%", card.Lines[0].Range);
+            Assert.AreEqual("관통 +2", card.Lines[1].Text);
+            Assert.IsFalse(card.Lines[1].HasRange);
+            Assert.IsTrue(card.Lines[2].IsDrawback);
+            Assert.AreEqual("피해 ×0.6", card.Lines[2].Text);
+            Assert.AreEqual("×0.55~0.65", card.Lines[2].Range);
+            Assert.AreEqual(string.Empty, card.ConditionLine);
+
+            var range = new EffectRange(new StatEffect(GunStat.Damage, ModifierOp.Percent, 0.2f), new StatEffect(GunStat.Damage, ModifierOp.Percent, 0.4f));
+            Assert.AreEqual("피해 +30% [20~40%]", _formatter.DescribeLine(range.Roll(0.5f), range, 1f));
+        }
+
+        [Test]
+        public void ConditionExtras_AreSummarizedInOneLine()
+        {
+            var rusty = new RarityDefinition("rusty", "녹슨", 0, 0.85f, 1.4f, 1.4f, 0.04f, 1.5f, 3f, 0.7f, 50f, -4f);
+
+            Assert.AreEqual("녹슨 상태: 고장 +4%p · 열기 +1.5 · 흔들림 +3°", PartTextFormatter.DescribeCondition(rusty));
+            Assert.AreEqual(string.Empty, PartTextFormatter.DescribeCondition(TestData.NeutralRarity()));
+        }
+
+        [Test]
+        public void GunPreview_ShowsBeforeAndAfter()
+        {
+            var gun = new Gun(TestData.Gun(damage: 10f, fireRate: 1f, heatPerShot: 0f, cooling: 10f, weightCapacity: 5f), new GunRules());
+            PartInstance part = TestData.Instance(TestData.Part("p", weight: 1f,
+                benefits: new IPartEffect[] { new StatEffect(GunStat.Damage, ModifierOp.Percent, 0.5f), new StatEffect(GunStat.Pierce, ModifierOp.Flat, 2f) }));
+            var guns = new GunTextFormatter(_formatter);
+
+            GunPreviewViewModel preview = guns.CreatePreview(gun, 0, part, true);
+
+            Assert.AreEqual("DPS 10 → 15 (+50%)", preview.DpsText);
+            Assert.AreEqual(1, preview.DpsTrend);
+            Assert.AreEqual("열 수지 -10 → -10/초", preview.HeatText);
+            Assert.IsFalse(preview.HeatWarning);
+            Assert.AreEqual("적재 0.0 → 1.0 / 5.0", preview.LoadText);
+            Assert.AreEqual("관통 0 → 2", preview.ExtraText);
+            Assert.IsTrue(preview.Synergy);
+            Assert.AreEqual(0, gun.Parts.Count);
         }
 
         [Test]

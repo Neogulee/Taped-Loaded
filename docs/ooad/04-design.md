@@ -353,6 +353,8 @@ classDiagram
 
 - **상태 객체가 곧 프레젠터다(MVP · Passive View).** 상태는 화면 모델을 만들어 뷰에 넘기고, 뷰는 그리기만 한다. 사용자의 결정은 리스너 인터페이스로 상태에 돌아온다. 뷰 쪽에는 로직이 없어서 IMGUI를 다른 UI로 바꿔도 흐름은 그대로다.
 - **화면별로 인터페이스를 나눈다(ISP).** 보상 뷰는 보상 화면에 필요한 것만 안다.
+- **미리보기는 도메인이 계산하고, 문구는 App이 만든다.** `Gun.PreviewWith(part)`는 총을 바꾸지 않고 "붙였다고 가정한 빌드"를 돌려준다(Information Expert, 부작용 없음). `GunTextFormatter.CreatePreview`가 전후를 비교해 "DPS 25 → 31 (+24%)" 같은 문구로 만든다. 보상 화면은 이 미리보기를 붙이기 버튼에 그대로 담아서, 숫자를 보고 바로 누르게 한다.
+- **고른 카드는 뷰의 상태다.** 카드를 고르는 건 결정이 아니라 둘러보기라서 리스너로 알리지 않는다. 결정(어느 총에 붙임·가방·리롤·건너뛰기)만 `IRewardListener`로 간다.
 - **문구는 App에서 만든다.** 도메인에는 화면 문구가 없다(부품 이름 같은 콘텐츠 데이터만 있다). 효과 설명은 `PartTextFormatter`가 효과 타입별 설명기를 등록받아 만든다. 새 효과는 `Register`로 설명기만 추가하면 된다.
 
 ## 5. 화면 상태 기계
@@ -398,8 +400,11 @@ sequenceDiagram
     F->>RS: Enter()
     RS->>R: CreateRewardOffer()
     R-->>RS: offer(후보 3개)
+    Note over RS: 모델을 만들 때 후보×총마다 Gun.PreviewWith로<br/>"붙이면 어떻게 되나"를 계산해 담는다
     RS->>V: Show(모델, this)
-    P->>V: 두 번째 부품을 "선풍기 기관총"에 붙이기
+    P->>V: 두 번째 카드 고르기
+    Note over V: 고른 카드는 뷰의 상태. 도메인은 모른다.<br/>총 3칸에 그 카드의 미리보기가 보인다
+    P->>V: "선풍기 기관총" 칸 누르기
     V->>RS: OnTakeToGun(1, 1) (다음 Update에서)
     RS->>R: TakeRewardToGun(offer, 1, 1)
     R->>O: Take(1)
@@ -580,5 +585,6 @@ sequenceDiagram
 | R-21 화상 | `OnHitBurnEffect`, `BurnTrigger`, `CombatWorld.TickBurn` | `CombatWorldTests.Burn_KeepsDamagingAfterTheHit` |
 | R-22 밀치기 | `OnHitKnockbackEffect`, `KnockbackTrigger`, `CombatWorld.TakeKnockbackStep` | `CombatWorldTests.Knockback_PushesEnemyAlongTheShot` |
 | R-23 치명타 | `GunStat.CritChance/CritMultiplier`, `Projectile.MakeCritical`, `GunStats.ExpectedCritFactor` | `CombatWorldTests.CriticalHit_MultipliesDamage`, `GunBuildTests.Crit_*` |
+| R-24 카드 분량, 붙이기 미리보기 | `PartTextFormatter.DescribeCondition`, `Gun.PreviewWith`, `GunTextFormatter.CreatePreview`, `RewardScreen` | `ContentTests.EveryPart_HasAtMostThreeEffectLines`, `TextFormattingTests.ConditionExtras_*`, `GunPreview_*`, `GunBuildTests.PreviewWith_*` |
 | NFR-02 결정성 | `SplitMix64Random`, `RunSession` | `RunSessionTests.SameSeed_ProducesSameRouteAndOffers` |
 | NFR-03 테스트 가능성 | 순수 C# 계층 전체 | Unity 없이 도는 EditMode 테스트 전체 |

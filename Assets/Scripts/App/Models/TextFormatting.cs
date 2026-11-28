@@ -250,31 +250,16 @@ namespace TapedLoaded.App.Models
             PartDefinition definition = part.Definition;
             RarityDefinition rarity = part.Rarity;
 
-            var benefits = new List<string>(part.Benefits.Count);
+            var lines = new EffectLineViewModel[part.Benefits.Count + part.Drawbacks.Count];
+            int n = 0;
             for (int i = 0; i < part.Benefits.Count; i++)
             {
-                benefits.Add(DescribeLine(part.Benefits[i], definition.Benefits[i], rarity.BenefitScale));
+                lines[n++] = Line(part.Benefits[i], definition.Benefits[i], rarity.BenefitScale, false);
             }
 
-            var drawbacks = new List<string>(part.Drawbacks.Count + 3);
             for (int i = 0; i < part.Drawbacks.Count; i++)
             {
-                drawbacks.Add(DescribeLine(part.Drawbacks[i], definition.Drawbacks[i], rarity.DrawbackScale));
-            }
-
-            if (rarity.ExtraMalfunctionChance != 0f)
-            {
-                drawbacks.Add(DescribeModifier(StatModifier.Flat(GunStat.MalfunctionChance, rarity.ExtraMalfunctionChance)) + " (상태)");
-            }
-
-            if (rarity.ExtraHeatPerShot != 0f)
-            {
-                drawbacks.Add(DescribeModifier(StatModifier.Flat(GunStat.HeatPerShot, rarity.ExtraHeatPerShot)) + " (상태)");
-            }
-
-            if (rarity.ExtraInaccuracy != 0f)
-            {
-                drawbacks.Add(DescribeModifier(StatModifier.Flat(GunStat.Inaccuracy, rarity.ExtraInaccuracy)) + " (상태)");
+                lines[n++] = Line(part.Drawbacks[i], definition.Drawbacks[i], rarity.DrawbackScale, true);
             }
 
             var tags = new string[definition.Tags.Count];
@@ -287,14 +272,38 @@ namespace TapedLoaded.App.Models
                 RarityName = rarity.Prefix,
                 RarityRank = rarity.Rank,
                 Flavor = definition.FlavorText,
-                Benefits = benefits.ToArray(),
-                Drawbacks = drawbacks.ToArray(),
+                Lines = lines,
+                ConditionLine = DescribeCondition(rarity),
                 WeightText = "무게 " + TextUtil.Num(part.Weight, "0.0"),
                 Tags = tags,
                 SynergyHint = synergyHint,
                 SellValue = sellValue,
             };
         }
+
+        /// <summary>
+        /// 상태 추가 부작용(R-03)을 한 줄로. 상태마다 늘 같아서 줄을 따로 쓰면 카드마다 반복만 된다.
+        /// 예) "녹슨 상태: 고장 +4%p · 열기 +1.5 · 흔들림 +3°". 추가 부작용이 없으면 빈 문자열.
+        /// </summary>
+        public static string DescribeCondition(RarityDefinition rarity)
+        {
+            if (rarity == null || !rarity.HasExtraDrawbacks) return string.Empty;
+
+            var parts = new List<string>(3);
+            if (rarity.ExtraMalfunctionChance != 0f) parts.Add("고장 " + FormatFlat(GunStat.MalfunctionChance, rarity.ExtraMalfunctionChance));
+            if (rarity.ExtraHeatPerShot != 0f) parts.Add("열기 " + FormatFlat(GunStat.HeatPerShot, rarity.ExtraHeatPerShot));
+            if (rarity.ExtraInaccuracy != 0f) parts.Add("흔들림 " + FormatFlat(GunStat.Inaccuracy, rarity.ExtraInaccuracy));
+
+            string name = string.IsNullOrEmpty(rarity.Prefix) ? "상태" : rarity.Prefix + " 상태";
+            return name + ": " + string.Join(" · ", parts);
+        }
+
+        private EffectLineViewModel Line(IPartEffect rolled, EffectRange range, float scale, bool isDrawback) => new EffectLineViewModel
+        {
+            Text = Describe(rolled, scale),
+            Range = DescribeRange(range, scale),
+            IsDrawback = isDrawback,
+        };
 
         private static string FormatFlat(GunStat stat, float value) =>
             (value >= 0f ? "+" : "-") + FlatNumber(stat, Math.Abs(value)) + FlatUnit(stat);
@@ -406,6 +415,72 @@ namespace TapedLoaded.App.Models
                 HeatWarning = build.HeatBalancePerSecond > 0f,
                 Parts = parts,
             };
+        }
+
+        /// <summary>
+        /// 부품을 이 총에 붙이면 어떻게 되는지(붙이기 전 → 후). 총은 바뀌지 않는다.
+        /// DPS에 안 잡히는 변화(적중 효과, 치명타, 관통, 튕김, 사거리)는 중요한 것 두 개까지 따로 적는다.
+        /// </summary>
+        public GunPreviewViewModel CreatePreview(Gun gun, int index, PartInstance part, bool synergy)
+        {
+            if (gun == null) throw new ArgumentNullException(nameof(gun));
+            if (part == null) throw new ArgumentNullException(nameof(part));
+
+            GunBuild before = gun.Build;
+            GunBuild after = gun.PreviewWith(part);
+
+            float dpsBefore = before.EstimatedDps;
+            float dpsAfter = after.EstimatedDps;
+            string dps = $"DPS {TextUtil.Num(dpsBefore, "0")} → {TextUtil.Num(dpsAfter, "0")}";
+            int trend = 0;
+            if (dpsBefore > 0.01f)
+            {
+                float change = dpsAfter / dpsBefore - 1f;
+                if (Math.Abs(change) >= 0.005f)
+                {
+                    dps += $" ({TextUtil.Signed(change * 100f, "0")}%)";
+                    trend = change > 0f ? 1 : -1;
+                }
+            }
+
+            string load = $"적재 {TextUtil.Num(before.TotalWeight, "0.0")} → {TextUtil.Num(after.TotalWeight, "0.0")} / {TextUtil.Num(after.WeightCapacity, "0.0")}";
+            if (after.IsOverloaded) load += $" · 과적! 연사 ×{TextUtil.Num(after.OverloadMultiplier, "0.00")}";
+
+            return new GunPreviewViewModel
+            {
+                GunIndex = index,
+                GunName = gun.Definition.DisplayName,
+                ColorHex = gun.Definition.ColorHex,
+                DpsText = dps,
+                DpsTrend = trend,
+                HeatText = $"열 수지 {TextUtil.Signed(before.HeatBalancePerSecond, "0.#")} → {TextUtil.Signed(after.HeatBalancePerSecond, "0.#")}/초",
+                HeatWarning = after.HeatBalancePerSecond > 0f,
+                LoadText = load,
+                Overloaded = after.IsOverloaded,
+                ExtraText = DescribeExtras(before, after),
+                Synergy = synergy,
+            };
+        }
+
+        private static string DescribeExtras(GunBuild before, GunBuild after)
+        {
+            var notes = new List<string>(2);
+            int triggers = after.HitTriggers.Count - before.HitTriggers.Count;
+            if (triggers > 0) notes.Add($"적중 효과 +{triggers}");
+
+            GunStats a = before.Stats;
+            GunStats b = after.Stats;
+            if (b.CritChance - a.CritChance > 0.0001f)
+            {
+                notes.Add($"치명 {TextUtil.Percent(a.CritChance)} → {TextUtil.Percent(b.CritChance)}");
+            }
+
+            if (b.Pierce != a.Pierce) notes.Add($"관통 {a.Pierce} → {b.Pierce}");
+            if (b.Bounce != a.Bounce) notes.Add($"튕김 {a.Bounce} → {b.Bounce}");
+            if (Math.Abs(b.Range - a.Range) > 0.05f) notes.Add($"사거리 {TextUtil.Num(a.Range, "0.#")} → {TextUtil.Num(b.Range, "0.#")}");
+
+            if (notes.Count > 2) notes.RemoveRange(2, notes.Count - 2);
+            return string.Join(" · ", notes);
         }
 
         private static string HeatLine(GunBuild build)

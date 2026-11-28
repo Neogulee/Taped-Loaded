@@ -37,6 +37,16 @@ namespace TapedLoaded.Presentation.UI
             return clicked && enabled;
         }
 
+        /// <summary>사각형 버전. enabled가 false면 회색으로 그리고 눌러도 false.</summary>
+        protected static bool Button(Rect rect, string text, GUIStyle style, bool enabled)
+        {
+            bool previous = GUI.enabled;
+            GUI.enabled = previous && enabled;
+            bool clicked = GUI.Button(rect, text, style);
+            GUI.enabled = previous;
+            return clicked && enabled;
+        }
+
         protected static float ColumnWidth(Rect area, float margin) =>
             Mathf.Max(260f, (area.width - margin * 2f - 60f) / 3f);
 
@@ -230,11 +240,25 @@ namespace TapedLoaded.Presentation.UI
         }
     }
 
+    /// <summary>
+    /// 보상 3택1. 2단계로 고른다: 위에서 카드를 고르면(기본은 첫 번째) 아래 총 3칸에 "붙이면 어떻게 되나"가 보이고,
+    /// 총 칸을 누르면 붙는다. 버튼 12개를 늘어놓는 대신 판단에 필요한 숫자를 버튼 자체에 담는다.
+    /// 기준 해상도(1280×720) 안에 스크롤 없이 다 들어가게 사각형으로 직접 배치한다.
+    /// </summary>
     public sealed class RewardScreen : ImGuiScreen, IRewardView
     {
+        private const float Margin = 24f;
+        private const float Gap = 16f;
+        private const float MaxContentWidth = 1360f;
+        private const float CardHeight = 232f;
+        private const float CardPadding = 12f;
+        private const float TileHeight = 146f;
+        private const float ActionHeight = 40f;
+
         private RewardViewModel _model;
         private IRewardListener _listener;
-        private Vector2 _scroll;
+        private int _selected;
+        private int[] _shownIds = Array.Empty<int>();
 
         public RewardScreen(ImGuiScreenHost host)
             : base(host)
@@ -246,6 +270,12 @@ namespace TapedLoaded.Presentation.UI
             _model = model;
             _listener = listener;
             IsVisible = true;
+
+            // 리롤로 후보가 바뀌면 첫 카드로 돌아가고, 메시지만 바뀐 경우(고철 부족 등)는 고른 카드를 유지한다.
+            int[] ids = IdsOf(model);
+            if (!SameIds(ids, _shownIds)) _selected = 0;
+            _shownIds = ids;
+            if (model != null && _selected >= model.Options.Length) _selected = 0;
         }
 
         public void Hide()
@@ -253,78 +283,108 @@ namespace TapedLoaded.Presentation.UI
             IsVisible = false;
             _model = null;
             _listener = null;
+            _shownIds = Array.Empty<int>();
         }
 
         public override void Draw(Rect area, ImGuiStyles styles)
         {
             RewardViewModel m = _model;
             IRewardListener listener = _listener;
-            if (m == null || listener == null) return;
+            if (m == null || listener == null || m.Options.Length == 0) return;
 
-            const float margin = 24f;
-            float width = ColumnWidth(area, margin);
-            GUILayout.BeginArea(Inset(area, margin));
-            _scroll = GUILayout.BeginScrollView(_scroll);
+            float width = Mathf.Min(area.width - Margin * 2f, MaxContentWidth);
+            float left = (area.width - width) * 0.5f;
+            float y = 18f;
 
-            GUILayout.Label("잡동사니가 모였다! 부품을 하나 고르세요", styles.Title);
+            // 1) 제목 줄: 왼쪽 제목, 오른쪽 고철
+            GUI.Label(new Rect(left, y, width * 0.72f, 36f), "잡동사니가 모였다! 부품을 하나 고르세요", styles.Title);
             string info = $"고철 {m.Scrap}";
-            if (m.RemainingAfterThis > 0) info += $" · 이 다음에 보상 {m.RemainingAfterThis}개 더";
-            GUILayout.Label(info, styles.Body);
-            Message(m.Message, styles);
-            GUILayout.Space(8f);
+            if (m.RemainingAfterThis > 0) info += $" · 이 다음 보상 {m.RemainingAfterThis}개";
+            GUI.Label(new Rect(left + width * 0.72f, y + 10f, width * 0.28f, 24f), info, styles.BodyRight);
+            y += 42f;
 
-            GUILayout.BeginHorizontal();
-            for (int i = 0; i < m.Options.Length; i++)
+            if (!string.IsNullOrEmpty(m.Message))
             {
-                PartCardViewModel option = m.Options[i];
-                int optionIndex = i;
-                GUILayout.BeginVertical(styles.Card, GUILayout.Width(width), GUILayout.MinHeight(250f));
-                ImGuiDraw.PartCardBody(option, styles);
-                GUILayout.FlexibleSpace();
-
-                for (int g = 0; g < m.Guns.Length; g++)
-                {
-                    GunCardViewModel gun = m.Guns[g];
-                    int gunIndex = g;
-                    string label = ImGuiDraw.Colored(gun.Name, gun.ColorHex) + "에 붙이기";
-                    if (GUILayout.Button(label, styles.Button, GUILayout.Height(30f)))
-                    {
-                        Defer(() => listener.OnTakeToGun(optionIndex, gunIndex));
-                    }
-                }
-
-                if (GUILayout.Button("가방에 넣기", styles.Button, GUILayout.Height(26f)))
-                {
-                    Defer(() => listener.OnTakeToBag(optionIndex));
-                }
-
-                GUILayout.EndVertical();
-                GUILayout.Space(12f);
+                GUI.Label(new Rect(left, y, width, 22f), ImGuiDraw.Colored(m.Message, ImGuiDraw.DrawbackHex), styles.Body);
             }
 
-            GUILayout.EndHorizontal();
+            y += 24f;
 
-            GUILayout.Space(8f);
-            GUILayout.BeginHorizontal();
-            if (Button($"리롤 (고철 {m.RerollCost})", styles.BigButton, m.CanReroll, GUILayout.Width(220f), GUILayout.Height(38f)))
+            // 2) 후보 카드. 누르면 고른다(바로 붙이지 않는다).
+            int count = m.Options.Length;
+            float cardWidth = (width - Gap * (count - 1)) / count;
+            for (int i = 0; i < count; i++)
+            {
+                PartCardViewModel card = m.Options[i];
+                var rect = new Rect(left + i * (cardWidth + Gap), y, cardWidth, CardHeight);
+                bool selected = i == _selected;
+
+                if (GUI.Button(rect, GUIContent.none, styles.Tile)) _selected = i;
+                ImGuiDraw.PartCard(Inset(rect, CardPadding), card, styles, selected);
+                if (selected) ImGuiDraw.Outline(rect, ImGuiDraw.Hex(ImGuiDraw.RarityHex(card.RarityRank)), 2f);
+            }
+
+            y += CardHeight + Gap;
+
+            // 3) 고른 카드를 어느 총에 붙일지. 총 칸 자체가 버튼이다.
+            int optionIndex = Mathf.Clamp(_selected, 0, count - 1);
+            PartCardViewModel chosen = m.Options[optionIndex];
+            string question = ImGuiDraw.Colored(chosen.Title, ImGuiDraw.RarityHex(chosen.RarityRank)) + "을(를) 어느 총에 붙일까요?";
+            GUI.Label(new Rect(left, y, width, 26f), question, styles.Header);
+            y += 30f;
+
+            GunPreviewViewModel[] previews = optionIndex < m.Previews.Length ? m.Previews[optionIndex] : Array.Empty<GunPreviewViewModel>();
+            int guns = previews.Length;
+            float tileWidth = guns > 0 ? (width - Gap * (guns - 1)) / guns : width;
+            for (int g = 0; g < guns; g++)
+            {
+                GunPreviewViewModel preview = previews[g];
+                var rect = new Rect(left + g * (tileWidth + Gap), y, tileWidth, TileHeight);
+                int gunIndex = preview.GunIndex;
+
+                if (GUI.Button(rect, GUIContent.none, styles.Tile)) Defer(() => listener.OnTakeToGun(optionIndex, gunIndex));
+                ImGuiDraw.GunPreview(Inset(rect, CardPadding), preview, styles);
+                if (preview.Synergy) ImGuiDraw.Outline(rect, ImGuiDraw.Hex(ImGuiDraw.HintHex), 1f);
+            }
+
+            y += TileHeight + Gap;
+
+            // 4) 그 밖의 선택: 가방, 리롤, 건너뛰기
+            const float buttonWidth = 220f;
+            if (GUI.Button(new Rect(left, y, buttonWidth, ActionHeight), "가방에 넣기", styles.BigButton))
+            {
+                Defer(() => listener.OnTakeToBag(optionIndex));
+            }
+
+            float right = left + width;
+            if (Button(new Rect(right - buttonWidth * 2f - Gap, y, buttonWidth, ActionHeight), $"리롤 (고철 {m.RerollCost})", styles.BigButton, m.CanReroll))
             {
                 Defer(() => listener.OnReroll());
             }
 
-            GUILayout.Space(12f);
-            if (GUILayout.Button($"건너뛰기 (고철 +{m.SkipValue})", styles.BigButton, GUILayout.Width(240f), GUILayout.Height(38f)))
+            if (GUI.Button(new Rect(right - buttonWidth, y, buttonWidth, ActionHeight), $"건너뛰기 (고철 +{m.SkipValue})", styles.BigButton))
             {
                 Defer(() => listener.OnSkip());
             }
+        }
 
-            GUILayout.EndHorizontal();
+        private static int[] IdsOf(RewardViewModel model)
+        {
+            if (model == null) return Array.Empty<int>();
+            var ids = new int[model.Options.Length];
+            for (int i = 0; i < ids.Length; i++) ids[i] = model.Options[i].InstanceId;
+            return ids;
+        }
 
-            GUILayout.Space(14f);
-            GUILayout.Label("지금 총", styles.Header);
-            GunRow(m.Guns, width, styles);
+        private static bool SameIds(int[] a, int[] b)
+        {
+            if (a.Length != b.Length) return false;
+            for (int i = 0; i < a.Length; i++)
+            {
+                if (a[i] != b[i]) return false;
+            }
 
-            GUILayout.EndScrollView();
-            GUILayout.EndArea();
+            return true;
         }
     }
 
@@ -411,7 +471,7 @@ namespace TapedLoaded.Presentation.UI
                 GUILayout.BeginHorizontal(styles.Card);
 
                 GUILayout.BeginVertical(GUILayout.Width(width * 1.6f));
-                ImGuiDraw.PartCardBody(part, styles);
+                ImGuiDraw.PartCardBody(part, styles, false);
                 GUILayout.EndVertical();
 
                 GUILayout.BeginVertical();
@@ -494,7 +554,7 @@ namespace TapedLoaded.Presentation.UI
                 ShopItemViewModel item = m.Items[i];
                 int itemIndex = i;
                 GUILayout.BeginVertical(styles.Card, GUILayout.Width(width), GUILayout.MinHeight(230f));
-                ImGuiDraw.PartCardBody(item.Part, styles);
+                ImGuiDraw.PartCardBody(item.Part, styles, true);
                 GUILayout.FlexibleSpace();
                 if (item.Sold)
                 {

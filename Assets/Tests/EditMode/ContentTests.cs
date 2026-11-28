@@ -50,6 +50,16 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
+        public void EveryPart_HasAtMostThreeEffectLines()
+        {
+            // R-24: 카드를 한눈에 읽을 수 있게 효과 + 부작용은 3줄까지
+            foreach (PartDefinition part in _catalog.Parts)
+            {
+                Assert.LessOrEqual(part.Benefits.Count + part.Drawbacks.Count, 3, part.Id);
+            }
+        }
+
+        [Test]
         public void EveryCombatRoom_HasLootAndSpawns()
         {
             Assert.GreaterOrEqual(_catalog.CombatRooms.Count, 3, "방 후보 3개를 채울 만큼 있어야 한다");

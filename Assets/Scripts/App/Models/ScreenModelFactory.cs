@@ -88,16 +88,19 @@ namespace TapedLoaded.App.Models
         public RewardViewModel CreateReward(RunSession run, RewardOffer offer, string message)
         {
             var options = new PartCardViewModel[offer.Options.Count];
+            var previews = new GunPreviewViewModel[offer.Options.Count][];
             for (int i = 0; i < options.Length; i++)
             {
                 PartInstance part = offer.Options[i];
                 options[i] = _parts.CreateCard(part, run.SellValueOf(part), SynergyHint(run, part));
+                previews[i] = CreatePreviews(run, part);
             }
 
             int rerollCost = run.RerollCostOf(offer);
             return new RewardViewModel
             {
                 Options = options,
+                Previews = previews,
                 Guns = CreateGunCards(run),
                 Scrap = run.Wallet.Scrap,
                 RerollCost = rerollCost,
@@ -106,6 +109,20 @@ namespace TapedLoaded.App.Models
                 RemainingAfterThis = MathUtil.Max(0, run.PendingRewards - 1),
                 Message = message,
             };
+        }
+
+        /// <summary>이 부품을 총 3자루에 각각 붙였을 때의 미리보기.</summary>
+        public GunPreviewViewModel[] CreatePreviews(RunSession run, PartInstance part)
+        {
+            var previews = new GunPreviewViewModel[Loadout.GunCount];
+            for (int g = 0; g < previews.Length; g++)
+            {
+                Gun gun = run.Loadout[g];
+                bool synergy = SynergyFinder.Synergizes(part.Definition, gun, run.Catalog.Synergies);
+                previews[g] = _guns.CreatePreview(gun, g, part, synergy);
+            }
+
+            return previews;
         }
 
         public WorkbenchViewModel CreateWorkbench(RunSession run, string header, string message) => new WorkbenchViewModel

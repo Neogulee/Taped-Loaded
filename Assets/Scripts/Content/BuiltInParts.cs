@@ -9,6 +9,7 @@ namespace TapedLoaded.Content
     /// <summary>
     /// 기본 부품 32종. 수치는 1차 값이다.
     /// 효과 한 줄은 고정값이거나 범위(최소~최대)다. 범위는 부품을 얻을 때 굴린다(R-20).
+    /// 카드를 한눈에 읽을 수 있게 부품 하나의 효과·부작용은 합쳐서 3줄까지만 둔다(R-24).
     /// 정수 스탯(관통·튕김·탄 수)의 범위는 굴린 뒤 반올림된다.
     /// 방 루트 테이블이 부품을 이름으로 참조할 수 있게 속성으로 꺼내 둔다.
     /// </summary>
@@ -50,10 +51,10 @@ namespace TapedLoaded.Content
                 Effects(Times(GunStat.ProjectileCount, 3f), Flat(GunStat.PatternSpread, 30f)),
                 Effects(Times(GunStat.Damage, 0.55f, 0.65f)));
 
-            ShowerHead = Part("shower_head", "샤워기 헤드", "넓게 뿌린다. 가까이 있는 놈들에게.", 1.4f, 11,
+            ShowerHead = Part("shower_head", "샤워기 헤드", "넓게 뿌린다. 한 줄기 한 줄기는 약하다.", 1.4f, 11,
                 Tags(PartTag.Split),
                 Effects(Flat(GunStat.ProjectileCount, 3f), Flat(GunStat.PatternSpread, 40f)),
-                Effects(Times(GunStat.Damage, 0.65f, 0.75f), Times(GunStat.Range, 0.65f, 0.75f)));
+                Effects(Times(GunStat.Damage, 0.6f, 0.7f)));
 
             Fork = Part("fork", "포크", "포크 날처럼 탄이 세 갈래로 나간다. 한 발 한 발은 약해진다.", 0.8f, 11,
                 Tags(PartTag.Split),
@@ -133,7 +134,7 @@ namespace TapedLoaded.Content
             ButaneCan = Part("butane_can", "부탄가스", "위험하다. 아주 위험하다. 그래서 세다.", 2.2f, 20,
                 Tags(PartTag.Explosive, PartTag.Fire),
                 Effects(Explode(0.55f, 0.75f, 1.5f), Burn(0.15f, 0.25f, 2f)),
-                Effects(Flat(GunStat.HeatPerShot, 4.5f, 6.5f), Flat(GunStat.MalfunctionChance, 0.02f, 0.04f)));
+                Effects(Flat(GunStat.HeatPerShot, 5f, 7f)));
 
             Lighter = Part("lighter", "라이터", "딸깍. 맞은 놈에게 불이 붙는다. 총도 같이 뜨거워진다.", 0.3f, 12,
                 Tags(PartTag.Fire),

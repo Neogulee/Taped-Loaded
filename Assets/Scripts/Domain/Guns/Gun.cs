@@ -48,6 +48,21 @@ namespace TapedLoaded.Domain.Guns
             return part;
         }
 
+        /// <summary>
+        /// 이 부품을 붙였다고 가정한 빌드. 총은 바뀌지 않는다(Version도 그대로).
+        /// 보상·가방 화면이 "붙이면 어떻게 되나"를 보여 줄 때 쓴다.
+        /// </summary>
+        public GunBuild PreviewWith(PartInstance part)
+        {
+            Guard.NotNull(part, nameof(part));
+            if (_parts.Contains(part)) return Build;
+
+            var parts = new List<PartInstance>(_parts.Count + 1);
+            parts.AddRange(_parts);
+            parts.Add(part);
+            return GunBuildCalculator.Calculate(Definition, parts, _rules);
+        }
+
         public bool Contains(PartInstance part) => _parts.Contains(part);
 
         public bool HasTag(PartTag tag)

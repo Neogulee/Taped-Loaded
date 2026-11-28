@@ -134,6 +134,26 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
+        public void PreviewWith_MatchesAttaching_WithoutChangingTheGun()
+        {
+            var gun = new Gun(TestData.Gun(damage: 10f, fireRate: 1f), _rules);
+            PartInstance part = TestData.Instance(TestData.Part("p",
+                weight: 2f,
+                benefits: new IPartEffect[] { new StatEffect(StatModifier.Percent(GunStat.Damage, 0.5f)) }));
+            int version = gun.Version;
+
+            GunBuild preview = gun.PreviewWith(part);
+
+            Assert.AreEqual(version, gun.Version);
+            Assert.AreEqual(0, gun.Parts.Count);
+            Assert.AreEqual(10f, gun.Build.Stats.Damage, 1e-4f);
+
+            gun.Attach(part);
+            Assert.AreEqual(gun.Build.Stats.Damage, preview.Stats.Damage, 1e-4f);
+            Assert.AreEqual(gun.Build.TotalWeight, preview.TotalWeight, 1e-4f);
+        }
+
+        [Test]
         public void SamePartCannotBeAttachedTwice()
         {
             var gun = new Gun(TestData.Gun(), _rules);
