@@ -7,7 +7,7 @@
 ```mermaid
 flowchart TB
     subgraph Unity["Unity에 의존"]
-        Editor["TapedLoaded.Editor<br/>씬 생성 메뉴"]
+        Editor["TapedLoaded.Editor<br/>씬 생성 · URP 설정"]
         Presentation["TapedLoaded.Presentation<br/>부트스트랩 · 렌더링 · IMGUI · 입력"]
         Tests["TapedLoaded.Tests.EditMode<br/>NUnit 테스트"]
     end
@@ -41,7 +41,7 @@ flowchart TB
 | `TapedLoaded.Content` | 기본 부품·총·적·방·상태·시너지 데이터 | 콘텐츠·밸런스가 바뀔 때 |
 | `TapedLoaded.App` | 화면 흐름(상태 스택), 뷰가 지켜야 할 계약, 도메인 → 화면 모델 변환과 문구 | 화면 구성이나 흐름이 바뀔 때 |
 | `TapedLoaded.Presentation` | Unity 쪽 구현: 조립, 입력, 스프라이트 렌더링, IMGUI 화면 | 그래픽·UI 기술이 바뀔 때 |
-| `TapedLoaded.Editor` | 프로토타입 씬 생성 메뉴 | 에디터 작업 흐름이 바뀔 때 |
+| `TapedLoaded.Editor` | 프로토타입 씬 생성, URP 에셋 생성·지정 | 에디터 작업 흐름이 바뀔 때 |
 | `TapedLoaded.Tests.EditMode` | 규칙·전투·흐름 테스트 | 위 모두 |
 
 "바뀌는 이유"가 서로 다르게 나눈 것이 핵심이다(SRP를 어셈블리 단위로 적용). 예를 들어 IMGUI를 UI Toolkit으로 바꿔도 Presentation만 바뀐다.
@@ -143,9 +143,9 @@ flowchart LR
 
 | 항목 | 처리 |
 |---|---|
-| Unity 버전 | 2021.3 LTS 이상. C# 9 이하 문법만 쓴다(record·init·파일 범위 네임스페이스 없음) |
+| Unity 버전 | Unity 6(6000.0) 이상. URP 17이 필요해서다. 문법은 Unity가 지원하는 C# 9 이하만 쓴다(record·init·파일 범위 네임스페이스 없음) |
 | 입력 | `ENABLE_LEGACY_INPUT_MANAGER` / `ENABLE_INPUT_SYSTEM` 정의를 보고 켜진 쪽을 쓴다. 둘 다 못 쓰는 설정이면 시작할 때 경고를 남긴다 |
-| 패키지 | `Packages/manifest.json`에는 실제로 쓰는 것만 적는다: Test Framework, IMGUI 모듈, IDE 연동. 내장 모듈 목록은 에디터 버전마다 달라서(예: VR 모듈은 6.3부터 obsolete이고 제거될 예정) 안 쓰는 모듈까지 적으면 새 버전에서 패키지를 못 찾을 수 있다. 오디오·물리 등은 필요할 때 Package Manager > Built-in에서 켠다 |
-| 렌더 파이프라인 | URP의 `Sprite-Unlit-Default`를 먼저 찾고 없으면 `Sprites/Default`. 조명 없이 보인다 |
+| 패키지 | `Packages/manifest.json`에는 실제로 쓰는 것만 적는다: URP, Test Framework, IMGUI 모듈, IDE 연동. URP와 Test Framework는 Unity 6에서 에디터 버전에 고정된 코어 패키지라 적힌 버전과 달라도 에디터가 맞춘다. 내장 모듈 목록은 에디터 버전마다 달라서(예: VR 모듈은 6.3부터 obsolete이고 제거될 예정) 안 쓰는 모듈까지 적으면 새 버전에서 패키지를 못 찾을 수 있다. 오디오·물리 등은 필요할 때 Package Manager > Built-in에서 켠다 |
+| 렌더 파이프라인 | URP + 2D 렌더러. Built-In Render Pipeline은 Unity 6.5부터 지원 중단이라 쓰지 않는다. 파이프라인 에셋은 GUID가 박힌 YAML이라 손으로 쓰지 않고, `UrpSetup`이 처음 열 때 URP API로 만들어 지정한다(이미 다른 파이프라인이 지정돼 있으면 건드리지 않는다). 스프라이트는 `Sprite-Unlit-Default`를 쓰고, 셰이더가 빌드에서 빠져도 렌더러 기본 재질로 보인다 |
 | 한글 | IMGUI 기본 폰트는 OS 폰트로 대체된다. 네모로 보이면 `GameBootstrapper.uiFont`에 한글 폰트를 넣는다 |
 | 씬 | 레포에 씬 파일을 넣지 않았다. 씬에는 `GameBootstrapper` 하나만 있으면 되므로 `Taped-Loaded > Create Prototype Scene` 메뉴가 만든다. 만든 씬은 커밋해도 된다 |

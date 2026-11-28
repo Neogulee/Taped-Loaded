@@ -2,7 +2,9 @@
     "name": "TapedLoaded.Editor",
     "rootNamespace": "TapedLoaded.EditorTools",
     "references": [
-        "TapedLoaded.Presentation"
+        "TapedLoaded.Presentation",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
     ],
     "includePlatforms": [
         "Editor"

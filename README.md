@@ -7,10 +7,11 @@
 ## 실행하기
 
 1. Unity Hub → **Add** → **Add project from disk** → 이 레포 폴더를 고른다.
-2. 에디터 버전은 `6000.3 LTS`로 적어 뒀다. 다른 버전만 있으면 Hub가 물어보는데, **2021.3 이상**이면 아무거나 골라도 된다.
-3. 열리면 메뉴에서 **Taped-Loaded > Create Prototype Scene**을 누르고 **Play**.
+2. 에디터 버전은 `6000.3 LTS`로 적어 뒀다. 다른 버전만 있으면 Hub가 물어보는데, **Unity 6(6000.0) 이상**이면 골라도 된다.
+3. 처음 열면 URP(2D 렌더러) 설정이 자동으로 만들어진다(`Assets/_Project/Settings`). 안 되면 메뉴 **Taped-Loaded > Setup URP**.
+4. 메뉴에서 **Taped-Loaded > Create Prototype Scene**을 누르고 **Play**.
 
-처음 열면 Unity가 `.meta` 파일, `ProjectSettings/`의 나머지 설정, `Packages/packages-lock.json`을 만든다. **모두 커밋한다.** 특히 `.meta`는 에셋의 GUID라서, 사람마다 따로 생기면 씬과 프리팹의 참조가 깨진다.
+처음 열면 Unity가 `.meta` 파일, `ProjectSettings/`의 나머지 설정, `Packages/packages-lock.json`, URP 에셋(`Assets/_Project/Settings`, `UniversalRenderPipelineGlobalSettings`)을 만든다. **모두 커밋한다.** 특히 `.meta`는 에셋의 GUID라서, 사람마다 따로 생기면 씬과 프리팹의 참조가 깨진다.
 
 | 입력 | 동작 |
 |---|---|
@@ -59,7 +60,8 @@ Assets/_Project/
 │  ├─ Content/       기본 콘텐츠: 부품·총·적·방·상태·시너지 (순수 C#)
 │  ├─ App/           화면 흐름(상태 스택)·뷰 계약·화면 모델과 문구 (순수 C#)
 │  ├─ Presentation/  Unity 쪽: 조립(GameBootstrapper)·입력·스프라이트 렌더링·IMGUI
-│  └─ Editor/        프로토타입 씬 생성 메뉴
+│  ├─ Editor/        프로토타입 씬 생성·URP 설정 메뉴
+│  └─ Settings/      URP 에셋 (처음 열 때 생성)
 └─ Tests/EditMode/   NUnit 테스트
 docs/ooad/           설계 문서
 ```
@@ -87,7 +89,7 @@ OOAD 순서대로 썼다. [docs/ooad/README.md](docs/ooad/README.md)부터 읽�
 
 ## 요구 사항
 
-- Unity 2021.3 LTS 이상
-- 렌더 파이프라인: Built-in, URP 모두 됨
+- Unity 6(6000.0) 이상
+- 렌더 파이프라인: URP(2D 렌더러). Built-In Render Pipeline은 Unity 6.5부터 지원 중단(deprecated)이라 쓰지 않는다
 - 입력: 구 Input Manager 또는 Input System 패키지(둘 다 켜져 있어도 됨)
-- 패키지는 꼭 필요한 것만 넣었다(Test Framework, IMGUI 모듈, IDE 연동). 오디오·물리 같은 내장 모듈은 쓸 때 **Package Manager > Built-in**에서 켠다.
+- 패키지는 꼭 필요한 것만 넣었다(URP, Test Framework, IMGUI 모듈, IDE 연동). 오디오·물리 같은 내장 모듈은 쓸 때 **Package Manager > Built-in**에서 켠다.

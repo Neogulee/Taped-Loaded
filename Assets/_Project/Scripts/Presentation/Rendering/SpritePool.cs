@@ -62,13 +62,16 @@ namespace TapedLoaded.Presentation.Rendering
         }
     }
 
-    /// <summary>렌더 파이프라인과 상관없이 조명 없이 보이는 스프라이트 머티리얼.</summary>
+    /// <summary>조명 없이 보이는 스프라이트 머티리얼(URP).</summary>
     internal static class SpriteMaterials
     {
+        /// <summary>
+        /// URP 2D 언릿 스프라이트 재질. 셰이더를 못 찾으면(빌드에서 빠진 경우 등) null을 돌려주고,
+        /// 그러면 렌더러의 기본 스프라이트 재질을 쓴다. 2D 라이트가 없으면 기본 재질도 밝게 보인다.
+        /// </summary>
         public static Material CreateUnlit()
         {
             Shader shader = Shader.Find("Universal Render Pipeline/2D/Sprite-Unlit-Default");
-            if (shader == null) shader = Shader.Find("Sprites/Default");
             return shader != null ? new Material(shader) { name = "TL Sprite Unlit" } : null;
         }
     }
