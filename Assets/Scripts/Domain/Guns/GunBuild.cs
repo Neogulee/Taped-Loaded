@@ -23,6 +23,10 @@ namespace TapedLoaded.Domain.Guns
             TotalWeight = totalWeight;
             WeightCapacity = weightCapacity;
             OverloadMultiplier = overloadMultiplier;
+
+            DamageEstimate estimate = EstimateDamage(Stats, HitTriggers);
+            EstimatedDps = estimate.Total;
+            BulletDps = estimate.BulletDps;
         }
 
         public GunStats Stats { get; }
@@ -40,10 +44,37 @@ namespace TapedLoaded.Domain.Guns
 
         public bool IsOverloaded => LoadRatio > 1f;
 
-        /// <summary>적중 효과를 뺀 단순 초당 피해 추정치(치명타는 평균으로 반영). UI 비교용이다.</summary>
-        public float EstimatedDps => Stats.Damage * Stats.ProjectileCount * Stats.FireRate * Stats.ExpectedCritFactor;
+        /// <summary>
+        /// 예상 DPS: 한 마리를 계속 쏠 때의 초당 피해(R-28). 치명타는 기대값으로(R-23), 폭발·화상은 그 한 마리가 받는 몫만 넣는다.
+        /// 관통·튕김·연쇄처럼 여러 마리에게 가는 피해와 과열로 쉬는 시간은 넣지 않는다. 화면이 따로 보여 준다.
+        /// </summary>
+        public float EstimatedDps { get; }
+
+        /// <summary>적중 효과를 뺀, 탄만의 초당 피해(치명타 기대값 포함).</summary>
+        public float BulletDps { get; }
 
         /// <summary>계속 쏠 때 초당 열 변화. 양수면 언젠가 과열된다.</summary>
         public float HeatBalancePerSecond => Stats.HeatPerShot * Stats.FireRate - Stats.CoolingRate;
+
+        /// <summary>열 0에서 계속 쏘면 과열까지 걸리는 시간(초, R-05). 과열되지 않으면 float.PositiveInfinity.</summary>
+        public float SecondsToOverheat
+        {
+            get
+            {
+                float balance = HeatBalancePerSecond;
+                return balance > 0f ? Stats.HeatCapacity / balance : float.PositiveInfinity;
+            }
+        }
+
+        private static DamageEstimate EstimateDamage(GunStats stats, IReadOnlyList<IHitTrigger> triggers)
+        {
+            var estimate = new DamageEstimate(stats.Damage * stats.ExpectedCritFactor, stats.ProjectileCount, stats.FireRate);
+            for (int i = 0; i < triggers.Count; i++)
+            {
+                if (triggers[i] is IDamageEstimating damaging) damaging.Estimate(estimate);
+            }
+
+            return estimate;
+        }
     }
 }

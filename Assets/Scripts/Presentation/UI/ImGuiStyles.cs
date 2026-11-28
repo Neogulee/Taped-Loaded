@@ -209,8 +209,8 @@ namespace TapedLoaded.Presentation.UI
         }
 
         /// <summary>
-        /// "이 총에 붙이면" 미리보기 내용. 총 이름 → DPS 변화(크게) → 열 수지 → 적재 → 그 밖의 변화.
-        /// 바탕 버튼은 호출하는 쪽이 먼저 그린다.
+        /// "이 총에 붙이면" 미리보기 내용. 총 이름 → DPS 변화(크게) → 열 → 적재 → 그 밖의 변화.
+        /// 안 바뀌는 열 줄은 흐리게 그려서 바뀌는 것에 눈이 가게 한다. 바탕 버튼은 호출하는 쪽이 먼저 그린다.
         /// </summary>
         public static void GunPreview(Rect rect, GunPreviewViewModel preview, ImGuiStyles styles)
         {
@@ -222,24 +222,30 @@ namespace TapedLoaded.Presentation.UI
             float bottom = rect.yMax - 18f;
             float y = rect.y + 28f;
             y = StackLabel(rect, y, Colored(preview.DpsText, dpsHex), styles.Body, bottom);
-            y = StackLabel(rect, y, preview.HeatWarning ? Colored(preview.HeatText + "  (계속 쏘면 과열)", DrawbackHex) : preview.HeatText, styles.Small, bottom);
+            y = StackLabel(rect, y, Colored(preview.HeatText, HeatHex(preview.HeatTrend, preview.HeatWarning)), styles.Small, bottom);
             y = StackLabel(rect, y, preview.Overloaded ? Colored(preview.LoadText, DrawbackHex) : preview.LoadText, styles.Small, bottom);
             if (!string.IsNullOrEmpty(preview.ExtraText)) StackLabel(rect, y, Colored(preview.ExtraText, HintHex), styles.Small, bottom);
 
             GUI.Label(new Rect(rect.x, rect.yMax - 18f, rect.width, 18f), Colored("여기에 붙이기", MutedHex), styles.SmallRight);
         }
 
-        /// <summary>총 카드 요약(이름·스탯·적재). 부품 목록은 화면마다 다르게 그린다.</summary>
+        /// <summary>
+        /// 열 줄 색. 나아지면 초록, 나빠져서 과열되면 빨강, 나빠져도 과열은 안 되면 보통 글자, 그대로면 흐리게.
+        /// </summary>
+        public static string HeatHex(int trend, bool overheats)
+        {
+            if (trend > 0) return BenefitHex;
+            if (trend < 0) return overheats ? DrawbackHex : TextHex;
+            return MutedHex;
+        }
+
+        /// <summary>총 카드 요약(이름과 DPS → 스탯 → 열 → 적재). 부품 목록은 화면마다 다르게 그린다.</summary>
         public static void GunSummary(GunCardViewModel gun, ImGuiStyles styles)
         {
-            GUILayout.Label(Colored(gun.Name, gun.ColorHex), styles.Header);
-            for (int i = 0; i < gun.StatLines.Length; i++)
-            {
-                string line = gun.StatLines[i];
-                bool warn = gun.HeatWarning && line.StartsWith("열 수지", StringComparison.Ordinal);
-                GUILayout.Label(warn ? Colored(line, DrawbackHex) : line, styles.Small);
-            }
+            GUILayout.Label(Colored(gun.Name, gun.ColorHex) + "   " + Colored(gun.DpsText, TextHex), styles.Header);
+            for (int i = 0; i < gun.StatLines.Length; i++) GUILayout.Label(gun.StatLines[i], styles.Small);
 
+            GUILayout.Label(gun.HeatWarning ? Colored(gun.HeatText, DrawbackHex) : gun.HeatText, styles.Small);
             GUILayout.Label(gun.Overloaded ? Colored(gun.LoadText, DrawbackHex) : gun.LoadText, styles.Small);
         }
     }

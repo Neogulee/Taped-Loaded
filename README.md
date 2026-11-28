@@ -47,7 +47,7 @@ flowchart LR
 
 ## 테스트
 
-**Window > General > Test Runner > EditMode > Run All.** 테스트는 98개다. 규칙과 전투가 순수 C#이라 씬이나 Play 모드 없이 몇 초 안에 끝난다.
+**Window > General > Test Runner > EditMode > Run All.** 테스트는 105개다. 규칙과 전투가 순수 C#이라 씬이나 Play 모드 없이 몇 초 안에 끝난다.
 
 ## 한글이 네모로 보이면
 

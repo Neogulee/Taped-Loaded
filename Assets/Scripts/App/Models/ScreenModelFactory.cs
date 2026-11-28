@@ -207,6 +207,8 @@ namespace TapedLoaded.App.Models
                 GoalText = goal,
                 GoalProgress = world.GoalProgress,
                 RewardProgress = MathUtil.Clamp01(run.RewardProgressRatio),
+                Junk = run.RewardProgress,
+                JunkNeeded = run.NextRewardThreshold,
                 PendingRewards = run.PendingRewards,
                 Scrap = run.Wallet.Scrap,
                 Kills = world.Kills,

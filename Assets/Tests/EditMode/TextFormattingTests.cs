@@ -1,5 +1,6 @@
 using NUnit.Framework;
 using TapedLoaded.App.Models;
+using TapedLoaded.Domain.Economy;
 using TapedLoaded.Domain.Effects;
 using TapedLoaded.Domain.Guns;
 using TapedLoaded.Domain.Parts;
@@ -56,12 +57,69 @@ namespace TapedLoaded.Tests
 
             Assert.AreEqual("DPS 10 → 15 (+50%)", preview.DpsText);
             Assert.AreEqual(1, preview.DpsTrend);
-            Assert.AreEqual("열 수지 -10 → -10/초", preview.HeatText);
+            Assert.AreEqual("열: 과열 없음 (여유 10/초)", preview.HeatText);
+            Assert.AreEqual(0, preview.HeatTrend);
             Assert.IsFalse(preview.HeatWarning);
             Assert.AreEqual("적재 0.0 → 1.0 / 5.0", preview.LoadText);
             Assert.AreEqual("관통 0 → 2", preview.ExtraText);
             Assert.IsTrue(preview.Synergy);
             Assert.AreEqual(0, gun.Parts.Count);
+        }
+
+        [Test]
+        public void Heat_IsShownAsSecondsUntilOverheat()
+        {
+            // R-05: 발당 5 × 연사 2 − 냉각 6 = 초당 +4, 용량 100 → 25초 뒤 과열
+            var guns = new GunTextFormatter(_formatter);
+            var gun = new Gun(TestData.Gun(fireRate: 2f, heatPerShot: 5f, heatCapacity: 100f, cooling: 6f), new GunRules());
+
+            GunCardViewModel card = guns.CreateCard(gun, 0, new EconomyRules());
+            Assert.AreEqual("열: 계속 쏘면 25초 뒤 과열", card.HeatText);
+            Assert.IsTrue(card.HeatWarning);
+
+            PartInstance fan = TestData.Instance(TestData.Part("fan",
+                benefits: new IPartEffect[] { new StatEffect(GunStat.CoolingRate, ModifierOp.Flat, 6f) }));
+            GunPreviewViewModel cooled = guns.CreatePreview(gun, 0, fan, false);
+            Assert.AreEqual("열: 25초 뒤 과열 → 과열 없음", cooled.HeatText);
+            Assert.AreEqual(1, cooled.HeatTrend);
+            Assert.IsFalse(cooled.HeatWarning);
+
+            GunPreviewViewModel same = guns.CreatePreview(gun, 0, TestData.Instance(TestData.Part("plain"), id: 2), false);
+            Assert.AreEqual("열: 그대로 (25초 뒤 과열)", same.HeatText);
+            Assert.AreEqual(0, same.HeatTrend);
+        }
+
+        [Test]
+        public void GunCard_ShowsDps_AndNamesHitEffects()
+        {
+            var guns = new GunTextFormatter(_formatter);
+            var gun = new Gun(TestData.Gun(damage: 10f, fireRate: 1f), new GunRules());
+            gun.Attach(TestData.Instance(TestData.Part("a", benefits: new IPartEffect[] { new OnHitExplosionEffect(0.5f, 1f) })));
+            gun.Attach(TestData.Instance(TestData.Part("b", benefits: new IPartEffect[] { new OnHitBurnEffect(0.4f, 2f) }), id: 2));
+            gun.Attach(TestData.Instance(TestData.Part("c", benefits: new IPartEffect[] { new OnHitExplosionEffect(0.2f, 1f) }), id: 3));
+
+            GunCardViewModel card = guns.CreateCard(gun, 0, new EconomyRules());
+
+            Assert.AreEqual("DPS 21", card.DpsText); // 10 × (1 + 0.5 + 0.2) + 10 × 0.4
+            CollectionAssert.Contains(card.StatLines, "적중 효과: 폭발 ×2 · 화상");
+
+            var fresh = new Gun(TestData.Gun(damage: 10f, fireRate: 1f), new GunRules());
+            PartInstance lighter = TestData.Instance(TestData.Part("lighter",
+                benefits: new IPartEffect[] { new OnHitBurnEffect(0.4f, 2f) }), id: 4);
+            GunPreviewViewModel preview = guns.CreatePreview(fresh, 0, lighter, false);
+            Assert.AreEqual("DPS 10 → 14 (+40%)", preview.DpsText);
+            Assert.AreEqual("+화상", preview.ExtraText);
+        }
+
+        [Test]
+        public void ObjectParticle_FollowsTheLastSyllable()
+        {
+            Assert.AreEqual("를", UiText.ObjectParticle("주사위"));
+            Assert.AreEqual("를", UiText.ObjectParticle("덕트 테이프"));
+            Assert.AreEqual("을", UiText.ObjectParticle("고무줄"));
+            Assert.AreEqual("을", UiText.ObjectParticle("+자 배관"));
+            Assert.AreEqual("를", UiText.ObjectParticle("건전지 2"));
+            Assert.AreEqual("을(를)", UiText.ObjectParticle("Fan"));
         }
 
         [Test]

@@ -16,7 +16,7 @@ namespace TapedLoaded.Domain.Effects
 
         public float Radius { get; }
 
-        /// <summary>상태 배율을 반영한 실제 트리거. 반경은 배율의 절반만 따라간다(너무 커지지 않게).</summary>
+        /// <summary>배율을 반영한 실제 트리거(지금 콘텐츠는 배율 1). 반경은 배율의 절반만 따라간다(너무 커지지 않게).</summary>
         public ExplosionTrigger CreateTrigger(float scale) =>
             new ExplosionTrigger(DamageRatio * scale, Radius * (0.5f + 0.5f * scale));
 
@@ -31,7 +31,7 @@ namespace TapedLoaded.Domain.Effects
         }
     }
 
-    public sealed class ExplosionTrigger : IHitTrigger
+    public sealed class ExplosionTrigger : IHitTrigger, IDamageEstimating
     {
         private readonly List<ICombatTarget> _buffer = new List<ICombatTarget>(32);
 
@@ -58,6 +58,12 @@ namespace TapedLoaded.Domain.Effects
             }
 
             context.NotifyExplosion(hit.Position, Radius, hit.GunIndex);
+        }
+
+        /// <summary>맞은 적도 폭발에 휘말리므로 한 마리 기준으로도 탄 피해 × 비율이 더 들어간다(R-09, R-28).</summary>
+        public void Estimate(DamageEstimate estimate)
+        {
+            if (Radius > 0f) estimate.AddPerHitDamage(DamageRatio);
         }
     }
 }

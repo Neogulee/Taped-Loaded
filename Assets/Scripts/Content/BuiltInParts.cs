@@ -220,7 +220,8 @@ namespace TapedLoaded.Content
             Dice = Part("dice", "주사위", "열쇠고리처럼 매단 행운의 주사위. 운이 좋으면 급소에 꽂힌다. 대신 평소엔 덜 아프다.", 0.1f, 11,
                 Tags(PartTag.Critical),
                 Effects(Flat(GunStat.CritChance, 0.2f, 0.3f)),
-                Effects(Times(GunStat.Damage, 0.75f, 0.85f)),
+                // 치명 피해 기본 2배 기준 혼자서도 DPS +2~20%(가운데 +11%). 면도날 같은 치명 피해 부품과 붙이면 더 커진다.
+                Effects(Times(GunStat.Damage, 0.85f, 0.92f)),
                 common);
 
             // ───────── 밀치기 ─────────

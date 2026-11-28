@@ -130,7 +130,8 @@ namespace TapedLoaded.Presentation.UI
             const float gaugeWidth = 420f;
             var gauge = new Rect((area.width - gaugeWidth) * 0.5f, 14f, gaugeWidth, 14f);
             ImGuiDraw.Bar(gauge, m.RewardProgress, JunkColor, BarBack);
-            string gaugeText = m.PendingRewards > 0 ? $"잡동사니 · 보상 {m.PendingRewards}개 대기" : "잡동사니";
+            string gaugeText = $"잡동사니 {m.Junk}/{m.JunkNeeded}";
+            if (m.PendingRewards > 0) gaugeText += $" · 보상 {m.PendingRewards}개 대기";
             GUI.Label(new Rect(gauge.x, gauge.yMax + 2f, gaugeWidth, 20f), gaugeText, styles.Small);
 
             if (m.BossActive)
@@ -257,6 +258,9 @@ namespace TapedLoaded.Presentation.UI
         private const float TileHeight = 162f;
         private const float ActionHeight = 40f;
 
+        /// <summary>카드 위쪽의 희귀도 색 띠. 고르기 전에도 희귀도가 한눈에 보이게 한다.</summary>
+        private const float RarityStripHeight = 3f;
+
         private RewardViewModel _model;
         private IRewardListener _listener;
         private int _selected;
@@ -322,8 +326,10 @@ namespace TapedLoaded.Presentation.UI
                 bool selected = i == _selected;
 
                 if (GUI.Button(rect, GUIContent.none, styles.Tile)) _selected = i;
+                Color rarity = ImGuiDraw.Hex(ImGuiDraw.RarityHex(card.RarityRank));
+                ImGuiDraw.Fill(new Rect(rect.x, rect.y, rect.width, RarityStripHeight), rarity);
                 ImGuiDraw.PartCard(Inset(rect, CardPadding), card, styles, selected);
-                if (selected) ImGuiDraw.Outline(rect, ImGuiDraw.Hex(ImGuiDraw.RarityHex(card.RarityRank)), 2f);
+                if (selected) ImGuiDraw.Outline(rect, rarity, 2f);
             }
 
             y += CardHeight + Gap;
@@ -331,7 +337,8 @@ namespace TapedLoaded.Presentation.UI
             // 3) 고른 카드를 어느 총에 붙일지. 총 칸 자체가 버튼이다.
             int optionIndex = Mathf.Clamp(_selected, 0, count - 1);
             PartCardViewModel chosen = m.Options[optionIndex];
-            string question = ImGuiDraw.Colored(chosen.Title, ImGuiDraw.RarityHex(chosen.RarityRank)) + "을(를) 어느 총에 붙일까요?";
+            string question = ImGuiDraw.Colored(chosen.Title, ImGuiDraw.RarityHex(chosen.RarityRank))
+                + UiText.ObjectParticle(chosen.Title) + " 어느 총에 붙일까요?";
             GUI.Label(new Rect(left, y, width, 26f), question, styles.Header);
             y += 30f;
 
@@ -656,7 +663,8 @@ namespace TapedLoaded.Presentation.UI
             string info = $"스테이지 {m.StageNumber}/{m.TotalStages} · 고철 {m.Scrap} · 드라이버 {m.Screwdrivers}";
             GUI.Label(new Rect(left + width * 0.6f, y + 10f, width * 0.4f, 24f), info, styles.BodyRight);
             y += 40f;
-            GUI.Label(new Rect(left, y, width, 20f), ImGuiDraw.Colored("보는 동안 게임은 멈춰요. 부품 값은 실제로 굴려진 값이에요.", ImGuiDraw.MutedHex), styles.Small);
+            const string hint = "보는 동안 게임은 멈춰요. DPS는 한 마리를 계속 쏠 때 기준(치명타·폭발·화상 포함)이고, 관통·튕김·연쇄는 여러 마리를 맞혀서 더 세요.";
+            GUI.Label(new Rect(left, y, width, 20f), ImGuiDraw.Colored(hint, ImGuiDraw.MutedHex), styles.Small);
             y += 26f;
 
             float bottom = area.height - Margin - ActionHeight - Gap;

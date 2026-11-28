@@ -32,7 +32,7 @@ namespace TapedLoaded.Domain.Effects
         }
     }
 
-    public sealed class BurnTrigger : IHitTrigger
+    public sealed class BurnTrigger : IHitTrigger, IDamageEstimating
     {
         public BurnTrigger(float damageRatioPerSecond, float duration)
         {
@@ -50,5 +50,7 @@ namespace TapedLoaded.Domain.Effects
             if (damagePerSecond <= 0f || Duration <= 0f || !hit.Target.IsAlive) return;
             context.ApplyBurn(hit.Target, damagePerSecond, Duration, hit.GunIndex);
         }
+
+        public void Estimate(DamageEstimate estimate) => estimate.AddBurn(DamageRatioPerSecond, Duration);
     }
 }

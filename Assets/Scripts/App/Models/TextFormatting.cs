@@ -99,6 +99,22 @@ namespace TapedLoaded.App.Models
                 default: return tag.ToString();
             }
         }
+
+        /// <summary>
+        /// 목적격 조사. 받침이 있으면 "을", 없으면 "를". 예) "주사위를", "고무줄을".
+        /// 한글이나 숫자로 끝나지 않으면 "을(를)".
+        /// </summary>
+        public static string ObjectParticle(string word)
+        {
+            if (string.IsNullOrEmpty(word)) return "을(를)";
+
+            char last = word[word.Length - 1];
+            if (last >= '\uAC00' && last <= '\uD7A3') return (last - 0xAC00) % 28 == 0 ? "를" : "을";
+
+            // 영·일·삼·육·칠·팔은 받침이 있고 이·사·오·구는 없다.
+            if (last >= '0' && last <= '9') return "013678".IndexOf(last) >= 0 ? "을" : "를";
+            return "을(를)";
+        }
     }
 
     /// <summary>
@@ -340,15 +356,37 @@ namespace TapedLoaded.App.Models
             $"{TextUtil.Num(Math.Min(a, b), format)}~{TextUtil.Num(Math.Max(a, b), format)}{unit}";
     }
 
-    /// <summary>총 빌드를 카드로 바꾼다. 결정에 필요한 숫자(DPS, 열 수지, 적재율)를 먼저 보여 준다.</summary>
+    /// <summary>
+    /// 총 빌드를 카드와 미리보기 문구로 바꾼다. 결정에 필요한 숫자(DPS, 과열까지 시간, 적재)를 먼저 보여 준다.
+    /// 적중 효과 이름은 종류별로 등록한다. 새 적중 효과를 만들면 <see cref="RegisterTrigger{TTrigger}"/>로 이름만 더한다.
+    /// </summary>
     public sealed class GunTextFormatter
     {
+        /// <summary>과열까지 이보다 오래 걸리면 "과열 없음"으로 본다(초).</summary>
+        private const float NeverOverheatSeconds = 999.5f;
+
         private readonly PartTextFormatter _parts;
+        private readonly Dictionary<Type, string> _triggerNames = new Dictionary<Type, string>();
 
         public GunTextFormatter(PartTextFormatter parts)
         {
             _parts = parts ?? throw new ArgumentNullException(nameof(parts));
+            RegisterTrigger<ExplosionTrigger>("폭발");
+            RegisterTrigger<ChainTrigger>("전기 연쇄");
+            RegisterTrigger<SlowTrigger>("둔화");
+            RegisterTrigger<BurnTrigger>("화상");
+            RegisterTrigger<KnockbackTrigger>("밀치기");
         }
+
+        public void RegisterTrigger<TTrigger>(string name)
+            where TTrigger : IHitTrigger
+        {
+            if (string.IsNullOrEmpty(name)) throw new ArgumentException("이름이 비었습니다.", nameof(name));
+            _triggerNames[typeof(TTrigger)] = name;
+        }
+
+        public string TriggerName(IHitTrigger trigger) =>
+            trigger != null && _triggerNames.TryGetValue(trigger.GetType(), out string name) ? name : "특수 효과";
 
         public GunCardViewModel CreateCard(Gun gun, int index, EconomyRules economy)
         {
@@ -358,22 +396,20 @@ namespace TapedLoaded.App.Models
             GunBuild build = gun.Build;
             GunStats stats = build.Stats;
 
-            string dps = "예상 DPS " + TextUtil.Num(build.EstimatedDps, "0");
-            if (build.HitTriggers.Count > 0) dps += $" + 적중 효과 {build.HitTriggers.Count}개";
-
             var lines = new List<string>
             {
                 $"피해 {TextUtil.Num(stats.Damage, "0.#")} × {stats.ProjectileCount}발 · 연사 {TextUtil.Num(stats.FireRate, "0.##")}/초",
-                dps,
                 $"사거리 {TextUtil.Num(stats.Range, "0.#")} · 관통 {stats.Pierce} · 튕김 {stats.Bounce}",
                 ProjectileLine(stats),
-                HeatLine(build),
             };
 
             if (stats.CritChance > 0f)
             {
                 lines.Add($"치명타 확률 {TextUtil.Percent(stats.CritChance)} · 피해 {TextUtil.Num(stats.CritMultiplier * 100f, "0")}%");
             }
+
+            string triggers = DescribeTriggers(build.HitTriggers);
+            if (triggers.Length > 0) lines.Add("적중 효과: " + triggers);
 
             if (stats.MalfunctionChance > 0f)
             {
@@ -392,26 +428,20 @@ namespace TapedLoaded.App.Models
                 Index = index,
                 Name = gun.Definition.DisplayName,
                 ColorHex = gun.Definition.ColorHex,
+                DpsText = "DPS " + TextUtil.Num(build.EstimatedDps, "0"),
                 StatLines = lines.ToArray(),
+                HeatText = HeatLine(build),
+                HeatWarning = Overheats(build),
                 LoadText = LoadLine(build),
                 LoadRatio = build.LoadRatio,
                 Overloaded = build.IsOverloaded,
-                HeatWarning = build.HeatBalancePerSecond > 0f,
                 Parts = parts,
             };
         }
 
-        /// <summary>"탄속 24 · 탄 크기 0.16", 유도가 있으면 "· 유도 90°/초"까지.</summary>
-        private static string ProjectileLine(GunStats stats)
-        {
-            string line = $"탄속 {TextUtil.Num(stats.ProjectileSpeed, "0.#")} · 탄 크기 {TextUtil.Num(stats.ProjectileRadius, "0.##")}";
-            if (stats.Homing >= 0.5f) line += $" · 유도 {TextUtil.Num(stats.Homing, "0")}°/초";
-            return line;
-        }
-
         /// <summary>
         /// 부품을 이 총에 붙이면 어떻게 되는지(붙이기 전 → 후). 총은 바뀌지 않는다.
-        /// DPS에 안 잡히는 변화(적중 효과, 치명타, 관통, 튕김, 유도, 사거리, 탄속, 탄 크기)는 따로 적는다.
+        /// DPS에 안 잡히는 변화(새 적중 효과, 치명타, 관통, 튕김, 유도, 사거리, 탄속, 탄 크기)는 따로 적는다.
         /// </summary>
         public GunPreviewViewModel CreatePreview(Gun gun, int index, PartInstance part, bool synergy)
         {
@@ -438,6 +468,7 @@ namespace TapedLoaded.App.Models
             string load = $"적재 {TextUtil.Num(before.TotalWeight, "0.0")} → {TextUtil.Num(after.TotalWeight, "0.0")} / {TextUtil.Num(after.WeightCapacity, "0.0")}";
             if (after.IsOverloaded) load += $" · 과적! 연사 ×{TextUtil.Num(after.OverloadMultiplier, "0.00")}";
 
+            string heat = HeatChange(before, after, out int heatTrend);
             return new GunPreviewViewModel
             {
                 GunIndex = index,
@@ -445,8 +476,9 @@ namespace TapedLoaded.App.Models
                 ColorHex = gun.Definition.ColorHex,
                 DpsText = dps,
                 DpsTrend = trend,
-                HeatText = $"열 수지 {TextUtil.Signed(before.HeatBalancePerSecond, "0.#")} → {TextUtil.Signed(after.HeatBalancePerSecond, "0.#")}/초",
-                HeatWarning = after.HeatBalancePerSecond > 0f,
+                HeatText = heat,
+                HeatTrend = heatTrend,
+                HeatWarning = Overheats(after),
                 LoadText = load,
                 Overloaded = after.IsOverloaded,
                 ExtraText = DescribeExtras(before, after),
@@ -454,15 +486,54 @@ namespace TapedLoaded.App.Models
             };
         }
 
+        /// <summary>"탄속 24 · 탄 크기 0.16", 유도가 있으면 "· 유도 90°/초"까지.</summary>
+        private static string ProjectileLine(GunStats stats)
+        {
+            string line = $"탄속 {TextUtil.Num(stats.ProjectileSpeed, "0.#")} · 탄 크기 {TextUtil.Num(stats.ProjectileRadius, "0.##")}";
+            if (stats.Homing >= 0.5f) line += $" · 유도 {TextUtil.Num(stats.Homing, "0")}°/초";
+            return line;
+        }
+
+        /// <summary>"폭발 · 화상 ×2". 붙인 순서대로, 같은 효과는 묶어서 센다.</summary>
+        private string DescribeTriggers(IReadOnlyList<IHitTrigger> triggers)
+        {
+            if (triggers.Count == 0) return string.Empty;
+
+            var names = new List<string>(triggers.Count);
+            var counts = new List<int>(triggers.Count);
+            for (int i = 0; i < triggers.Count; i++)
+            {
+                string name = TriggerName(triggers[i]);
+                int at = names.IndexOf(name);
+                if (at >= 0)
+                {
+                    counts[at]++;
+                }
+                else
+                {
+                    names.Add(name);
+                    counts.Add(1);
+                }
+            }
+
+            var parts = new string[names.Count];
+            for (int i = 0; i < parts.Length; i++) parts[i] = counts[i] > 1 ? $"{names[i]} ×{counts[i]}" : names[i];
+            return string.Join(" · ", parts);
+        }
+
         /// <summary>
-        /// DPS·열 수지·적재 말고 바뀌는 것. 부품 하나는 3줄까지라(R-24) 많아야 세 개다.
+        /// DPS·열·적재 말고 바뀌는 것. 부품 하나는 3줄까지라(R-24) 많아야 세 개다.
         /// 부작용(탄속·탄 크기 감소 등)도 여기서 보여야 미리보기에 안 보이는 손해가 없다(R-25).
         /// </summary>
-        private static string DescribeExtras(GunBuild before, GunBuild after)
+        private string DescribeExtras(GunBuild before, GunBuild after)
         {
             var notes = new List<string>(3);
-            int triggers = after.HitTriggers.Count - before.HitTriggers.Count;
-            if (triggers > 0) notes.Add($"적중 효과 +{triggers}");
+
+            // 미리보기는 새 부품을 맨 뒤에 붙여 계산하므로(Gun.PreviewWith) 늘어난 적중 효과는 목록 끝에 있다.
+            for (int i = before.HitTriggers.Count; i < after.HitTriggers.Count; i++)
+            {
+                notes.Add("+" + TriggerName(after.HitTriggers[i]));
+            }
 
             GunStats a = before.Stats;
             GunStats b = after.Stats;
@@ -492,12 +563,53 @@ namespace TapedLoaded.App.Models
 
         private static bool Changed(float before, float after, float epsilon) => Math.Abs(after - before) > epsilon;
 
-        private static string HeatLine(GunBuild build)
+        /// <summary>계속 쏘면 언젠가 과열되는지. 아주 오래 걸리면(1000초 가까이) 과열 안 되는 것으로 본다.</summary>
+        private static bool Overheats(GunBuild build) => build.SecondsToOverheat < NeverOverheatSeconds;
+
+        /// <summary>냉각이 발열보다 초당 얼마나 앞서는지. 과열 안 되는 총이 열 부품을 얼마나 받아 줄 수 있는지 보여 준다.</summary>
+        private static float Headroom(GunBuild build) => Math.Max(0f, -build.HeatBalancePerSecond);
+
+        /// <summary>"28초 뒤 과열" 또는 "과열 없음"(R-05).</summary>
+        private static string OverheatText(GunBuild build) =>
+            Overheats(build) ? $"{TextUtil.Num(build.SecondsToOverheat, "0")}초 뒤 과열" : "과열 없음";
+
+        /// <summary>총 카드의 열 줄. 열 수지 대신 과열까지 걸리는 시간을 쓴다. 예) "열: 계속 쏘면 28초 뒤 과열"</summary>
+        private static string HeatLine(GunBuild build) =>
+            Overheats(build)
+                ? "열: 계속 쏘면 " + OverheatText(build)
+                : $"열: 계속 쏴도 과열 없음 (여유 {TextUtil.Num(Headroom(build), "0.#")}/초)";
+
+        /// <summary>
+        /// 미리보기의 열 줄. trend는 나아지면 1, 나빠지면 -1, 그대로면 0.
+        /// 예) "열: 28초 뒤 과열 → 3초 뒤 과열", "열: 과열 없음 (여유 13.9 → 9.9/초)", "열: 그대로 (28초 뒤 과열)"
+        /// </summary>
+        private static string HeatChange(GunBuild before, GunBuild after, out int trend)
         {
-            float balance = build.HeatBalancePerSecond;
-            return balance > 0f
-                ? $"열 수지 +{TextUtil.Num(balance, "0.#")}/초 (계속 쏘면 과열)"
-                : $"열 수지 {TextUtil.Num(balance, "0.#")}/초";
+            bool hotBefore = Overheats(before);
+            bool hotAfter = Overheats(after);
+
+            if (!hotBefore && !hotAfter)
+            {
+                float a = Headroom(before);
+                float b = Headroom(after);
+                if (Math.Abs(b - a) < 0.05f)
+                {
+                    trend = 0;
+                    return $"열: 과열 없음 (여유 {TextUtil.Num(b, "0.#")}/초)";
+                }
+
+                trend = b > a ? 1 : -1;
+                return $"열: 과열 없음 (여유 {TextUtil.Num(a, "0.#")} → {TextUtil.Num(b, "0.#")}/초)";
+            }
+
+            if (hotBefore && hotAfter && Math.Abs(after.SecondsToOverheat - before.SecondsToOverheat) < 0.5f)
+            {
+                trend = 0;
+                return $"열: 그대로 ({OverheatText(after)})";
+            }
+
+            trend = !hotAfter || (hotBefore && after.SecondsToOverheat > before.SecondsToOverheat) ? 1 : -1;
+            return $"열: {OverheatText(before)} → {OverheatText(after)}";
         }
 
         private static string LoadLine(GunBuild build)

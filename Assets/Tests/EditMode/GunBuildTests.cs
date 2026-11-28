@@ -122,6 +122,56 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
+        public void EstimatedDps_IncludesExplosionOnTarget_AndOnlyTheStrongestBurn()
+        {
+            // R-28: 탄 10/초 + 폭발 50%(맞은 적도 휘말린다) + 화상 초당 40%. 약한 화상은 겹치지 않는다(R-21).
+            var gun = new Gun(TestData.Gun(damage: 10f, fireRate: 1f), _rules);
+            gun.Attach(TestData.Instance(TestData.Part("firecracker", benefits: new IPartEffect[] { new OnHitExplosionEffect(0.5f, 1f) })));
+            gun.Attach(TestData.Instance(TestData.Part("lighter", benefits: new IPartEffect[] { new OnHitBurnEffect(0.4f, 2f) }), id: 2));
+            gun.Attach(TestData.Instance(TestData.Part("chili", benefits: new IPartEffect[] { new OnHitBurnEffect(0.2f, 3f) }), id: 3));
+
+            Assert.AreEqual(10f, gun.Build.BulletDps, 1e-4f);
+            Assert.AreEqual(19f, gun.Build.EstimatedDps, 1e-4f); // 10 × 1.5 + 10 × 0.4
+        }
+
+        [Test]
+        public void EstimatedDps_BurnFades_WhenShotsAreSlowerThanItsDuration()
+        {
+            // 4초에 한 발인데 화상은 2초라 절반만 탄다.
+            var gun = new Gun(TestData.Gun(damage: 10f, fireRate: 0.25f), _rules);
+            gun.Attach(TestData.Instance(TestData.Part("lighter", benefits: new IPartEffect[] { new OnHitBurnEffect(0.5f, 2f) })));
+
+            Assert.AreEqual(5f, gun.Build.EstimatedDps, 1e-4f); // 탄 10 × 0.25 + 화상 10 × 0.5 × 0.5
+        }
+
+        [Test]
+        public void EstimatedDps_LeavesOutCrowdAndControlEffects()
+        {
+            // 연쇄는 다른 적에게 가고, 둔화·밀치기는 피해가 없다. 한 마리 기준 DPS에는 안 들어간다.
+            var gun = new Gun(TestData.Gun(damage: 10f, fireRate: 1f), _rules);
+            gun.Attach(TestData.Instance(TestData.Part("battery", benefits: new IPartEffect[]
+            {
+                new OnHitChainEffect(1f, 3, 3f, 0.5f),
+                new OnHitSlowEffect(0.5f, 1f),
+                new OnHitKnockbackEffect(1f),
+            })));
+
+            Assert.AreEqual(3, gun.Build.HitTriggers.Count);
+            Assert.AreEqual(10f, gun.Build.EstimatedDps, 1e-4f);
+        }
+
+        [Test]
+        public void SecondsToOverheat_IsCapacityOverHeatBalance()
+        {
+            // R-05: 발당 5 × 연사 2 − 냉각 6 = 초당 +4, 용량 100 → 25초
+            var hot = new Gun(TestData.Gun(fireRate: 2f, heatPerShot: 5f, heatCapacity: 100f, cooling: 6f), _rules);
+            var cool = new Gun(TestData.Gun(fireRate: 2f, heatPerShot: 5f, heatCapacity: 100f, cooling: 12f), _rules);
+
+            Assert.AreEqual(25f, hot.Build.SecondsToOverheat, 1e-3f);
+            Assert.IsTrue(float.IsPositiveInfinity(cool.Build.SecondsToOverheat));
+        }
+
+        [Test]
         public void PreviewWith_MatchesAttaching_WithoutChangingTheGun()
         {
             var gun = new Gun(TestData.Gun(damage: 10f, fireRate: 1f), _rules);

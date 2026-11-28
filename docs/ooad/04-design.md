@@ -27,8 +27,22 @@ classDiagram
         +float LoadRatio
         +float OverloadMultiplier
         +float EstimatedDps
+        +float BulletDps
         +float HeatBalancePerSecond
+        +float SecondsToOverheat
     }
+    class DamageEstimate {
+        +float BulletDps
+        +AddPerHitDamage(float ratio)
+        +AddBurn(float ratio, float duration)
+        +float Total
+    }
+    class IDamageEstimating {
+        <<interface>>
+        +Estimate(DamageEstimate)
+    }
+    class ExplosionTrigger
+    class BurnTrigger
     class GunStats {
         +this[GunStat] float
         +Damage, FireRate, ProjectileCount ...
@@ -101,6 +115,10 @@ classDiagram
     GunBuildCalculator ..> IWeightPenaltyCurve
     GunBuildCalculator --> GunBuild : 생성
     GunBuild *-- GunStats
+    GunBuild ..> DamageEstimate : 예상 DPS 계산
+    IDamageEstimating ..> DamageEstimate
+    IDamageEstimating <|.. ExplosionTrigger
+    IDamageEstimating <|.. BurnTrigger
     PartInstance --> PartDefinition
     PartDefinition --> RarityDefinition
     PartDefinition *-- EffectRange : 줄마다 범위
@@ -125,6 +143,7 @@ classDiagram
 - **효과와 부작용을 나눠 둔다.** 카드는 둘을 초록 줄과 빨간 줄로 나눠 보여 주고(R-24), 미리보기는 부작용을 하나도 빠뜨리지 않아야 한다(R-25). 같은 `StatEffect`라도 어느 목록에 있느냐로 뜻이 갈린다.
 - **희귀도는 종류에 붙는다(R-26).** `RarityDefinition`은 `PartDefinition`이 가지고, `PartInstance.Rarity`는 그 값을 넘겨줄 뿐이다. 희귀도는 빌드 계산에 들어가지 않으므로 `GunBuildCalculator`와 효과들은 희귀도를 모른다. 희귀도를 쓰는 곳은 뽑기(`OfferGenerator.WeightOf`), 가격(`EconomyRules.PriceOf`), 화면 색뿐이다. 예전의 부품 상태(녹슨~새)는 같은 부품을 위아래로만 줄 세워서 고민이 없었고, 같은 부품끼리의 차이는 이미 범위 굴림이 맡고 있어서 없앴다.
 - **배수형 수정치의 크기 조절**은 `StatModifier.Scaled`가 맡는다. "1에서 벗어난 정도"를 키우므로 ×0.6을 1.4배 하면 ×0.44가 된다. 지금 콘텐츠는 배율 1만 쓰지만(R-02 없앰) 강화 같은 규칙을 위해 `IPartEffect.ApplyTo(sink, scale)`의 배율과 함께 남겨 둔다.
+- **예상 DPS는 적중 효과가 자기 몫을 적는다(R-28).** `GunBuild`는 빌드를 만들 때 `DamageEstimate`에 탄 피해를 넣고, 적중 효과 중 `IDamageEstimating`을 구현한 것(폭발, 화상)에게 자기 몫을 적게 한다. 연쇄·둔화·밀치기는 한 마리 기준으로 피해를 더하지 않으므로 구현하지 않는다(ISP). 화상이 겹치지 않는다는 규칙은 `DamageEstimate.AddBurn`이 전투 규칙과 똑같이(가장 센 것만) 따른다. `IBuildSink`와 같은 모으는 그릇(Collecting Parameter)이라, 새 피해 효과도 이 계산을 고치지 않고 끼어든다. 값은 빌드를 만들 때 한 번만 계산한다. HUD가 매 프레임 읽기 때문이다.
 - **범위는 정의에, 굴린 값은 인스턴스에(Type Object).** `PartDefinition`은 줄마다 `EffectRange`(최소·최대)를 갖고, `PartInstance`는 만들어질 때 한 번 굴린 실제 효과를 갖는다(R-20). 빌드 계산은 인스턴스의 굴린 효과만 보므로 `GunBuildCalculator`는 범위를 모른다.
 - **사잇값은 효과가 스스로 만든다.** 효과마다 숫자 구성이 달라서(폭발은 비율·반경, 연쇄는 확률·횟수…) 범위 쪽에서 일반적으로 섞을 수 없다. 그래서 각 효과가 `IRollableEffect.Lerp`로 같은 종류의 다른 효과와 섞는 법을 안다(Information Expert). 다른 스탯끼리 섞는 실수는 `EffectRange`를 만들 때 바로 예외가 난다.
 - **고정 효과는 난수를 쓰지 않는다.** 범위 없는 줄은 굴리지 않으므로, 콘텐츠에 범위를 추가하지 않는 한 기존 시드의 결과가 바뀌지 않는다(NFR-02).
@@ -376,7 +395,8 @@ classDiagram
 
 - **상태 객체가 곧 프레젠터다(MVP · Passive View).** 상태는 화면 모델을 만들어 뷰에 넘기고, 뷰는 그리기만 한다. 사용자의 결정은 리스너 인터페이스로 상태에 돌아온다. 뷰 쪽에는 로직이 없어서 IMGUI를 다른 UI로 바꿔도 흐름은 그대로다.
 - **화면별로 인터페이스를 나눈다(ISP).** 보상 뷰는 보상 화면에 필요한 것만 안다.
-- **미리보기는 도메인이 계산하고, 문구는 App이 만든다.** `Gun.PreviewWith(part)`는 총을 바꾸지 않고 "붙였다고 가정한 빌드"를 돌려준다(Information Expert, 부작용 없음). `GunTextFormatter.CreatePreview`가 전후를 비교해 "DPS 25 → 31 (+24%)" 같은 문구로 만든다. 보상 화면은 이 미리보기를 붙이기 버튼에 그대로 담아서, 숫자를 보고 바로 누르게 한다.
+- **미리보기는 도메인이 계산하고, 문구는 App이 만든다.** `Gun.PreviewWith(part)`는 총을 바꾸지 않고 "붙였다고 가정한 빌드"를 돌려준다(Information Expert, 부작용 없음). `GunTextFormatter.CreatePreview`가 전후를 비교해 "DPS 25 → 31 (+24%)", "열: 28초 뒤 과열 → 3초 뒤 과열" 같은 문구로 만든다. 열은 열 수지(+3.6/초) 대신 과열까지 걸리는 시간으로 쓴다(R-05). 줄마다 나아짐·나빠짐·그대로를 함께 넘겨서 뷰가 색만 고르게 한다(그대로인 줄은 흐리게). 보상 화면은 이 미리보기를 붙이기 버튼에 그대로 담아서, 숫자를 보고 바로 누르게 한다.
+- **적중 효과 이름도 등록식이다.** 총 카드는 "적중 효과: 폭발 ×2 · 화상"처럼 이름을 쓴다. `GunTextFormatter.RegisterTrigger<T>(이름)`으로 종류별 이름을 등록하므로 새 적중 효과가 생겨도 문구 코드를 고치지 않는다.
 - **고른 카드는 뷰의 상태다.** 카드를 고르는 건 결정이 아니라 둘러보기라서 리스너로 알리지 않는다. 결정(어느 총에 붙임·가방·리롤·건너뛰기)만 `IRewardListener`로 간다.
 - **총 정보는 아무 상태 위에나 얹는다(R-27).** 키 입력은 `GameFlow.Tick`이 상태보다 먼저 확인해서 `GunInfoState`를 넣거나 뺀다. 그래서 전투·보상·작업대·상점·방 고르기가 각자 키를 처리할 필요가 없다. 떠 있는 동안 아래 상태는 `Tick`을 받지 않으므로 전투를 멈추는 코드도 따로 없다. 총 정보는 런을 읽기만 한다.
 - **문구는 App에서 만든다.** 도메인에는 화면 문구가 없다(부품 이름 같은 콘텐츠 데이터만 있다). 효과 설명은 `PartTextFormatter`가 효과 타입별 설명기를 등록받아 만든다. 새 효과는 `Register`로 설명기만 추가하면 된다.
@@ -614,7 +634,7 @@ sequenceDiagram
 | UC-10 총 정보, R-27 | `GameFlow.ToggleGunInfo`, `GunInfoState`, `ScreenModelFactory.CreateGunInfo`, `GunInfoScreen`, `UnityInputSource.WasGunInfoPressed` | `GameFlowTests.GunInfo_*`, `PlayerDeath_ShowsDefeat` |
 | R-01 스탯 | `StatSheet`, `StatModifier`, `PartInstance` | `StatsTests`, `GunBuildTests` |
 | R-04 무게 | `QuadraticOverloadPenalty` | `GunBuildTests.Weight_*` |
-| R-05, R-06 열기·고장 | `GunMount`, `GunRules` | `GunMountTests` |
+| R-05, R-06 열기·고장 | `GunMount`, `GunRules`, `GunBuild.SecondsToOverheat`, `GunTextFormatter`(과열까지 시간) | `GunMountTests`, `GunBuildTests.SecondsToOverheat_*`, `TextFormattingTests.Heat_*` |
 | R-25 보이는 부작용만 | `BuiltInParts`(고장·흔들림 0) | `ContentTests.Content_KeepsMalfunctionAndInaccuracyOff` |
 | R-13 건너뛰기 | `EconomyRules.SkipReward`, `RunSession.SkipReward` | `EconomyTests.SkipReward_*`, `RunSessionTests.SkipReward_PaysScrap` |
 | R-18 희귀도 드롭 | `RarityDefinition.DropWeightAt`, `OfferGenerator.WeightOf`, `RunSession.OpenShop` | `OfferGeneratorTests.RarityWeight_*`, `ContentTests.Rarities_AreFourTiers_*` |
@@ -623,6 +643,7 @@ sequenceDiagram
 | R-21 화상 | `OnHitBurnEffect`, `BurnTrigger`, `CombatWorld.TickBurn` | `CombatWorldTests.Burn_KeepsDamagingAfterTheHit` |
 | R-22 밀치기 | `OnHitKnockbackEffect`, `KnockbackTrigger`, `CombatWorld.TakeKnockbackStep` | `CombatWorldTests.Knockback_PushesEnemyAlongTheShot` |
 | R-23 치명타 | `GunStat.CritChance/CritMultiplier`, `Projectile.MakeCritical`, `GunStats.ExpectedCritFactor` | `CombatWorldTests.CriticalHit_MultipliesDamage`, `GunBuildTests.Crit_*` |
+| R-28 예상 DPS | `GunBuild.EstimatedDps`, `DamageEstimate`, `IDamageEstimating`(`ExplosionTrigger`, `BurnTrigger`) | `GunBuildTests.EstimatedDps_*`, `TextFormattingTests.GunCard_ShowsDps_*` |
 | R-24 카드 분량, 붙이기 미리보기 | `PartTextFormatter.CreateCard`, `Gun.PreviewWith`, `GunTextFormatter.CreatePreview`, `RewardScreen` | `ContentTests.EveryPart_HasAtMostThreeEffectLines`, `TextFormattingTests.RangedLine_*`, `GunPreview_*`, `GunBuildTests.PreviewWith_*` |
 | R-26 부품별 희귀도, R-14 가격 | `PartDefinition.Rarity`, `BuiltInRarities`, `EconomyRules.PriceOf` | `GunBuildTests.Rarity_DoesNotScaleEffects`, `EffectRangeTests.RolledValue_IsAppliedAsIs`, `EconomyTests.Price_FollowsRarityMultiplier`, `ContentTests.EveryPart_HasACatalogRarity_*` |
 | NFR-02 결정성 | `SplitMix64Random`, `RunSession` | `RunSessionTests.SameSeed_ProducesSameRouteAndOffers` |

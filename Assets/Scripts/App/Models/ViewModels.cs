@@ -54,16 +54,23 @@ namespace TapedLoaded.App.Models
 
         public string ColorHex { get; set; } = "#FFFFFF";
 
+        /// <summary>예) "DPS 38". 이름 옆에 크게 쓴다(R-28).</summary>
+        public string DpsText { get; set; } = string.Empty;
+
+        /// <summary>피해·연사, 사거리·관통·튕김, 탄속·탄 크기, 치명타, 적중 효과. 열과 적재는 따로 둔다.</summary>
         public string[] StatLines { get; set; } = Array.Empty<string>();
+
+        /// <summary>예) "열: 계속 쏘면 28초 뒤 과열"</summary>
+        public string HeatText { get; set; } = string.Empty;
+
+        /// <summary>계속 쏘면 과열되는 빌드인지.</summary>
+        public bool HeatWarning { get; set; }
 
         public string LoadText { get; set; } = string.Empty;
 
         public float LoadRatio { get; set; }
 
         public bool Overloaded { get; set; }
-
-        /// <summary>계속 쏘면 과열되는 빌드인지.</summary>
-        public bool HeatWarning { get; set; }
 
         public PartCardViewModel[] Parts { get; set; } = Array.Empty<PartCardViewModel>();
     }
@@ -109,8 +116,11 @@ namespace TapedLoaded.App.Models
         /// <summary>DPS가 오르면 1, 내리면 -1, 거의 같으면 0.</summary>
         public int DpsTrend { get; set; }
 
-        /// <summary>예) "열 수지 -1.6 → +0.4/초"</summary>
+        /// <summary>예) "열: 28초 뒤 과열 → 3초 뒤 과열", "열: 그대로 (과열 없음)"</summary>
         public string HeatText { get; set; } = string.Empty;
+
+        /// <summary>열 사정이 나아지면 1, 나빠지면 -1, 그대로면 0. 그대로인 줄은 흐리게 그린다.</summary>
+        public int HeatTrend { get; set; }
 
         /// <summary>붙인 뒤 계속 쏘면 과열되는지.</summary>
         public bool HeatWarning { get; set; }
@@ -120,7 +130,7 @@ namespace TapedLoaded.App.Models
 
         public bool Overloaded { get; set; }
 
-        /// <summary>DPS에 안 잡히는 변화. 예) "적중 효과 +1 · 관통 1 → 3". 없으면 빈 문자열.</summary>
+        /// <summary>DPS·열·적재 말고 바뀌는 것. 예) "+화상 · 관통 1 → 3". 없으면 빈 문자열.</summary>
         public string ExtraText { get; set; } = string.Empty;
 
         /// <summary>이 총에 이미 붙은 부품과 시너지가 나는지.</summary>
@@ -214,7 +224,7 @@ namespace TapedLoaded.App.Models
 
         public bool Overloaded { get; set; }
 
-        /// <summary>예상 DPS(치명타 기대값 포함). 전투 중에도 총 성능을 한눈에 보게 한다. 자세한 건 총 정보(Tab).</summary>
+        /// <summary>예상 DPS(R-28). 전투 중에도 총 성능을 한눈에 보게 한다. 자세한 건 총 정보(Tab).</summary>
         public float Dps { get; set; }
     }
 
@@ -231,6 +241,11 @@ namespace TapedLoaded.App.Models
         public float GoalProgress { get; set; }
 
         public float RewardProgress { get; set; }
+
+        /// <summary>다음 보상까지 모은 잡동사니와 필요한 양(R-10). 예) 5 / 8</summary>
+        public int Junk { get; set; }
+
+        public int JunkNeeded { get; set; }
 
         public int PendingRewards { get; set; }
 
