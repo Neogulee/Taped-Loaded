@@ -1,9 +1,10 @@
 using System.Collections.Generic;
+using TapedLoaded.Domain.Common;
 
 namespace TapedLoaded.Domain.Effects
 {
     /// <summary>적중하면 그 자리에서 터진다. 피해는 적중 피해의 비율이다(R-09).</summary>
-    public sealed class OnHitExplosionEffect : IPartEffect
+    public sealed class OnHitExplosionEffect : IRollableEffect
     {
         public OnHitExplosionEffect(float damageRatio, float radius)
         {
@@ -20,6 +21,14 @@ namespace TapedLoaded.Domain.Effects
             new ExplosionTrigger(DamageRatio * scale, Radius * (0.5f + 0.5f * scale));
 
         public void ApplyTo(IBuildSink sink, float scale) => sink.AddHitTrigger(CreateTrigger(scale));
+
+        public IPartEffect Lerp(IPartEffect other, float t)
+        {
+            OnHitExplosionEffect end = EffectRange.Expect<OnHitExplosionEffect>(other);
+            return new OnHitExplosionEffect(
+                MathUtil.Lerp(DamageRatio, end.DamageRatio, t),
+                MathUtil.Lerp(Radius, end.Radius, t));
+        }
     }
 
     public sealed class ExplosionTrigger : IHitTrigger

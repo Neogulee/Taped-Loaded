@@ -70,6 +70,8 @@ namespace TapedLoaded.App.Models
                 case GunStat.CoolingRate: return "냉각";
                 case GunStat.MalfunctionChance: return "고장 확률";
                 case GunStat.WeightCapacity: return "적재 한도";
+                case GunStat.CritChance: return "치명 확률";
+                case GunStat.CritMultiplier: return "치명 피해";
                 default: return stat.ToString();
             }
         }
@@ -91,6 +93,9 @@ namespace TapedLoaded.App.Models
                 case PartTag.Precision: return "정밀";
                 case PartTag.Velocity: return "탄속";
                 case PartTag.Reliability: return "안정";
+                case PartTag.Fire: return "화염";
+                case PartTag.Knockback: return "밀치기";
+                case PartTag.Critical: return "치명";
                 default: return tag.ToString();
             }
         }
@@ -99,6 +104,7 @@ namespace TapedLoaded.App.Models
     /// <summary>
     /// 부품 효과를 문장으로 바꾼다. 효과 종류마다 설명기를 등록하는 방식이라,
     /// 새 효과를 추가할 때 이 클래스를 고치지 않고 Register만 하면 된다(OCP).
+    /// 범위가 있는 효과는 굴린 값 뒤에 범위를 붙인다. 예) "피해 +27% [20~35%]"(R-20).
     /// 도메인에는 화면 문구가 들어가지 않는다.
     /// </summary>
     public sealed class PartTextFormatter
@@ -106,34 +112,77 @@ namespace TapedLoaded.App.Models
         private readonly Dictionary<Type, Func<IPartEffect, float, string>> _describers =
             new Dictionary<Type, Func<IPartEffect, float, string>>();
 
+        private readonly Dictionary<Type, Func<IPartEffect, IPartEffect, float, string>> _rangeDescribers =
+            new Dictionary<Type, Func<IPartEffect, IPartEffect, float, string>>();
+
         public PartTextFormatter()
         {
-            Register<StatEffect>((effect, scale) => DescribeModifier(effect.Modifier.Scaled(scale)));
+            Register<StatEffect>(
+                (effect, scale) => DescribeModifier(effect.Modifier.Scaled(scale)),
+                (min, max, scale) => DescribeModifierRange(min.Modifier.Scaled(scale), max.Modifier.Scaled(scale)));
 
-            Register<OnHitExplosionEffect>((effect, scale) =>
-            {
-                ExplosionTrigger trigger = effect.CreateTrigger(scale);
-                return $"적중 시 폭발: 탄 피해의 {TextUtil.Percent(trigger.DamageRatio)} (반경 {TextUtil.Num(trigger.Radius, "0.0")})";
-            });
+            Register<OnHitExplosionEffect>(
+                (effect, scale) =>
+                {
+                    ExplosionTrigger trigger = effect.CreateTrigger(scale);
+                    return $"적중 시 폭발: 탄 피해의 {TextUtil.Percent(trigger.DamageRatio)} (반경 {TextUtil.Num(trigger.Radius, "0.0")})";
+                },
+                (min, max, scale) => PercentRange(min.CreateTrigger(scale).DamageRatio, max.CreateTrigger(scale).DamageRatio));
 
-            Register<OnHitChainEffect>((effect, scale) =>
-            {
-                ChainTrigger trigger = effect.CreateTrigger(scale);
-                return $"적중 시 {TextUtil.Percent(trigger.Chance)} 확률로 전기 연쇄 {trigger.Jumps}회 (탄 피해의 {TextUtil.Percent(trigger.DamageRatio)})";
-            });
+            Register<OnHitChainEffect>(
+                (effect, scale) =>
+                {
+                    ChainTrigger trigger = effect.CreateTrigger(scale);
+                    return $"적중 시 {TextUtil.Percent(trigger.Chance)} 확률로 전기 연쇄 {trigger.Jumps}회 (탄 피해의 {TextUtil.Percent(trigger.DamageRatio)})";
+                },
+                (min, max, scale) => PercentRange(min.CreateTrigger(scale).Chance, max.CreateTrigger(scale).Chance));
 
-            Register<OnHitSlowEffect>((effect, scale) =>
-            {
-                SlowTrigger trigger = effect.CreateTrigger(scale);
-                return $"적중 시 {TextUtil.Percent(trigger.SlowFactor)} 둔화 ({TextUtil.Num(trigger.Duration, "0.#")}초)";
-            });
+            Register<OnHitSlowEffect>(
+                (effect, scale) =>
+                {
+                    SlowTrigger trigger = effect.CreateTrigger(scale);
+                    return $"적중 시 {TextUtil.Percent(trigger.SlowFactor)} 둔화 ({TextUtil.Num(trigger.Duration, "0.#")}초)";
+                },
+                (min, max, scale) => PercentRange(min.CreateTrigger(scale).SlowFactor, max.CreateTrigger(scale).SlowFactor));
+
+            Register<OnHitBurnEffect>(
+                (effect, scale) =>
+                {
+                    BurnTrigger trigger = effect.CreateTrigger(scale);
+                    return $"적중 시 화상: 초당 탄 피해의 {TextUtil.Percent(trigger.DamageRatioPerSecond)} ({TextUtil.Num(trigger.Duration, "0.#")}초)";
+                },
+                (min, max, scale) => PercentRange(
+                    min.CreateTrigger(scale).DamageRatioPerSecond,
+                    max.CreateTrigger(scale).DamageRatioPerSecond));
+
+            Register<OnHitKnockbackEffect>(
+                (effect, scale) => $"적중 시 밀치기 {TextUtil.Num(effect.CreateTrigger(scale).Distance, "0.0#")}칸",
+                (min, max, scale) => NumberRange(min.CreateTrigger(scale).Distance, max.CreateTrigger(scale).Distance, "0.0#", "칸"));
         }
 
-        public void Register<TEffect>(Func<TEffect, float, string> describer) where TEffect : IPartEffect
+        /// <param name="describer">효과 한 줄 설명</param>
+        /// <param name="rangeDescriber">범위 표시(대괄호 안). 없으면 범위를 보여 주지 않는다.</param>
+        public void Register<TEffect>(
+            Func<TEffect, float, string> describer,
+            Func<TEffect, TEffect, float, string> rangeDescriber = null)
+            where TEffect : IPartEffect
         {
             if (describer == null) throw new ArgumentNullException(nameof(describer));
             _describers[typeof(TEffect)] = (effect, scale) => describer((TEffect)effect, scale);
+
+            if (rangeDescriber != null)
+            {
+                _rangeDescribers[typeof(TEffect)] = (min, max, scale) => rangeDescriber((TEffect)min, (TEffect)max, scale);
+            }
+            else
+            {
+                _rangeDescribers.Remove(typeof(TEffect));
+            }
         }
+
+        public bool CanDescribe(Type effectType) => effectType != null && _describers.ContainsKey(effectType);
+
+        public bool CanDescribeRange(Type effectType) => effectType != null && _rangeDescribers.ContainsKey(effectType);
 
         public string Describe(IPartEffect effect, float scale)
         {
@@ -141,6 +190,23 @@ namespace TapedLoaded.App.Models
             return _describers.TryGetValue(effect.GetType(), out Func<IPartEffect, float, string> describer)
                 ? describer(effect, scale)
                 : effect.GetType().Name;
+        }
+
+        /// <summary>범위 표시. 고정 효과이거나 범위 설명기가 없으면 빈 문자열.</summary>
+        public string DescribeRange(EffectRange range, float scale)
+        {
+            if (range == null || !range.IsRanged) return string.Empty;
+            return _rangeDescribers.TryGetValue(range.Min.GetType(), out Func<IPartEffect, IPartEffect, float, string> describer)
+                ? describer(range.Min, range.Max, scale)
+                : string.Empty;
+        }
+
+        /// <summary>굴린 효과 한 줄 + 범위. 예) "피해 +27% [20~35%]"</summary>
+        public string DescribeLine(IPartEffect rolled, EffectRange range, float scale)
+        {
+            string text = Describe(rolled, scale);
+            string rangeText = DescribeRange(range, scale);
+            return rangeText.Length > 0 ? $"{text} [{rangeText}]" : text;
         }
 
         public static string DescribeModifier(StatModifier modifier)
@@ -159,6 +225,24 @@ namespace TapedLoaded.App.Models
             }
         }
 
+        /// <summary>같은 스탯·연산인 두 수정치의 범위. 작은 값이 앞에 온다. 예) "20~35%", "×0.55~0.65", "1~3"</summary>
+        public static string DescribeModifierRange(StatModifier a, StatModifier b)
+        {
+            float low = Math.Min(a.Value, b.Value);
+            float high = Math.Max(a.Value, b.Value);
+            switch (a.Op)
+            {
+                case ModifierOp.Flat:
+                    return $"{FlatNumber(a.Stat, low)}~{FlatNumber(a.Stat, high)}{FlatUnit(a.Stat)}";
+                case ModifierOp.Percent:
+                    return $"{TextUtil.Num(low * 100f, "0")}~{TextUtil.Num(high * 100f, "0")}%";
+                case ModifierOp.Multiply:
+                    return $"×{TextUtil.Num(low, "0.##")}~{TextUtil.Num(high, "0.##")}";
+                default:
+                    return string.Empty;
+            }
+        }
+
         public PartCardViewModel CreateCard(PartInstance part, int sellValue, string synergyHint)
         {
             if (part == null) throw new ArgumentNullException(nameof(part));
@@ -166,16 +250,16 @@ namespace TapedLoaded.App.Models
             PartDefinition definition = part.Definition;
             RarityDefinition rarity = part.Rarity;
 
-            var benefits = new List<string>(definition.Benefits.Count);
-            for (int i = 0; i < definition.Benefits.Count; i++)
+            var benefits = new List<string>(part.Benefits.Count);
+            for (int i = 0; i < part.Benefits.Count; i++)
             {
-                benefits.Add(Describe(definition.Benefits[i], rarity.BenefitScale));
+                benefits.Add(DescribeLine(part.Benefits[i], definition.Benefits[i], rarity.BenefitScale));
             }
 
-            var drawbacks = new List<string>(definition.Drawbacks.Count + 3);
-            for (int i = 0; i < definition.Drawbacks.Count; i++)
+            var drawbacks = new List<string>(part.Drawbacks.Count + 3);
+            for (int i = 0; i < part.Drawbacks.Count; i++)
             {
-                drawbacks.Add(Describe(definition.Drawbacks[i], rarity.DrawbackScale));
+                drawbacks.Add(DescribeLine(part.Drawbacks[i], definition.Drawbacks[i], rarity.DrawbackScale));
             }
 
             if (rarity.ExtraMalfunctionChance != 0f)
@@ -212,25 +296,56 @@ namespace TapedLoaded.App.Models
             };
         }
 
-        private static string FormatFlat(GunStat stat, float value)
+        private static string FormatFlat(GunStat stat, float value) =>
+            (value >= 0f ? "+" : "-") + FlatNumber(stat, Math.Abs(value)) + FlatUnit(stat);
+
+        /// <summary>고정값 수정치의 숫자 부분. 단위는 <see cref="FlatUnit"/>.</summary>
+        private static string FlatNumber(GunStat stat, float value)
         {
             switch (stat)
             {
                 case GunStat.MalfunctionChance:
-                    return TextUtil.Signed(value * 100f, "0.#") + "%p";
+                case GunStat.CritChance:
+                    return TextUtil.Num(value * 100f, "0.#");
+                case GunStat.CritMultiplier:
+                    return TextUtil.Num(value * 100f, "0");
                 case GunStat.PatternSpread:
                 case GunStat.Inaccuracy:
-                    return TextUtil.Signed(value, "0.#") + "°";
+                    return TextUtil.Num(value, "0.#");
                 case GunStat.Homing:
-                    return TextUtil.Signed(value, "0") + "°/초";
                 case GunStat.ProjectileCount:
                 case GunStat.Pierce:
                 case GunStat.Bounce:
-                    return TextUtil.Signed(value, "0");
+                    return TextUtil.Num(value, "0");
                 default:
-                    return TextUtil.Signed(value, "0.##");
+                    return TextUtil.Num(value, "0.##");
             }
         }
+
+        private static string FlatUnit(GunStat stat)
+        {
+            switch (stat)
+            {
+                case GunStat.MalfunctionChance:
+                case GunStat.CritChance:
+                    return "%p";
+                case GunStat.CritMultiplier:
+                    return "%";
+                case GunStat.PatternSpread:
+                case GunStat.Inaccuracy:
+                    return "°";
+                case GunStat.Homing:
+                    return "°/초";
+                default:
+                    return string.Empty;
+            }
+        }
+
+        private static string PercentRange(float a, float b) =>
+            $"{TextUtil.Num(Math.Min(a, b) * 100f, "0")}~{TextUtil.Num(Math.Max(a, b) * 100f, "0")}%";
+
+        private static string NumberRange(float a, float b, string format, string unit) =>
+            $"{TextUtil.Num(Math.Min(a, b), format)}~{TextUtil.Num(Math.Max(a, b), format)}{unit}";
     }
 
     /// <summary>총 빌드를 카드로 바꾼다. 결정에 필요한 숫자(DPS, 열 수지, 적재율)를 먼저 보여 준다.</summary>
@@ -261,6 +376,11 @@ namespace TapedLoaded.App.Models
                 $"사거리 {TextUtil.Num(stats.Range, "0.#")} · 관통 {stats.Pierce} · 튕김 {stats.Bounce}",
                 HeatLine(build),
             };
+
+            if (stats.CritChance > 0f)
+            {
+                lines.Add($"치명타 확률 {TextUtil.Percent(stats.CritChance)} · 피해 {TextUtil.Num(stats.CritMultiplier * 100f, "0")}%");
+            }
 
             if (stats.MalfunctionChance > 0f)
             {

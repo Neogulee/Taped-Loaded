@@ -42,16 +42,29 @@ classDiagram
         +int InstanceId
         +PartDefinition Definition
         +RarityDefinition Rarity
+        +IReadOnlyList~IPartEffect~ Benefits
+        +IReadOnlyList~IPartEffect~ Drawbacks
         +float Weight
         +ApplyTo(IBuildSink)
     }
     class PartDefinition {
         +string Id
         +IReadOnlyList~PartTag~ Tags
-        +IReadOnlyList~IPartEffect~ Benefits
-        +IReadOnlyList~IPartEffect~ Drawbacks
+        +IReadOnlyList~EffectRange~ Benefits
+        +IReadOnlyList~EffectRange~ Drawbacks
         +float BaseWeight
         +int BasePrice
+    }
+    class EffectRange {
+        +IPartEffect Min
+        +IPartEffect Max
+        +bool IsRanged
+        +Roll(float t) IPartEffect
+        +Roll(IRandom) IPartEffect
+    }
+    class IRollableEffect {
+        <<interface>>
+        +Lerp(IPartEffect other, float t) IPartEffect
     }
     class RarityDefinition {
         +string Prefix
@@ -73,6 +86,8 @@ classDiagram
     class OnHitExplosionEffect
     class OnHitChainEffect
     class OnHitSlowEffect
+    class OnHitBurnEffect
+    class OnHitKnockbackEffect
     class IWeightPenaltyCurve {
         <<interface>>
         +FireRateMultiplier(float loadRatio) float
@@ -87,12 +102,18 @@ classDiagram
     GunBuild *-- GunStats
     PartInstance --> PartDefinition
     PartInstance --> RarityDefinition
-    PartDefinition o-- IPartEffect
+    PartDefinition *-- EffectRange : 줄마다 범위
+    PartInstance o-- IPartEffect : 굴린 효과
+    EffectRange --> IPartEffect : 양 끝
+    EffectRange ..> IRollableEffect : 사잇값 요청
     IPartEffect ..> IBuildSink
-    IPartEffect <|.. StatEffect
-    IPartEffect <|.. OnHitExplosionEffect
-    IPartEffect <|.. OnHitChainEffect
-    IPartEffect <|.. OnHitSlowEffect
+    IPartEffect <|-- IRollableEffect
+    IRollableEffect <|.. StatEffect
+    IRollableEffect <|.. OnHitExplosionEffect
+    IRollableEffect <|.. OnHitChainEffect
+    IRollableEffect <|.. OnHitSlowEffect
+    IRollableEffect <|.. OnHitBurnEffect
+    IRollableEffect <|.. OnHitKnockbackEffect
     IWeightPenaltyCurve <|.. QuadraticOverloadPenalty
 ```
 
@@ -102,6 +123,10 @@ classDiagram
 - **효과는 빌드 내부를 모른다.** 효과는 `IBuildSink`에 "이 수정치를 더해 줘", "이 적중 효과를 달아 줘"라고만 말한다. 그래서 새 효과 종류를 추가해도 `Gun`과 `GunBuildCalculator`는 그대로다(OCP).
 - **효과와 부작용을 나눠 둔다.** 상태(희귀도)가 둘에 반대로 작용하기 때문이다. 같은 `StatEffect`라도 효과 목록에 있으면 `BenefitScale`, 부작용 목록에 있으면 `DrawbackScale`로 커진다.
 - **배수형 수정치의 크기 조절**은 `StatModifier.Scaled`가 맡는다. "1에서 벗어난 정도"를 키우므로 ×0.6 부작용이 녹슨 상태에서 ×0.44가 된다(R-02).
+- **범위는 정의에, 굴린 값은 인스턴스에(Type Object).** `PartDefinition`은 줄마다 `EffectRange`(최소·최대)를 갖고, `PartInstance`는 만들어질 때 한 번 굴린 실제 효과를 갖는다(R-20). 빌드 계산은 인스턴스의 굴린 효과만 보므로 `GunBuildCalculator`는 범위를 모른다.
+- **사잇값은 효과가 스스로 만든다.** 효과마다 숫자 구성이 달라서(폭발은 비율·반경, 연쇄는 확률·횟수…) 범위 쪽에서 일반적으로 섞을 수 없다. 그래서 각 효과가 `IRollableEffect.Lerp`로 같은 종류의 다른 효과와 섞는 법을 안다(Information Expert). 다른 스탯끼리 섞는 실수는 `EffectRange`를 만들 때 바로 예외가 난다.
+- **고정 효과는 난수를 쓰지 않는다.** 범위 없는 줄은 굴리지 않으므로, 콘텐츠에 범위를 추가하지 않는 한 기존 시드의 결과가 바뀌지 않는다(NFR-02).
+- **범위 표시는 App이 한다.** 카드의 "피해 +27% [20~35%]"는 `PartTextFormatter`가 효과 종류별로 등록한 범위 설명기로 만든다. 상태 배율을 곱한 뒤의 범위를 보여 준다.
 
 ## 2. 전투
 
@@ -135,6 +160,8 @@ classDiagram
         +QueryTargets(Vec2, float, results)
         +DealTriggerDamage(target, float, int)
         +ApplySlow(target, float, float)
+        +ApplyBurn(target, float, float, int)
+        +ApplyKnockback(target, Vec2, float, int)
     }
     class IHitTrigger {
         <<interface>>
@@ -143,6 +170,8 @@ classDiagram
     class ExplosionTrigger
     class ChainTrigger
     class SlowTrigger
+    class BurnTrigger
+    class KnockbackTrigger
     class ICombatTarget {
         <<interface>>
         +int Id
@@ -171,6 +200,8 @@ classDiagram
     IHitTrigger <|.. ExplosionTrigger
     IHitTrigger <|.. ChainTrigger
     IHitTrigger <|.. SlowTrigger
+    IHitTrigger <|.. BurnTrigger
+    IHitTrigger <|.. KnockbackTrigger
     IHitTrigger ..> IHitContext
     ICombatTarget <|.. Enemy
 ```
@@ -181,6 +212,8 @@ classDiagram
 - **적중 효과는 연쇄되지 않는다.** `DealTriggerDamage`로 준 피해는 다른 적중 효과를 부르지 않는다(R-08). 폭발이 폭발을 부르는 무한 연쇄를 구조적으로 막는다.
 - **화면은 이벤트로만 안다.** 세계는 `CombatEvent`를 한 스텝 동안 모아 두기만 한다. 폭발 연출, 피격 깜빡임은 프레젠테이션이 이벤트를 보고 만든다.
 - **열기는 총이 아니라 장착 상태에 있다.** `Gun`은 부품과 빌드(정적)를, `GunMount`는 전투 중 열기·쿨다운·고장(동적)을 맡는다. 보상으로 빌드가 바뀌어도 열기는 이어진다.
+- **지속 효과는 적이 상태로 들고, 세계가 시간을 흘린다.** 화상·둔화·밀림은 `Enemy`의 필드(남은 시간, 남은 밀림 거리)이고, 트리거는 `IHitContext`로 "걸어 달라"고만 한다. 매 스텝 줄이고 피해를 주는 일은 `CombatWorld`가 한다. 트리거가 시간을 몰라도 되고, 고정 스텝 결정성이 유지된다.
+- **치명타는 쏠 때 정한다.** 맞을 때 굴리면 관통·튕김 탄이 적마다 다르게 굴려져 설명하기 어렵다. 쏠 때 정하면 "이 탄은 치명타"라는 한 문장으로 끝나고, 폭발·연쇄·화상도 커진 피해를 그대로 이어받는다(R-23). 확률이 0이면 난수를 쓰지 않는다.
 
 ## 3. 런(집합 루트)과 경제
 
@@ -431,6 +464,38 @@ sequenceDiagram
     WS->>WS: 화면 모델을 다시 만들어 Show
 ```
 
+### 6.4 부품 발급과 효과 굴림(R-18, R-20)
+
+```mermaid
+sequenceDiagram
+    participant R as RunSession
+    participant G as OfferGenerator
+    participant RR as RarityRoller
+    participant M as PartMinter
+    participant P as PartInstance
+    participant E as EffectRange
+    participant L as IRollableEffect
+    R->>G: Generate(request, minter, random)
+    G->>G: 방 편향으로 부품 종류 3개 뽑기(R-11)
+    loop 후보마다
+        G->>RR: Roll(상태들, 스테이지, random)
+        RR-->>G: 상태
+        G->>M: Mint(종류, 상태, random)
+        M->>P: new PartInstance(번호, 종류, 상태, random)
+        loop 효과·부작용 줄마다
+            P->>E: Roll(random)
+            alt 범위 있음
+                E->>L: Lerp(최대, t)
+                L-->>E: 사잇값 효과
+            else 고정
+                Note over E: 난수를 쓰지 않고 그대로
+            end
+            E-->>P: 굴린 효과
+        end
+    end
+    G-->>R: 후보 3개
+```
+
 ## 7. 디자인 패턴
 
 | 패턴 | 어디에 | 왜 |
@@ -444,7 +509,8 @@ sequenceDiagram
 | Object Pool | `CombatWorld`의 적·탄·잡동사니, `SpritePool` | GC 없이 수백 개 개체 |
 | Observer(이벤트 버퍼) | `CombatWorld.Events` → `ICombatView.Present` | 세계가 화면을 모르게 |
 | Composition Root | `GameBootstrapper` | 구체 클래스 조립을 한곳에 |
-| Value Object | `Vec2`, `StatModifier`, `HitInfo`, `CombatEvent` | 불변 값으로 실수 방지 |
+| Value Object | `Vec2`, `StatModifier`, `HitInfo`, `CombatEvent`, 모든 `IPartEffect` | 불변 값으로 실수 방지. 굴린 효과도 새 인스턴스로 만든다 |
+| Type Object | `PartDefinition`(범위) ↔ `PartInstance`(굴린 값) | 종류의 데이터와 개체의 차이를 분리 |
 
 ## 8. GRASP 책임 배정
 
@@ -472,12 +538,12 @@ sequenceDiagram
 
 ## 10. 확장하는 방법
 
-### 새 부품 효과 추가(예: 적중 시 화상)
+### 새 부품 효과 추가(예: 적중 시 독)
 
-1. `Domain/Effects`에 `OnHitBurnEffect : IPartEffect`와 `BurnTrigger : IHitTrigger`를 만든다.
-2. 필요하면 `IHitContext`에 능력을 추가한다(예: `ApplyBurn`). 이건 계약 변경이라 `CombatWorld` 구현도 같이 바뀐다.
-3. `PartTextFormatter`에 `Register<OnHitBurnEffect>(...)`로 설명기를 등록한다. 빠뜨리면 `ContentTests.EveryEffectType_HasADescription`이 실패한다.
-4. `BuiltInParts`에 부품을 추가한다.
+1. `Domain/Effects`에 `OnHitPoisonEffect : IRollableEffect`와 `PoisonTrigger : IHitTrigger`를 만든다. `Lerp`에서 같은 종류끼리 숫자를 섞는다(범위를 안 쓸 효과면 `IPartEffect`만 구현해도 된다).
+2. 필요하면 `IHitContext`에 능력을 추가한다(예: `ApplyPoison`). 이건 계약 변경이라 `CombatWorld` 구현도 같이 바뀐다. 지속 효과라면 `Enemy`에 상태를 두고 `CombatWorld`가 시간을 흘린다(화상 참고).
+3. `PartTextFormatter`에 `Register<OnHitPoisonEffect>(설명, 범위 설명)`으로 등록한다. 빠뜨리면 `ContentTests.EveryEffectType_HasADescription`이 실패한다.
+4. `BuiltInParts`에 부품을 추가하고 방 루트 테이블에 넣는다.
 
 ### 새 방 추가
 
@@ -510,5 +576,9 @@ sequenceDiagram
 | R-13 건너뛰기 | `EconomyRules.SkipReward`, `RunSession.SkipReward` | `EconomyTests.SkipReward_*`, `RunSessionTests.SkipReward_PaysScrap` |
 | R-18 상태 드롭 | `RarityDefinition.DropWeightAt`, `RarityRoller` | `OfferGeneratorTests.RarityRoll_*` |
 | R-19 난이도 | `CombatWorld`(체력 배율), `WaveDirector`(등장 속도) | `CombatWorldTests.LaterStages_SpawnTougherEnemies` |
+| R-20 효과 굴림 | `EffectRange`, `IRollableEffect`, `PartInstance`, `PartMinter`, `PartTextFormatter.DescribeLine` | `EffectRangeTests`, `TextFormattingTests`, `ContentTests.EveryRange_*`, `EveryPart_BuildsAValidGun_*` |
+| R-21 화상 | `OnHitBurnEffect`, `BurnTrigger`, `CombatWorld.TickBurn` | `CombatWorldTests.Burn_KeepsDamagingAfterTheHit` |
+| R-22 밀치기 | `OnHitKnockbackEffect`, `KnockbackTrigger`, `CombatWorld.TakeKnockbackStep` | `CombatWorldTests.Knockback_PushesEnemyAlongTheShot` |
+| R-23 치명타 | `GunStat.CritChance/CritMultiplier`, `Projectile.MakeCritical`, `GunStats.ExpectedCritFactor` | `CombatWorldTests.CriticalHit_MultipliesDamage`, `GunBuildTests.Crit_*` |
 | NFR-02 결정성 | `SplitMix64Random`, `RunSession` | `RunSessionTests.SameSeed_ProducesSameRouteAndOffers` |
 | NFR-03 테스트 가능성 | 순수 C# 계층 전체 | Unity 없이 도는 EditMode 테스트 전체 |

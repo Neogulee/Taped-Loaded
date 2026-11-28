@@ -1,9 +1,12 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using TapedLoaded.App.Models;
 using TapedLoaded.Content;
+using TapedLoaded.Domain.Common;
 using TapedLoaded.Domain.Effects;
+using TapedLoaded.Domain.Guns;
 using TapedLoaded.Domain.Map;
 using TapedLoaded.Domain.Parts;
 
@@ -21,6 +24,12 @@ namespace TapedLoaded.Tests
         public void HasExactlyThreeStartingGuns()
         {
             Assert.AreEqual(3, _catalog.StartingGuns.Count);
+        }
+
+        [Test]
+        public void HasAtLeastThirtyParts()
+        {
+            Assert.GreaterOrEqual(_catalog.Parts.Count, 30);
         }
 
         [Test]
@@ -80,10 +89,50 @@ namespace TapedLoaded.Tests
             var formatter = new PartTextFormatter();
             foreach (PartDefinition part in _catalog.Parts)
             {
-                foreach (IPartEffect effect in part.Benefits.Concat(part.Drawbacks))
+                foreach (EffectRange range in part.Benefits.Concat(part.Drawbacks))
                 {
-                    string text = formatter.Describe(effect, 1f);
-                    Assert.AreNotEqual(effect.GetType().Name, text, $"{part.Id}: {effect.GetType().Name} 설명기가 등록되지 않았다");
+                    Type type = range.Min.GetType();
+                    Assert.IsTrue(formatter.CanDescribe(type), $"{part.Id}: {type.Name} 설명기가 등록되지 않았다");
+                    if (range.IsRanged)
+                    {
+                        Assert.IsTrue(formatter.CanDescribeRange(type), $"{part.Id}: {type.Name} 범위 설명기가 등록되지 않았다");
+                        Assert.IsNotEmpty(formatter.DescribeRange(range, 1f), part.Id);
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void EveryRange_RollsAtBothEndsAndTheMiddle()
+        {
+            foreach (PartDefinition part in _catalog.Parts)
+            {
+                foreach (EffectRange range in part.Benefits.Concat(part.Drawbacks))
+                {
+                    foreach (float t in new[] { 0f, 0.5f, 1f })
+                    {
+                        Assert.IsNotNull(range.Roll(t), part.Id);
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void EveryPart_BuildsAValidGun_OnEveryStartingGun()
+        {
+            var rules = new GunRules();
+            var minter = new PartMinter();
+            var random = new SplitMix64Random(31);
+            foreach (PartDefinition part in _catalog.Parts)
+            {
+                foreach (RarityDefinition rarity in _catalog.Rarities)
+                {
+                    foreach (GunDefinition definition in _catalog.StartingGuns)
+                    {
+                        var gun = new Gun(definition, rules);
+                        gun.Attach(minter.Mint(part, rarity, random));
+                        Assert.Greater(gun.Build.EstimatedDps, 0f, $"{part.Id} / {rarity.Id} / {definition.Id}");
+                    }
                 }
             }
         }

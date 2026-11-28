@@ -26,7 +26,8 @@ namespace TapedLoaded.Domain.Rewards
 
     /// <summary>
     /// 보상 후보 생성기(R-11).
-    /// 1) 방 편향 가중치로 서로 다른 부품을 뽑고 2) 시너지 나는 게 없으면 확률적으로 하나를 바꾸고 3) 상태를 굴린다.
+    /// 1) 방 편향 가중치로 서로 다른 부품을 뽑고 2) 시너지 나는 게 없으면 확률적으로 하나를 바꾸고
+    /// 3) 상태를 굴리고 4) 효과 범위를 굴린다(R-20).
     /// </summary>
     public sealed class OfferGenerator
     {
@@ -60,7 +61,7 @@ namespace TapedLoaded.Domain.Rewards
             for (int i = 0; i < chosen.Count; i++)
             {
                 RarityDefinition rarity = RarityRoller.Roll(request.Rarities, request.StageIndex, random);
-                result.Add(minter.Mint(chosen[i], rarity));
+                result.Add(minter.Mint(chosen[i], rarity, random));
             }
 
             return result;

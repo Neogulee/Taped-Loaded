@@ -261,6 +261,10 @@ namespace TapedLoaded.Domain.Combat
 
                 Projectile projectile = _projectilePool.Count > 0 ? _projectilePool.Pop() : new Projectile();
                 projectile.Reset(origin, direction, stats, gunIndex);
+
+                // R-23: 치명타는 쏠 때 정한다. 확률이 0이면 난수를 쓰지 않는다(기존 판의 결정성 유지).
+                if (stats.CritChance > 0f && _random.NextFloat() < stats.CritChance) projectile.MakeCritical(stats.CritMultiplier);
+
                 _projectiles.Add(projectile);
             }
         }
@@ -323,11 +327,12 @@ namespace TapedLoaded.Domain.Combat
             projectile.RememberHit(enemy.Id);
             ApplyDamage(enemy, damage);
             _events.Add(CombatEvent.At(CombatEventType.Hit, hitPosition, damage, projectile.GunIndex));
+            if (projectile.IsCritical) _events.Add(CombatEvent.At(CombatEventType.CriticalHit, hitPosition, damage, projectile.GunIndex));
 
             IReadOnlyList<IHitTrigger> triggers = _guns[projectile.GunIndex].Build.HitTriggers;
             if (triggers.Count > 0)
             {
-                var hit = new HitInfo(enemy, hitPosition, damage, projectile.GunIndex);
+                var hit = new HitInfo(enemy, hitPosition, damage, projectile.GunIndex, projectile.Direction, projectile.IsCritical);
                 for (int k = 0; k < triggers.Count; k++) triggers[k].OnHit(hit, this);
             }
 
@@ -411,6 +416,8 @@ namespace TapedLoaded.Domain.Combat
                     }
                 }
 
+                if (enemy.IsBurning && TickBurn(enemy, deltaTime)) continue;
+
                 Vec2 direction = (Player.Position - enemy.Position).Normalized;
                 float speed = enemy.Definition.MoveSpeed * (1f - enemy.SlowFactor);
 
@@ -434,7 +441,7 @@ namespace TapedLoaded.Domain.Combat
                     }
                 }
 
-                enemy.Position += direction * (speed * deltaTime) + ComputeSeparation(enemy);
+                enemy.Position += direction * (speed * deltaTime) + ComputeSeparation(enemy) + TakeKnockbackStep(enemy, deltaTime);
 
                 float contact = Player.Radius + enemy.Radius;
                 if (Vec2.DistanceSquared(Player.Position, enemy.Position) <= contact * contact)
@@ -442,6 +449,39 @@ namespace TapedLoaded.Domain.Combat
                     HurtPlayer(enemy.Definition.ContactDamage);
                 }
             }
+        }
+
+        /// <summary>R-21: 화상 피해를 준다. 화상 피해는 다른 적중 효과를 일으키지 않는다(R-08). 이번 스텝에 타 죽었으면 true.</summary>
+        private bool TickBurn(Enemy enemy, float deltaTime)
+        {
+            float damage = enemy.BurnDamagePerSecond * MathUtil.Min(deltaTime, enemy.BurnTimer);
+            enemy.BurnTimer -= deltaTime;
+            if (enemy.BurnTimer <= 0f)
+            {
+                enemy.BurnTimer = 0f;
+                enemy.BurnDamagePerSecond = 0f;
+            }
+
+            ApplyDamage(enemy, damage);
+            return !enemy.IsAlive;
+        }
+
+        /// <summary>R-22: 남은 밀림 거리의 일정 비율만큼 움직인다. 시간이 지나면 남은 거리가 0으로 수렴한다.</summary>
+        private Vec2 TakeKnockbackStep(Enemy enemy, float deltaTime)
+        {
+            Vec2 remaining = enemy.KnockbackRemaining;
+            if (remaining.SqrMagnitude <= 0f) return Vec2.Zero;
+
+            Vec2 step = remaining * (1f - MathUtil.Exp(-_rules.KnockbackRate * deltaTime));
+            remaining -= step;
+            if (remaining.SqrMagnitude < 1e-6f)
+            {
+                step += remaining;
+                remaining = Vec2.Zero;
+            }
+
+            enemy.KnockbackRemaining = remaining;
+            return step;
         }
 
         /// <summary>겹친 적끼리 조금씩 밀어내서 한 점에 뭉치지 않게 한다.</summary>
@@ -600,6 +640,27 @@ namespace TapedLoaded.Domain.Combat
             if (!(target is Enemy enemy) || !enemy.IsAlive) return;
             enemy.SlowFactor = MathUtil.Max(enemy.SlowFactor, slowFactor);
             enemy.SlowTimer = MathUtil.Max(enemy.SlowTimer, duration);
+        }
+
+        void IHitContext.ApplyBurn(ICombatTarget target, float damagePerSecond, float duration, int gunIndex)
+        {
+            if (!(target is Enemy enemy) || !enemy.IsAlive || damagePerSecond <= 0f || duration <= 0f) return;
+            enemy.BurnDamagePerSecond = MathUtil.Max(enemy.BurnDamagePerSecond, damagePerSecond);
+            enemy.BurnTimer = MathUtil.Max(enemy.BurnTimer, duration);
+        }
+
+        void IHitContext.ApplyKnockback(ICombatTarget target, Vec2 direction, float distance, int gunIndex)
+        {
+            if (!(target is Enemy enemy) || !enemy.IsAlive || distance <= 0f) return;
+
+            Vec2 push = direction.SqrMagnitude > 1e-6f ? direction.Normalized : (enemy.Position - Player.Position).Normalized;
+            if (push.SqrMagnitude < 0.5f) return;
+
+            float amount = enemy.IsBoss ? distance * _rules.BossKnockbackTaken : distance;
+            Vec2 total = enemy.KnockbackRemaining + push * amount;
+            float max = _rules.MaxKnockbackDistance;
+            if (total.SqrMagnitude > max * max) total = total.Normalized * max;
+            enemy.KnockbackRemaining = total;
         }
 
         void IHitContext.NotifyExplosion(Vec2 center, float radius, int gunIndex) =>

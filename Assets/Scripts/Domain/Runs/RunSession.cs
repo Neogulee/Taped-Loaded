@@ -330,7 +330,7 @@ namespace TapedLoaded.Domain.Runs
             for (int i = 0; i < picks.Count; i++)
             {
                 RarityDefinition rarity = RarityRoller.Roll(Catalog.Rarities, rarityStage, _random);
-                PartInstance part = _minter.Mint(picks[i], rarity);
+                PartInstance part = _minter.Mint(picks[i], rarity, _random);
                 items.Add(new ShopItem(part, Rules.Economy.PriceOf(part)));
             }
 

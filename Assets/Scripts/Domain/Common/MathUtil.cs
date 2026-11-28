@@ -16,6 +16,7 @@ namespace TapedLoaded.Domain.Common
         public static float Sin(float radians) => (float)Math.Sin(radians);
         public static float Cos(float radians) => (float)Math.Cos(radians);
         public static float Atan2(float y, float x) => (float)Math.Atan2(y, x);
+        public static float Exp(float value) => (float)Math.Exp(value);
 
         public static float Abs(float value) => value < 0f ? -value : value;
         public static float Min(float a, float b) => a < b ? a : b;

@@ -41,5 +41,14 @@ namespace TapedLoaded.Domain.Parts
 
         /// <summary>고장이 줄거나 다루기 쉬워진다.</summary>
         Reliability,
+
+        /// <summary>불을 붙인다(화상).</summary>
+        Fire,
+
+        /// <summary>적을 밀어낸다.</summary>
+        Knockback,
+
+        /// <summary>치명타를 노린다.</summary>
+        Critical,
     }
 }
