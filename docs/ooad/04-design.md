@@ -511,7 +511,7 @@ sequenceDiagram
     RS->>V: Show(모델, this)
     P->>V: 두 번째 카드 고르기
     Note over V: 고른 카드는 뷰의 상태. 도메인은 모른다.<br/>총 3칸에 그 카드의 미리보기가 보인다
-    P->>V: "선풍기 기관총" 칸 누르기
+    P->>V: "파란 고물총" 칸 누르기
     V->>RS: OnTakeToGun(1, 1) (다음 Update에서)
     RS->>R: TakeRewardToGun(offer, 1, 1)
     R->>O: Take(1)
