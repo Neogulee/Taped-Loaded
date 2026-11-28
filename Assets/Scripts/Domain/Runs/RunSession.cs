@@ -92,7 +92,7 @@ namespace TapedLoaded.Domain.Runs
                     StageIndex,
                     Catalog.CombatRooms,
                     Catalog.ShopRoom,
-                    Catalog.BossRoom,
+                    Catalog.BossRooms,
                     _previousWasShop,
                     _random);
             }
@@ -120,7 +120,7 @@ namespace TapedLoaded.Domain.Runs
             StageGoal goal = room.Kind == RoomKind.Boss
                 ? StageGoal.DefeatBoss(room.Boss)
                 : StageGoal.Survive(Rules.Map.StageDurationSeconds);
-            return new CombatSetup(Loadout, room.Spawns, goal, StageIndex, Rules.Combat, Rules.Guns);
+            return new CombatSetup(Loadout, room.Spawns, goal, StageIndex, Rules.Combat, Rules.Guns, room.FloorColorHex);
         }
 
         /// <summary>전투용 난수. 전투가 몇 번 굴리든 보상·경로 난수 흐름은 흔들리지 않는다(NFR-02).</summary>
@@ -265,8 +265,6 @@ namespace TapedLoaded.Domain.Runs
         {
             Pool = Catalog.Parts,
             RoomTable = CurrentNode != null ? CurrentNode.Room.Loot : LootTable.Empty,
-            Synergies = Catalog.Synergies,
-            Loadout = Loadout,
             StageIndex = StageIndex,
             OptionCount = Rules.Rewards.OptionCount,
         };

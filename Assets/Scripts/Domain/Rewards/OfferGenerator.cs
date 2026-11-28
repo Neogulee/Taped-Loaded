@@ -13,19 +13,14 @@ namespace TapedLoaded.Domain.Rewards
 
         public LootTable RoomTable { get; set; } = LootTable.Empty;
 
-        public IReadOnlyList<SynergyRule> Synergies { get; set; } = Array.Empty<SynergyRule>();
-
-        public Loadout Loadout { get; set; }
-
         public int StageIndex { get; set; }
 
         public int OptionCount { get; set; } = 3;
     }
 
     /// <summary>
-    /// 보상 후보 생성기(R-11).
-    /// 1) 방 편향 × 희귀도 가중치로 서로 다른 부품을 뽑고(R-18) 2) 시너지 나는 게 없으면 확률적으로 하나를 바꾸고
-    /// 3) 효과 범위를 굴린다(R-20).
+    /// 보상 후보 생성기(R-11). 방 편향 × 희귀도 가중치로 서로 다른 부품을 뽑고(R-18) 효과 범위를 굴린다(R-20).
+    /// 지금 붙은 부품에 맞춰 후보를 몰아주지 않는다. 특정 총에 맞춘 추천은 고를 수 있는 폭을 좁혀서 뺐다.
     /// </summary>
     public sealed class OfferGenerator
     {
@@ -53,7 +48,6 @@ namespace TapedLoaded.Domain.Rewards
             }
 
             List<PartDefinition> chosen = PartSampler.DrawDistinct(pool, weights, request.OptionCount, random);
-            TryGuaranteeSynergy(request, pool, weights, chosen, random);
 
             var result = new List<PartInstance>(chosen.Count);
             for (int i = 0; i < chosen.Count; i++) result.Add(minter.Mint(chosen[i], random));
@@ -69,39 +63,6 @@ namespace TapedLoaded.Domain.Rewards
             if (part == null) throw new ArgumentNullException(nameof(part));
             float roomWeight = room != null ? room.WeightOf(part) : 0f;
             return (_rules.BaseWeight + _rules.RoomBias * roomWeight) * part.Rarity.DropWeightAt(stageIndex);
-        }
-
-        private void TryGuaranteeSynergy(
-            OfferRequest request,
-            IReadOnlyList<PartDefinition> pool,
-            IReadOnlyList<float> weights,
-            List<PartDefinition> chosen,
-            IRandom random)
-        {
-            IReadOnlyList<SynergyRule> synergies = request.Synergies;
-            if (chosen.Count == 0 || request.Loadout == null || synergies == null || synergies.Count == 0) return;
-
-            for (int i = 0; i < chosen.Count; i++)
-            {
-                if (SynergyFinder.FindSynergyGun(chosen[i], request.Loadout, synergies) >= 0) return;
-            }
-
-            if (random.NextFloat() >= _rules.SynergyGuaranteeChance) return;
-
-            var candidateWeights = new float[pool.Count];
-            bool any = false;
-            for (int i = 0; i < pool.Count; i++)
-            {
-                if (chosen.Contains(pool[i])) continue;
-                if (SynergyFinder.FindSynergyGun(pool[i], request.Loadout, synergies) < 0) continue;
-                candidateWeights[i] = weights[i];
-                any = true;
-            }
-
-            if (!any) return;
-
-            int pick = WeightedPicker.PickIndex(candidateWeights, random);
-            if (pick >= 0) chosen[chosen.Count - 1] = pool[pick];
         }
     }
 }

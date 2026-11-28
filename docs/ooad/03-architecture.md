@@ -38,7 +38,7 @@ flowchart TB
 | 어셈블리 | 책임 | 바뀌는 이유 |
 |---|---|---|
 | `TapedLoaded.Domain` | 게임 규칙 전부: 스탯 계산, 부품 효과, 무게·열기·고장, 경제, 보상, 상점, 경로, 전투 시뮬레이션 | 게임 규칙이 바뀔 때 |
-| `TapedLoaded.Content` | 기본 부품·총·적·방·상태·시너지 데이터 | 콘텐츠·밸런스가 바뀔 때 |
+| `TapedLoaded.Content` | 기본 부품·총·적·방·희귀도 데이터 | 콘텐츠·밸런스가 바뀔 때 |
 | `TapedLoaded.App` | 화면 흐름(상태 스택), 뷰가 지켜야 할 계약, 도메인 → 화면 모델 변환과 문구 | 화면 구성이나 흐름이 바뀔 때 |
 | `TapedLoaded.Presentation` | Unity 쪽 구현: 조립, 입력, 스프라이트 렌더링, IMGUI 화면 | 그래픽·UI 기술이 바뀔 때 |
 | `TapedLoaded.Editor` | 프로토타입 씬 생성, URP 에셋 생성·지정 | 에디터 작업 흐름이 바뀔 때 |
@@ -82,9 +82,9 @@ flowchart LR
 | Guns | `GunDefinition`, `Gun`, `GunBuild`, `GunBuildCalculator`, `GunRules`, `IWeightPenaltyCurve` |
 | Inventory | `Loadout`, `Bag`, `ToolKit` |
 | Economy | `Wallet`, `EconomyRules` |
-| Rewards | `RewardOffer`, `OfferGenerator`, `OfferRequest`, `LootTable`, `SynergyRule`, `SynergyFinder`, `PartSampler`, `RewardRules` |
+| Rewards | `RewardOffer`, `OfferGenerator`, `OfferRequest`, `LootTable`, `PartSampler`, `RewardRules` |
 | Shops | `Shop`, `ShopItem` |
-| Combat | `CombatWorld`, `GunMount`, `Enemy`, `Projectile`, `Pickup`, `PlayerAvatar`, `CombatEvent`, `SpawnTable`, `StageGoal`, `CombatRules`, `CombatSetup` |
+| Combat | `CombatWorld`, `GunMount`, `Enemy`, `EnemyShot`, `Projectile`, `Pickup`, `PlayerAvatar`, `CombatEvent`, `ArenaBounds`, `IEnemyBehavior`, `IEnemyContext`, `*Behavior`, `SpawnTable`, `StageGoal`, `CombatRules`, `CombatSetup` |
 | Map | `RoomDefinition`, `StageNode`, `RouteGenerator`, `MapRules` |
 | Catalog | `IContentCatalog` |
 | Runs | `RunSession`, `GameRules`, `RunStatus`, `RunActionResult`, `RunStatistics` |

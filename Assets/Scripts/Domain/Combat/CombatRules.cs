@@ -26,6 +26,11 @@ namespace TapedLoaded.Domain.Combat
         /// <summary>잡동사니가 이보다 많아지면 새로 떨어진 것은 기존 것에 합친다.</summary>
         public int MaxPickups { get; set; } = 400;
 
+        /// <summary>전투 방의 절반 너비·높이(R-29). 화면(가로 32 × 세로 18쯤)보다 조금 넓어서 카메라가 조금씩 따라간다.</summary>
+        public float ArenaHalfWidth { get; set; } = 24f;
+
+        public float ArenaHalfHeight { get; set; } = 15f;
+
         public float SpawnRadiusMin { get; set; } = 12f;
 
         public float SpawnRadiusMax { get; set; } = 15f;
@@ -54,13 +59,10 @@ namespace TapedLoaded.Domain.Combat
         /// <summary>적끼리 겹친 만큼 밀어내는 비율(0이면 안 밀어낸다).</summary>
         public float SeparationStrength { get; set; } = 0.5f;
 
-        public float DashInterval { get; set; } = 4f;
-
-        public float DashDuration { get; set; } = 0.6f;
-
-        public float DashSpeedMultiplier { get; set; } = 3.2f;
-
         public float BossSpawnDistance { get; set; } = 9f;
+
+        /// <summary>적 탄이 사라지기까지의 시간(초). 벽에 닿아도 사라진다.</summary>
+        public float EnemyShotLifetime { get; set; } = 4f;
 
         /// <summary>밀치기가 풀리는 빠르기(초당). 남은 밀림 거리의 1 − e^(−빠르기×시간)만큼씩 움직인다(R-22).</summary>
         public float KnockbackRate { get; set; } = 14f;

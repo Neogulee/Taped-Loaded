@@ -16,6 +16,12 @@ namespace TapedLoaded.Presentation.Rendering
         private const float GunSize = 0.3f;
         private const float PickupSize = 0.18f;
         private const float ChainWidth = 0.07f;
+        private const float WallThickness = 2.5f;
+        private const float EdgeThickness = 0.1f;
+
+        /// <summary>카메라가 벽 너머로 보여 줄 수 있는 최대 거리. 벽 두께보다 작아서 벽 바깥 빈 곳은 안 보인다.</summary>
+        private const float CameraWallMargin = 1.5f;
+        private const float TelegraphWidth = 0.12f;
 
         private static readonly Color PlayerColor = new Color(0.95f, 0.93f, 0.88f);
         private static readonly Color HurtColor = new Color(1f, 0.35f, 0.3f);
@@ -28,6 +34,8 @@ namespace TapedLoaded.Presentation.Rendering
         private static readonly Color KillColor = new Color(1f, 1f, 1f, 0.5f);
         private static readonly Color BurnTint = new Color(1f, 0.45f, 0.1f);
         private static readonly Color CriticalColor = new Color(1f, 0.95f, 0.35f, 1f);
+        private static readonly Color EnemyShotColor = new Color(0.86f, 0.72f, 1f);
+        private static readonly Color TelegraphColor = new Color(1f, 0.3f, 0.25f, 0.85f);
 
         private readonly List<TransientEffect> _effects = new List<TransientEffect>(MaxEffects);
         private readonly Dictionary<string, Color> _colors = new Dictionary<string, Color>();
@@ -35,6 +43,8 @@ namespace TapedLoaded.Presentation.Rendering
         private Camera _camera;
         private CombatWorld _world;
         private SpriteRenderer _floor;
+        private readonly SpriteRenderer[] _walls = new SpriteRenderer[4];
+        private readonly SpriteRenderer[] _edges = new SpriteRenderer[4];
         private SpriteRenderer _player;
         private SpritePool _pickups;
         private SpritePool _enemies;
@@ -42,6 +52,9 @@ namespace TapedLoaded.Presentation.Rendering
         private SpritePool _projectiles;
         private SpritePool _rings;
         private SpritePool _lines;
+        private SpritePool _enemyShots;
+        private SpritePool _telegraphLines;
+        private SpritePool _telegraphRings;
         private float _hurtFlash;
 
         public void Initialize(Camera targetCamera, SpriteFactory sprites)
@@ -53,12 +66,21 @@ namespace TapedLoaded.Presentation.Rendering
             _floor = CreateSingle(root, "Floor", sprites.Floor, material, -100);
             _floor.drawMode = SpriteDrawMode.Tiled;
             _floor.size = new Vector2(80f, 80f);
+            for (int i = 0; i < 4; i++)
+            {
+                _walls[i] = CreateSingle(root, "Wall" + i, sprites.Square, material, -99);
+                _edges[i] = CreateSingle(root, "Edge" + i, sprites.Square, material, -98);
+            }
+
+            _telegraphRings = new SpritePool(root, "TelegraphRings", sprites.Ring, material, 5);
+            _telegraphLines = new SpritePool(root, "TelegraphLines", sprites.Square, material, 6);
 
             _pickups = new SpritePool(root, "Pickups", sprites.Square, material, 0);
             _enemies = new SpritePool(root, "Enemies", sprites.Circle, material, 10);
             _player = CreateSingle(root, "Player", sprites.Circle, material, 20);
             _guns = new SpritePool(root, "Guns", sprites.Square, material, 21);
             _projectiles = new SpritePool(root, "Projectiles", sprites.Circle, material, 30);
+            _enemyShots = new SpritePool(root, "EnemyShots", sprites.Circle, material, 31);
             _rings = new SpritePool(root, "Rings", sprites.Ring, material, 40);
             _lines = new SpritePool(root, "Lines", sprites.Square, material, 41);
 
@@ -71,11 +93,40 @@ namespace TapedLoaded.Presentation.Rendering
             _effects.Clear();
             _hurtFlash = 0f;
             gameObject.SetActive(true);
-            if (_camera != null && world != null)
+            if (world == null) return;
+
+            LayOutArena(world.Arena, ColorOf(world.FloorColorHex));
+            if (_camera != null)
             {
-                Vec2 p = world.Player.Position;
-                _camera.transform.position = new Vector3(p.X, p.Y, _camera.transform.position.z);
+                Vector2 p = CameraTarget();
+                _camera.transform.position = new Vector3(p.x, p.y, _camera.transform.position.z);
             }
+        }
+
+        /// <summary>바닥을 방 크기로 깔고 방 색을 칠한 뒤, 둘레에 벽과 테두리를 세운다(R-29).</summary>
+        private void LayOutArena(ArenaBounds arena, Color floorColor)
+        {
+            float w = arena.HalfWidth;
+            float h = arena.HalfHeight;
+            _floor.transform.position = Vector3.zero;
+            _floor.transform.localScale = Vector3.one;
+            _floor.size = new Vector2(w * 2f, h * 2f);
+            _floor.color = floorColor;
+
+            Color wall = Color.Lerp(floorColor, Color.black, 0.55f);
+            Color edge = Color.Lerp(floorColor, Color.white, 0.3f);
+            float t = WallThickness;
+            float outerW = w * 2f + t * 2f;
+            PlaceRect(_walls[0], new Vector2(0f, h + t * 0.5f), new Vector2(outerW, t), wall);
+            PlaceRect(_walls[1], new Vector2(0f, -h - t * 0.5f), new Vector2(outerW, t), wall);
+            PlaceRect(_walls[2], new Vector2(w + t * 0.5f, 0f), new Vector2(t, h * 2f), wall);
+            PlaceRect(_walls[3], new Vector2(-w - t * 0.5f, 0f), new Vector2(t, h * 2f), wall);
+
+            float e = EdgeThickness;
+            PlaceRect(_edges[0], new Vector2(0f, h + e * 0.5f), new Vector2(w * 2f + e * 2f, e), edge);
+            PlaceRect(_edges[1], new Vector2(0f, -h - e * 0.5f), new Vector2(w * 2f + e * 2f, e), edge);
+            PlaceRect(_edges[2], new Vector2(w + e * 0.5f, 0f), new Vector2(e, h * 2f), edge);
+            PlaceRect(_edges[3], new Vector2(-w - e * 0.5f, 0f), new Vector2(e, h * 2f), edge);
         }
 
         public void Unbind()
@@ -125,30 +176,43 @@ namespace TapedLoaded.Presentation.Rendering
 
             float deltaTime = Time.deltaTime;
             FollowPlayer(deltaTime);
-            DrawFloor();
             DrawPickups();
+            DrawTelegraphs();
             DrawEnemies();
             DrawPlayer(deltaTime);
             DrawGuns();
             DrawProjectiles();
+            DrawEnemyShots();
             DrawEffects(deltaTime);
         }
 
         private void FollowPlayer(float deltaTime)
         {
             if (_camera == null) return;
-            Vec2 p = _world.Player.Position;
+            Vector2 target = CameraTarget();
             Vector3 current = _camera.transform.position;
-            var target = new Vector3(p.X, p.Y, current.z);
-            _camera.transform.position = Vector3.Lerp(current, target, 1f - Mathf.Exp(-10f * deltaTime));
+            var goal = new Vector3(target.x, target.y, current.z);
+            _camera.transform.position = Vector3.Lerp(current, goal, 1f - Mathf.Exp(-10f * deltaTime));
         }
 
-        private void DrawFloor()
+        /// <summary>플레이어를 따라가되 벽 너머는 조금만 보이게 한다. 방이 화면보다 작은 축은 가운데에 둔다.</summary>
+        private Vector2 CameraTarget()
         {
-            if (_camera == null) return;
-            Vector3 c = _camera.transform.position;
-            // 바닥 무늬가 2유닛마다 반복되므로 2유닛 단위로 따라가면 무한한 바닥처럼 보인다.
-            _floor.transform.position = new Vector3(Mathf.Round(c.x / 2f) * 2f, Mathf.Round(c.y / 2f) * 2f, 0f);
+            Vec2 p = _world.Player.Position;
+            if (_camera == null || !_camera.orthographic) return new Vector2(p.X, p.Y);
+
+            ArenaBounds arena = _world.Arena;
+            float halfHeight = _camera.orthographicSize;
+            float halfWidth = halfHeight * _camera.aspect;
+            return new Vector2(
+                ClampAxis(p.X, arena.HalfWidth + CameraWallMargin, halfWidth),
+                ClampAxis(p.Y, arena.HalfHeight + CameraWallMargin, halfHeight));
+        }
+
+        private static float ClampAxis(float value, float worldHalf, float viewHalf)
+        {
+            float limit = worldHalf - viewHalf;
+            return limit <= 0f ? 0f : Mathf.Clamp(value, -limit, limit);
         }
 
         private void DrawPickups()
@@ -176,13 +240,73 @@ namespace TapedLoaded.Presentation.Rendering
                 if (!enemy.IsAlive) continue;
 
                 Color color = ColorOf(enemy.Definition.ColorHex);
+                float size = enemy.Radius * 2f;
+                if (enemy.TelegraphKind != TelegraphKind.None)
+                {
+                    // 예고 중에는 붉게 달아오르며 부풀었다 줄었다 한다.
+                    float pulse = Mathf.PingPong(Time.time * 10f, 1f);
+                    color = Color.Lerp(color, TelegraphColor, 0.35f + 0.4f * enemy.Telegraph * pulse);
+                    size *= 1f + 0.12f * enemy.Telegraph;
+                }
+
                 if (enemy.SlowTimer > 0f) color = Color.Lerp(color, SlowTint, 0.4f);
                 if (enemy.IsBurning) color = Color.Lerp(color, BurnTint, 0.35f + 0.25f * Mathf.PingPong(Time.time * 6f, 1f));
                 if (enemy.HitFlashTimer > 0f) color = Color.Lerp(color, Color.white, 0.75f);
-                Place(_enemies.Next(), enemy.Position, enemy.Radius * 2f, color);
+                Place(_enemies.Next(), enemy.Position, size, color);
             }
 
             _enemies.End();
+        }
+
+        /// <summary>공격 예고(R-30): 돌진·침은 방향 선, 소환·흡입은 고리. 진행할수록 진해진다.</summary>
+        private void DrawTelegraphs()
+        {
+            _telegraphLines.Begin();
+            _telegraphRings.Begin();
+            IReadOnlyList<Enemy> enemies = _world.Enemies;
+            for (int i = 0; i < enemies.Count; i++)
+            {
+                Enemy enemy = enemies[i];
+                if (!enemy.IsAlive || enemy.TelegraphKind == TelegraphKind.None || enemy.TelegraphSize <= 0f) continue;
+
+                Color color = TelegraphColor;
+                color.a *= 0.25f + 0.75f * enemy.Telegraph;
+                if (enemy.TelegraphKind == TelegraphKind.Line)
+                {
+                    Vec2 heading = enemy.Heading.SqrMagnitude > 1e-6f ? enemy.Heading.Normalized : Vec2.Right;
+                    Vec2 start = enemy.Position + heading * enemy.Radius;
+                    Vec2 end = start + heading * enemy.TelegraphSize;
+                    SpriteRenderer line = _telegraphLines.Next();
+                    Vector2 a = ToVector2(start);
+                    Vector2 b = ToVector2(end);
+                    Vector2 delta = b - a;
+                    line.transform.position = (Vector3)((a + b) * 0.5f);
+                    line.transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg);
+                    line.transform.localScale = new Vector3(delta.magnitude, TelegraphWidth, 1f);
+                    line.color = color;
+                }
+                else
+                {
+                    Place(_telegraphRings.Next(), enemy.Position, enemy.TelegraphSize * 2f, color);
+                }
+            }
+
+            _telegraphLines.End();
+            _telegraphRings.End();
+        }
+
+        private void DrawEnemyShots()
+        {
+            _enemyShots.Begin();
+            IReadOnlyList<EnemyShot> shots = _world.EnemyShots;
+            for (int i = 0; i < shots.Count; i++)
+            {
+                EnemyShot shot = shots[i];
+                if (!shot.IsAlive) continue;
+                Place(_enemyShots.Next(), shot.Position, shot.Radius * 2f, EnemyShotColor);
+            }
+
+            _enemyShots.End();
         }
 
         private void DrawPlayer(float deltaTime)
@@ -310,6 +434,15 @@ namespace TapedLoaded.Presentation.Rendering
         }
 
         private static Vector2 ToVector2(Vec2 value) => new Vector2(value.X, value.Y);
+
+        private static void PlaceRect(SpriteRenderer sprite, Vector2 center, Vector2 size, Color color)
+        {
+            Transform t = sprite.transform;
+            t.position = new Vector3(center.x, center.y, 0f);
+            t.rotation = Quaternion.identity;
+            t.localScale = new Vector3(size.x, size.y, 1f);
+            sprite.color = color;
+        }
 
         private static SpriteRenderer CreateSingle(Transform parent, string name, Sprite sprite, Material material, int sortingOrder)
         {

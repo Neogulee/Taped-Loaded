@@ -259,7 +259,7 @@ namespace TapedLoaded.App.Models
             }
         }
 
-        public PartCardViewModel CreateCard(PartInstance part, int sellValue, string synergyHint)
+        public PartCardViewModel CreateCard(PartInstance part, int sellValue)
         {
             if (part == null) throw new ArgumentNullException(nameof(part));
 
@@ -292,7 +292,6 @@ namespace TapedLoaded.App.Models
                 Lines = lines,
                 WeightText = "무게 " + TextUtil.Num(part.Weight, "0.0"),
                 Tags = tags,
-                SynergyHint = synergyHint,
                 SellValue = sellValue,
             };
         }
@@ -420,7 +419,7 @@ namespace TapedLoaded.App.Models
             for (int i = 0; i < parts.Length; i++)
             {
                 PartInstance part = gun.Parts[i];
-                parts[i] = _parts.CreateCard(part, economy.SellValueOf(part), null);
+                parts[i] = _parts.CreateCard(part, economy.SellValueOf(part));
             }
 
             return new GunCardViewModel
@@ -443,7 +442,7 @@ namespace TapedLoaded.App.Models
         /// 부품을 이 총에 붙이면 어떻게 되는지(붙이기 전 → 후). 총은 바뀌지 않는다.
         /// DPS에 안 잡히는 변화(새 적중 효과, 치명타, 관통, 튕김, 유도, 사거리, 탄속, 탄 크기)는 따로 적는다.
         /// </summary>
-        public GunPreviewViewModel CreatePreview(Gun gun, int index, PartInstance part, bool synergy)
+        public GunPreviewViewModel CreatePreview(Gun gun, int index, PartInstance part)
         {
             if (gun == null) throw new ArgumentNullException(nameof(gun));
             if (part == null) throw new ArgumentNullException(nameof(part));
@@ -482,7 +481,6 @@ namespace TapedLoaded.App.Models
                 LoadText = load,
                 Overloaded = after.IsOverloaded,
                 ExtraText = DescribeExtras(before, after),
-                Synergy = synergy,
             };
         }
 

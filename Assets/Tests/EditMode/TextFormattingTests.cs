@@ -28,7 +28,7 @@ namespace TapedLoaded.Tests
                 },
                 TestData.Rarity("희귀", 2));
 
-            PartCardViewModel card = _formatter.CreateCard(new PartInstance(1, part), 3, null);
+            PartCardViewModel card = _formatter.CreateCard(new PartInstance(1, part), 3);
 
             Assert.AreEqual(3, card.Lines.Length);
             Assert.AreEqual("피해 +30%", card.Lines[0].Text);
@@ -53,7 +53,7 @@ namespace TapedLoaded.Tests
                 benefits: new IPartEffect[] { new StatEffect(GunStat.Damage, ModifierOp.Percent, 0.5f), new StatEffect(GunStat.Pierce, ModifierOp.Flat, 2f) }));
             var guns = new GunTextFormatter(_formatter);
 
-            GunPreviewViewModel preview = guns.CreatePreview(gun, 0, part, true);
+            GunPreviewViewModel preview = guns.CreatePreview(gun, 0, part);
 
             Assert.AreEqual("DPS 10 → 15 (+50%)", preview.DpsText);
             Assert.AreEqual(1, preview.DpsTrend);
@@ -62,7 +62,6 @@ namespace TapedLoaded.Tests
             Assert.IsFalse(preview.HeatWarning);
             Assert.AreEqual("적재 0.0 → 1.0 / 5.0", preview.LoadText);
             Assert.AreEqual("관통 0 → 2", preview.ExtraText);
-            Assert.IsTrue(preview.Synergy);
             Assert.AreEqual(0, gun.Parts.Count);
         }
 
@@ -79,12 +78,12 @@ namespace TapedLoaded.Tests
 
             PartInstance fan = TestData.Instance(TestData.Part("fan",
                 benefits: new IPartEffect[] { new StatEffect(GunStat.CoolingRate, ModifierOp.Flat, 6f) }));
-            GunPreviewViewModel cooled = guns.CreatePreview(gun, 0, fan, false);
+            GunPreviewViewModel cooled = guns.CreatePreview(gun, 0, fan);
             Assert.AreEqual("열: 25초 뒤 과열 → 과열 없음", cooled.HeatText);
             Assert.AreEqual(1, cooled.HeatTrend);
             Assert.IsFalse(cooled.HeatWarning);
 
-            GunPreviewViewModel same = guns.CreatePreview(gun, 0, TestData.Instance(TestData.Part("plain"), id: 2), false);
+            GunPreviewViewModel same = guns.CreatePreview(gun, 0, TestData.Instance(TestData.Part("plain"), id: 2));
             Assert.AreEqual("열: 그대로 (25초 뒤 과열)", same.HeatText);
             Assert.AreEqual(0, same.HeatTrend);
         }
@@ -106,7 +105,7 @@ namespace TapedLoaded.Tests
             var fresh = new Gun(TestData.Gun(damage: 10f, fireRate: 1f), new GunRules());
             PartInstance lighter = TestData.Instance(TestData.Part("lighter",
                 benefits: new IPartEffect[] { new OnHitBurnEffect(0.4f, 2f) }), id: 4);
-            GunPreviewViewModel preview = guns.CreatePreview(fresh, 0, lighter, false);
+            GunPreviewViewModel preview = guns.CreatePreview(fresh, 0, lighter);
             Assert.AreEqual("DPS 10 → 14 (+40%)", preview.DpsText);
             Assert.AreEqual("+화상", preview.ExtraText);
         }

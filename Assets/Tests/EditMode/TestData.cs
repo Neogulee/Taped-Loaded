@@ -161,13 +161,12 @@ namespace TapedLoaded.Tests
             PartE = TestData.Part("part_e", 1f, 6, new[] { PartTag.Cooling }, new IPartEffect[] { new StatEffect(StatModifier.Percent(GunStat.CoolingRate, 0.5f)) });
             PartF = TestData.Part("part_f", 1f, 3, new[] { PartTag.Heavy }, new IPartEffect[] { new StatEffect(StatModifier.Percent(GunStat.Damage, 0.3f)) });
 
-            Boss = new EnemyDefinition("test_boss", "시험 보스", "#FFFFFF", 5f, 0f, 0.5f, 0f, 10, EnemyMovement.Chase, true);
+            Boss = new EnemyDefinition("test_boss", "시험 보스", "#FFFFFF", 5f, 0f, 0.5f, 0f, 10, isBoss: true);
 
             var shooter = TestData.Gun("shooter", damage: 10f, fireRate: 2f, range: 20f, speed: 30f);
             StartingGuns = new[] { shooter, shooter, shooter };
             Parts = new[] { PartA, PartB, PartC, PartD, PartE, PartF };
             Rarities = new[] { RarityDefinition.Default };
-            Synergies = new[] { new SynergyRule("split_explosive", PartTag.Split, PartTag.Explosive) };
 
             CombatRooms = withCombatRooms
                 ? new[]
@@ -179,7 +178,7 @@ namespace TapedLoaded.Tests
                 : Array.Empty<RoomDefinition>();
 
             ShopRoom = new RoomDefinition("shop", "상점", string.Empty, RoomKind.Shop, LootTable.Empty, SpawnTable.None);
-            BossRoom = new RoomDefinition("boss_room", "보스 방", string.Empty, RoomKind.Boss, LootTable.Empty, SpawnTable.None, Boss);
+            BossRooms = new[] { new RoomDefinition("boss_room", "보스 방", string.Empty, RoomKind.Boss, LootTable.Empty, SpawnTable.None, Boss) };
         }
 
         public PartDefinition PartA { get; }
@@ -206,9 +205,7 @@ namespace TapedLoaded.Tests
 
         public RoomDefinition ShopRoom { get; }
 
-        public RoomDefinition BossRoom { get; }
-
-        public IReadOnlyList<SynergyRule> Synergies { get; }
+        public IReadOnlyList<RoomDefinition> BossRooms { get; }
 
         private static RoomDefinition Room(string id, PartDefinition favorite) =>
             new RoomDefinition(id, id, string.Empty, RoomKind.Combat,

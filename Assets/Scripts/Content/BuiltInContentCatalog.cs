@@ -24,8 +24,7 @@ namespace TapedLoaded.Content
             Rarities = rarities.All;
             CombatRooms = BuiltInRooms.CreateCombatRooms(parts, enemies);
             ShopRoom = BuiltInRooms.CreateShop();
-            BossRoom = BuiltInRooms.CreateBossRoom(enemies);
-            Synergies = BuiltInSynergies.Create();
+            BossRooms = BuiltInRooms.CreateBossRooms(enemies);
         }
 
         public IReadOnlyList<GunDefinition> StartingGuns { get; }
@@ -38,8 +37,6 @@ namespace TapedLoaded.Content
 
         public RoomDefinition ShopRoom { get; }
 
-        public RoomDefinition BossRoom { get; }
-
-        public IReadOnlyList<SynergyRule> Synergies { get; }
+        public IReadOnlyList<RoomDefinition> BossRooms { get; }
     }
 }

@@ -162,7 +162,7 @@ namespace TapedLoaded.Presentation.UI
         }
 
         /// <summary>
-        /// 부품 카드 내용(사각형 버전). 제목·무게 → 희귀도·꼬리표 → 효과 줄 → 시너지 → 맨 아래 설명 순서.
+        /// 부품 카드 내용(사각형 버전). 제목·무게 → 희귀도·꼬리표 → 효과 줄 → 맨 아래 설명 순서.
         /// 공간이 모자라면 아래쪽(설명)부터 생략한다.
         /// </summary>
         public static void PartCard(Rect rect, PartCardViewModel card, ImGuiStyles styles, bool showRanges)
@@ -182,7 +182,6 @@ namespace TapedLoaded.Presentation.UI
             }
 
             y += 4f;
-            if (!string.IsNullOrEmpty(card.SynergyHint)) y = StackLabel(rect, y, Colored("★ " + card.SynergyHint, HintHex), styles.Small, bottom);
 
             if (string.IsNullOrEmpty(card.Flavor)) return;
             string flavor = Colored(card.Flavor, MutedHex);
@@ -204,8 +203,6 @@ namespace TapedLoaded.Presentation.UI
             {
                 GUILayout.Label(EffectLine(card.Lines[i], showRanges), styles.Body);
             }
-
-            if (!string.IsNullOrEmpty(card.SynergyHint)) GUILayout.Label(Colored("★ " + card.SynergyHint, HintHex), styles.Small);
         }
 
         /// <summary>
@@ -214,9 +211,7 @@ namespace TapedLoaded.Presentation.UI
         /// </summary>
         public static void GunPreview(Rect rect, GunPreviewViewModel preview, ImGuiStyles styles)
         {
-            string title = Colored(preview.GunName, preview.ColorHex);
-            if (preview.Synergy) title += "   " + Colored("★ 시너지", HintHex);
-            GUI.Label(new Rect(rect.x, rect.y, rect.width, 24f), title, styles.Header);
+            GUI.Label(new Rect(rect.x, rect.y, rect.width, 24f), Colored(preview.GunName, preview.ColorHex), styles.Header);
 
             string dpsHex = preview.DpsTrend > 0 ? BenefitHex : preview.DpsTrend < 0 ? DrawbackHex : TextHex;
             float bottom = rect.yMax - 18f;

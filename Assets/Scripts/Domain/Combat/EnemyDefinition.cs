@@ -2,15 +2,6 @@ using System;
 
 namespace TapedLoaded.Domain.Combat
 {
-    public enum EnemyMovement
-    {
-        /// <summary>플레이어를 곧장 쫓는다.</summary>
-        Chase,
-
-        /// <summary>쫓다가 주기적으로 돌진한다.</summary>
-        Dasher,
-    }
-
     /// <summary>적 종류의 데이터 정의.</summary>
     public sealed class EnemyDefinition
     {
@@ -23,7 +14,7 @@ namespace TapedLoaded.Domain.Combat
             float radius,
             float contactDamage,
             int junkValue,
-            EnemyMovement movement = EnemyMovement.Chase,
+            IEnemyBehavior behavior = null,
             bool isBoss = false)
         {
             if (string.IsNullOrEmpty(id)) throw new ArgumentException("id가 비었습니다.", nameof(id));
@@ -38,7 +29,7 @@ namespace TapedLoaded.Domain.Combat
             Radius = radius;
             ContactDamage = contactDamage;
             JunkValue = junkValue;
-            Movement = movement;
+            Behavior = behavior ?? ChaseBehavior.Instance;
             IsBoss = isBoss;
         }
 
@@ -59,7 +50,8 @@ namespace TapedLoaded.Domain.Combat
         /// <summary>죽을 때 떨어뜨리는 잡동사니 양.</summary>
         public int JunkValue { get; }
 
-        public EnemyMovement Movement { get; }
+        /// <summary>움직이고 공격하는 방식(R-30). 지정하지 않으면 곧장 쫓아온다.</summary>
+        public IEnemyBehavior Behavior { get; }
 
         public bool IsBoss { get; }
 

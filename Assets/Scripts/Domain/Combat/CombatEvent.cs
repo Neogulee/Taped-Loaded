@@ -15,6 +15,9 @@ namespace TapedLoaded.Domain.Combat
 
         /// <summary>치명타가 들어갔다. 같은 자리에 Hit도 함께 기록된다.</summary>
         CriticalHit,
+
+        /// <summary>적이 탄을 쐈다(R-30). 효과음용.</summary>
+        EnemyShot,
     }
 
     /// <summary>

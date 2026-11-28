@@ -10,7 +10,8 @@ namespace TapedLoaded.Presentation.Rendering
             Circle = CreateCircle(64, 0f, "TL Circle");
             Ring = CreateCircle(64, 0.78f, "TL Ring");
             Square = CreateSquare(4, "TL Square");
-            Floor = CreateChecker(16, new Color(0.125f, 0.115f, 0.105f), new Color(0.145f, 0.135f, 0.12f));
+            // 밝은 회색 바둑판. 방마다 바닥 색을 곱해서(SpriteRenderer.color) 칠한다.
+            Floor = CreateChecker(16, new Color(0.86f, 0.86f, 0.86f), Color.white);
         }
 
         public Sprite Circle { get; }
@@ -19,7 +20,7 @@ namespace TapedLoaded.Presentation.Rendering
 
         public Sprite Square { get; }
 
-        /// <summary>바둑판 바닥. 칸 하나가 1유닛이고 2유닛마다 반복된다.</summary>
+        /// <summary>바둑판 바닥. 칸 하나가 1유닛이고 2유닛마다 반복된다. 색은 렌더러가 방마다 곱한다.</summary>
         public Sprite Floor { get; }
 
         private static Sprite CreateCircle(int size, float innerRatio, string name)

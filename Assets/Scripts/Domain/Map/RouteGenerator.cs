@@ -37,7 +37,7 @@ namespace TapedLoaded.Domain.Map
             int stageIndex,
             IReadOnlyList<RoomDefinition> combatRooms,
             RoomDefinition shopRoom,
-            RoomDefinition bossRoom,
+            IReadOnlyList<RoomDefinition> bossRooms,
             bool previousWasShop,
             IRandom random)
         {
@@ -45,9 +45,10 @@ namespace TapedLoaded.Domain.Map
             if (random == null) throw new ArgumentNullException(nameof(random));
 
             var nodes = new List<StageNode>(_rules.OptionsPerStage);
-            if (_rules.IsBossStage(stageIndex) && bossRoom != null)
+            if (_rules.IsBossStage(stageIndex) && bossRooms != null && bossRooms.Count > 0)
             {
-                nodes.Add(new StageNode(bossRoom, stageIndex));
+                // 보스는 런마다 무작위다. 경로 후보는 한 번 만들면 다시 만들지 않으므로 한 런에 하나로 정해진다.
+                nodes.Add(new StageNode(bossRooms[random.NextInt(0, bossRooms.Count)], stageIndex));
                 return nodes;
             }
 

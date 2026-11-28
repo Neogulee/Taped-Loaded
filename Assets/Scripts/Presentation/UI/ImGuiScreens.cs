@@ -353,7 +353,6 @@ namespace TapedLoaded.Presentation.UI
 
                 if (GUI.Button(rect, GUIContent.none, styles.Tile)) Defer(() => listener.OnTakeToGun(optionIndex, gunIndex));
                 ImGuiDraw.GunPreview(Inset(rect, CardPadding), preview, styles);
-                if (preview.Synergy) ImGuiDraw.Outline(rect, ImGuiDraw.Hex(ImGuiDraw.HintHex), 1f);
             }
 
             y += TileHeight + Gap;

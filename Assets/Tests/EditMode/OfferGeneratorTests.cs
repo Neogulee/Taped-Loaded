@@ -2,8 +2,6 @@ using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using TapedLoaded.Domain.Common;
-using TapedLoaded.Domain.Guns;
-using TapedLoaded.Domain.Inventory;
 using TapedLoaded.Domain.Parts;
 using TapedLoaded.Domain.Rewards;
 
@@ -13,14 +11,9 @@ namespace TapedLoaded.Tests
     public sealed class OfferGeneratorTests
     {
         private TestCatalog _catalog;
-        private Loadout _loadout;
 
         [SetUp]
-        public void SetUp()
-        {
-            _catalog = new TestCatalog();
-            _loadout = TestData.Loadout(new GunRules());
-        }
+        public void SetUp() => _catalog = new TestCatalog();
 
         [Test]
         public void Generate_ReturnsDistinctParts()
@@ -38,26 +31,9 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
-        public void Generate_GuaranteesSynergy_WhenChanceIsOne()
-        {
-            // 총 0번에 폭발 부품이 붙어 있고, 시너지 규칙은 분열+폭발이다. 분열 부품은 PartA 하나뿐이다.
-            _loadout[0].Attach(TestData.Instance(_catalog.PartB, id: 999));
-            var generator = new OfferGenerator(new RewardRules { SynergyGuaranteeChance = 1f });
-            var minter = new PartMinter();
-            var random = new SplitMix64Random(11);
-
-            for (int i = 0; i < 50; i++)
-            {
-                List<PartInstance> offer = generator.Generate(Request(LootTable.Empty), minter, random);
-                bool hasSynergy = offer.Any(p => SynergyFinder.FindSynergyGun(p.Definition, _loadout, _catalog.Synergies) >= 0);
-                Assert.IsTrue(hasSynergy, $"{i}번째 보상에 시너지 후보가 없다");
-            }
-        }
-
-        [Test]
         public void RoomBias_FavorsRoomParts()
         {
-            var generator = new OfferGenerator(new RewardRules { RoomBias = 50f, SynergyGuaranteeChance = 0f });
+            var generator = new OfferGenerator(new RewardRules { RoomBias = 50f });
             var minter = new PartMinter();
             var random = new SplitMix64Random(13);
             var room = new LootTable(new[] { new LootEntry(_catalog.PartF, 1f) });
@@ -98,7 +74,7 @@ namespace TapedLoaded.Tests
             RarityDefinition late = TestData.Rarity("late", 1, baseWeight: 0f, weightPerStage: 2f);
             PartDefinition common = TestData.Part("common", rarity: early);
             PartDefinition legendary = TestData.Part("legendary", rarity: late);
-            var generator = new OfferGenerator(new RewardRules { SynergyGuaranteeChance = 0f });
+            var generator = new OfferGenerator(new RewardRules());
             var minter = new PartMinter();
             var random = new SplitMix64Random(19);
 
@@ -123,8 +99,6 @@ namespace TapedLoaded.Tests
         {
             Pool = _catalog.Parts,
             RoomTable = room,
-            Synergies = _catalog.Synergies,
-            Loadout = _loadout,
             StageIndex = 0,
             OptionCount = 3,
         };

@@ -39,9 +39,12 @@ namespace TapedLoaded.Domain.Combat
     /// <summary>적 하나. 죽으면 풀로 돌아가 다시 쓰이므로 생성자는 전투 세계만 부른다.</summary>
     public sealed class Enemy : ICombatTarget
     {
-        internal float DashCooldown;
-        internal float DashRemaining;
-        internal Vec2 DashDirection;
+        // 행동(IEnemyBehavior)이 쓰는 상태(R-30). 뜻은 행동마다 다르다. 예) 돌진 행동은 Phase 0=다가감, 1=예고, 2=돌진, 3=쉼.
+        internal int Phase;
+        internal float PhaseTimer;
+        internal float AttackTimer;
+        internal float SecondaryTimer;
+        internal float Wobble;
 
         internal Enemy()
         {
@@ -82,7 +85,33 @@ namespace TapedLoaded.Domain.Combat
         /// <summary>아직 움직이지 않은 밀림 거리(R-22).</summary>
         public Vec2 KnockbackRemaining { get; internal set; }
 
-        internal void Reset(int id, EnemyDefinition definition, Vec2 position, float healthMultiplier, float dashInterval)
+        /// <summary>돌진·조준 방향. 예고 선도 이 방향으로 그린다.</summary>
+        public Vec2 Heading { get; internal set; }
+
+        /// <summary>지금 하고 있는 공격 예고의 모양. 예고 중이 아니면 None.</summary>
+        public TelegraphKind TelegraphKind { get; private set; }
+
+        /// <summary>예고 진행(0~1). 1이 되면 공격한다.</summary>
+        public float Telegraph { get; private set; }
+
+        /// <summary>예고 선의 길이 또는 고리의 반지름.</summary>
+        public float TelegraphSize { get; private set; }
+
+        internal void SetTelegraph(TelegraphKind kind, float progress, float size)
+        {
+            TelegraphKind = kind;
+            Telegraph = progress < 0f ? 0f : progress > 1f ? 1f : progress;
+            TelegraphSize = size;
+        }
+
+        internal void ClearTelegraph()
+        {
+            TelegraphKind = TelegraphKind.None;
+            Telegraph = 0f;
+            TelegraphSize = 0f;
+        }
+
+        internal void Reset(int id, EnemyDefinition definition, Vec2 position, float healthMultiplier)
         {
             Id = id;
             Definition = definition;
@@ -95,9 +124,13 @@ namespace TapedLoaded.Domain.Combat
             BurnDamagePerSecond = 0f;
             BurnTimer = 0f;
             KnockbackRemaining = Vec2.Zero;
-            DashCooldown = dashInterval;
-            DashRemaining = 0f;
-            DashDirection = Vec2.Zero;
+            Phase = 0;
+            PhaseTimer = 0f;
+            AttackTimer = 0f;
+            SecondaryTimer = 0f;
+            Wobble = 0f;
+            Heading = Vec2.Zero;
+            ClearTelegraph();
         }
     }
 
@@ -178,6 +211,36 @@ namespace TapedLoaded.Domain.Combat
             _recentHits[_recentCursor] = enemyId;
             _recentCursor = (_recentCursor + 1) % _recentHits.Length;
             if (_recentCount < _recentHits.Length) _recentCount++;
+        }
+    }
+
+    /// <summary>적이 쏜 탄(R-30). 플레이어에게 닿으면 피해를 주고 사라진다. 플레이어 탄과는 부딪치지 않는다.</summary>
+    public sealed class EnemyShot
+    {
+        internal EnemyShot()
+        {
+        }
+
+        public Vec2 Position { get; internal set; }
+
+        public Vec2 Velocity { get; private set; }
+
+        public float Radius { get; private set; }
+
+        public float Damage { get; private set; }
+
+        public float Lifetime { get; internal set; }
+
+        public bool IsAlive { get; internal set; }
+
+        internal void Reset(Vec2 position, Vec2 velocity, float damage, float radius, float lifetime)
+        {
+            Position = position;
+            Velocity = velocity;
+            Damage = damage;
+            Radius = radius;
+            Lifetime = lifetime;
+            IsAlive = true;
         }
     }
 

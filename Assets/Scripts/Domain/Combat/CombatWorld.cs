@@ -10,14 +10,18 @@ namespace TapedLoaded.Domain.Combat
 {
     /// <summary>
     /// 전투 한 판의 순수 시뮬레이션. Unity 없이 고정 시간 간격으로 돌아가므로 테스트할 수 있다(NFR-03).
-    /// 한 스텝 순서: 플레이어 이동 → 적 등장 → 공간 해시 갱신 → 사격 → 탄 이동·충돌 → 적 이동·접촉 → 잡동사니 → 정리 → 결과 판정.
+    /// 한 스텝 순서: 플레이어 이동 → 적 등장 → 공간 해시 갱신 → 사격 → 탄 이동·충돌 → 적 행동·이동·접촉 → 적 탄 → 잡동사니 → 정리 → 결과 판정.
+    /// 모든 개체는 방의 벽(<see cref="Arena"/>) 안에서 움직인다(R-29).
     /// 개체는 풀에서 재사용하고, 화면 연출은 <see cref="Events"/>로만 알린다.
     /// </summary>
-    public sealed class CombatWorld : IHitContext
+    public sealed class CombatWorld : IHitContext, IEnemyContext
     {
         private const float HitFlashSeconds = 0.08f;
         private const float MaxSubStepTravel = 0.35f;
         private const int MaxSubSteps = 4;
+
+        /// <summary>등장 자리를 고를 때 벽 밖이면 다시 굴리는 횟수.</summary>
+        private const int SpawnAttempts = 6;
 
         private readonly CombatSetup _setup;
         private readonly CombatRules _rules;
@@ -31,6 +35,9 @@ namespace TapedLoaded.Domain.Combat
         private readonly Stack<Enemy> _enemyPool = new Stack<Enemy>(256);
         private readonly List<Projectile> _projectiles = new List<Projectile>(512);
         private readonly Stack<Projectile> _projectilePool = new Stack<Projectile>(512);
+        private readonly List<EnemyShot> _enemyShots = new List<EnemyShot>(128);
+        private readonly Stack<EnemyShot> _enemyShotPool = new Stack<EnemyShot>(128);
+        private readonly List<PendingSpawn> _pendingSpawns = new List<PendingSpawn>(16);
         private readonly List<Pickup> _pickups = new List<Pickup>(256);
         private readonly Stack<Pickup> _pickupPool = new Stack<Pickup>(256);
         private readonly GunMount[] _guns = new GunMount[Loadout.GunCount];
@@ -53,6 +60,7 @@ namespace TapedLoaded.Domain.Combat
             _rules = setup.Rules;
             _gunRules = setup.GunRules;
             _grid = new SpatialHashGrid(_rules.GridCellSize);
+            Arena = new ArenaBounds(_rules.ArenaHalfWidth, _rules.ArenaHalfHeight);
             _healthMultiplier = 1f + _rules.HealthGrowthPerStage * setup.StageIndex;
 
             float rampSeconds = setup.Goal.Kind == StageGoalKind.Survive
@@ -70,15 +78,25 @@ namespace TapedLoaded.Domain.Combat
 
             if (setup.Goal.Kind == StageGoalKind.DefeatBoss)
             {
-                _boss = SpawnEnemy(setup.Goal.Boss, Player.Position + new Vec2(0f, _rules.BossSpawnDistance));
+                Vec2 bossAt = Player.Position + new Vec2(0f, _rules.BossSpawnDistance);
+                _boss = SpawnEnemy(setup.Goal.Boss, Arena.Clamp(bossAt, setup.Goal.Boss.Radius + 0.5f));
             }
         }
 
         public PlayerAvatar Player { get; }
 
+        /// <summary>방의 벽(R-29).</summary>
+        public ArenaBounds Arena { get; }
+
+        /// <summary>방 바닥 색. 화면이 바닥을 칠할 때 쓴다.</summary>
+        public string FloorColorHex => _setup.FloorColorHex;
+
         public IReadOnlyList<Enemy> Enemies => _enemies;
 
         public IReadOnlyList<Projectile> Projectiles => _projectiles;
+
+        /// <summary>적이 쏜 탄(R-30).</summary>
+        public IReadOnlyList<EnemyShot> EnemyShots => _enemyShots;
 
         public IReadOnlyList<Pickup> Pickups => _pickups;
 
@@ -129,13 +147,14 @@ namespace TapedLoaded.Domain.Combat
             for (int i = 0; i < _guns.Length; i++) _guns[i].RefreshBuild();
         }
 
-        /// <summary>적을 직접 내보낸다. 웨이브 외의 연출이나 테스트에서 쓴다.</summary>
+        /// <summary>적을 직접 내보낸다. 웨이브 외의 연출이나 테스트에서 쓴다. 벽 밖이면 벽 안으로 옮긴다.</summary>
         public Enemy SpawnEnemy(EnemyDefinition definition, Vec2 position)
         {
             if (definition == null) throw new ArgumentNullException(nameof(definition));
             Enemy enemy = _enemyPool.Count > 0 ? _enemyPool.Pop() : new Enemy();
-            enemy.Reset(_nextEnemyId++, definition, position, _healthMultiplier, _rules.DashInterval);
+            enemy.Reset(_nextEnemyId++, definition, Arena.Clamp(position, definition.Radius), _healthMultiplier);
             _enemies.Add(enemy);
+            definition.Behavior.Begin(enemy, this);
             return enemy;
         }
 
@@ -152,6 +171,7 @@ namespace TapedLoaded.Domain.Combat
             UpdateGuns(deltaTime);
             UpdateProjectiles(deltaTime);
             UpdateEnemies(deltaTime);
+            UpdateEnemyShots(deltaTime);
             UpdatePickups(deltaTime);
             RemoveDead();
             EvaluateOutcome();
@@ -162,7 +182,7 @@ namespace TapedLoaded.Domain.Combat
         private void MovePlayer(float deltaTime, Vec2 move)
         {
             if (move.SqrMagnitude > 1f) move = move.Normalized;
-            Player.Position += move * (Player.MoveSpeed * deltaTime);
+            Player.Position = Arena.Clamp(Player.Position + move * (Player.MoveSpeed * deltaTime), Player.Radius);
             if (move.SqrMagnitude > 0.0001f) Player.Facing = move.Normalized;
             if (Player.InvulnerableTimer > 0f)
             {
@@ -186,10 +206,25 @@ namespace TapedLoaded.Domain.Combat
             _waves.Tick(deltaTime, Elapsed, _enemies.Count, _rules.MaxAliveEnemies, _random, _spawnBuffer);
             for (int i = 0; i < _spawnBuffer.Count; i++)
             {
+                SpawnEnemy(_spawnBuffer[i], PickSpawnPoint(_spawnBuffer[i].Radius));
+            }
+        }
+
+        /// <summary>
+        /// 플레이어 둘레(등장 거리)에서 벽 안에 드는 자리를 고른다(R-29).
+        /// 구석에 몰려 있어서 계속 벽 밖이 나오면 플레이어에게서 가장 먼 구석에서 나온다.
+        /// </summary>
+        private Vec2 PickSpawnPoint(float radius)
+        {
+            for (int attempt = 0; attempt < SpawnAttempts; attempt++)
+            {
                 float angle = _random.Range(0f, 360f);
                 float distance = _random.Range(_rules.SpawnRadiusMin, _rules.SpawnRadiusMax);
-                SpawnEnemy(_spawnBuffer[i], Player.Position + Vec2.FromAngleDegrees(angle) * distance);
+                Vec2 candidate = Player.Position + Vec2.FromAngleDegrees(angle) * distance;
+                if (Arena.Contains(candidate, radius)) return candidate;
             }
+
+            return Arena.FarthestCornerFrom(Player.Position, radius);
         }
 
         private void RebuildGrid()
@@ -294,6 +329,14 @@ namespace TapedLoaded.Domain.Combat
                 for (int s = 0; s < subSteps && projectile.IsAlive; s++)
                 {
                     projectile.Position += projectile.Direction * stepLength;
+
+                    // 벽을 넘은 탄은 사라진다(R-29).
+                    if (!Arena.Contains(projectile.Position))
+                    {
+                        projectile.IsAlive = false;
+                        break;
+                    }
+
                     ResolveCollisions(projectile);
                 }
             }
@@ -418,35 +461,58 @@ namespace TapedLoaded.Domain.Combat
 
                 if (enemy.IsBurning && TickBurn(enemy, deltaTime)) continue;
 
-                Vec2 direction = (Player.Position - enemy.Position).Normalized;
-                float speed = enemy.Definition.MoveSpeed * (1f - enemy.SlowFactor);
-
-                if (enemy.Definition.Movement == EnemyMovement.Dasher)
-                {
-                    if (enemy.DashRemaining > 0f)
-                    {
-                        enemy.DashRemaining -= deltaTime;
-                        direction = enemy.DashDirection;
-                        speed *= _rules.DashSpeedMultiplier;
-                    }
-                    else
-                    {
-                        enemy.DashCooldown -= deltaTime;
-                        if (enemy.DashCooldown <= 0f)
-                        {
-                            enemy.DashCooldown = _rules.DashInterval;
-                            enemy.DashRemaining = _rules.DashDuration;
-                            enemy.DashDirection = direction;
-                        }
-                    }
-                }
-
-                enemy.Position += direction * (speed * deltaTime) + ComputeSeparation(enemy) + TakeKnockbackStep(enemy, deltaTime);
+                // R-30: 행동이 가고 싶은 속도를 정하고(공격도 이때 한다), 둔화·밀어내기·밀치기·벽은 여기서 적용한다.
+                Vec2 velocity = enemy.Definition.Behavior.Update(enemy, this, deltaTime);
+                Vec2 moved = enemy.Position
+                    + velocity * ((1f - enemy.SlowFactor) * deltaTime)
+                    + ComputeSeparation(enemy)
+                    + TakeKnockbackStep(enemy, deltaTime);
+                enemy.Position = Arena.Clamp(moved, enemy.Radius);
 
                 float contact = Player.Radius + enemy.Radius;
                 if (Vec2.DistanceSquared(Player.Position, enemy.Position) <= contact * contact)
                 {
                     HurtPlayer(enemy.Definition.ContactDamage);
+                }
+            }
+
+            SpawnPendingMinions();
+        }
+
+        /// <summary>행동이 부른 부하를 스텝 끝에 내보낸다. 적 목록을 도는 중에 목록을 늘리지 않으려고 미뤄 둔다.</summary>
+        private void SpawnPendingMinions()
+        {
+            for (int i = 0; i < _pendingSpawns.Count; i++)
+            {
+                if (_enemies.Count >= _rules.MaxAliveEnemies) break;
+                SpawnEnemy(_pendingSpawns[i].Definition, _pendingSpawns[i].Position);
+            }
+
+            _pendingSpawns.Clear();
+        }
+
+        // ───────────────────────── 적 탄 ─────────────────────────
+
+        private void UpdateEnemyShots(float deltaTime)
+        {
+            for (int i = 0; i < _enemyShots.Count; i++)
+            {
+                EnemyShot shot = _enemyShots[i];
+                if (!shot.IsAlive) continue;
+
+                shot.Lifetime -= deltaTime;
+                shot.Position += shot.Velocity * deltaTime;
+                if (shot.Lifetime <= 0f || !Arena.Contains(shot.Position))
+                {
+                    shot.IsAlive = false;
+                    continue;
+                }
+
+                float reach = Player.Radius + shot.Radius;
+                if (Vec2.DistanceSquared(Player.Position, shot.Position) <= reach * reach)
+                {
+                    HurtPlayer(shot.Damage);
+                    shot.IsAlive = false;
                 }
             }
         }
@@ -592,6 +658,13 @@ namespace TapedLoaded.Domain.Combat
                 _pickupPool.Push(_pickups[i]);
                 RemoveAtSwapBack(_pickups, i);
             }
+
+            for (int i = _enemyShots.Count - 1; i >= 0; i--)
+            {
+                if (_enemyShots[i].IsAlive) continue;
+                _enemyShotPool.Push(_enemyShots[i]);
+                RemoveAtSwapBack(_enemyShots, i);
+            }
         }
 
         private void EvaluateOutcome()
@@ -668,5 +741,43 @@ namespace TapedLoaded.Domain.Combat
 
         void IHitContext.NotifyChainArc(Vec2 from, Vec2 to, int gunIndex) =>
             _events.Add(new CombatEvent(CombatEventType.ChainArc, from, to, 0f, gunIndex));
+
+        // ───────────────────────── 적 행동 통로(IEnemyContext) ─────────────────────────
+
+        Vec2 IEnemyContext.PlayerPosition => Player.Position;
+
+        ArenaBounds IEnemyContext.Arena => Arena;
+
+        IRandom IEnemyContext.Random => _random;
+
+        void IEnemyContext.FireEnemyShot(Vec2 from, Vec2 direction, float speed, float damage, float radius)
+        {
+            if (direction.SqrMagnitude < 1e-6f || speed <= 0f) return;
+            EnemyShot shot = _enemyShotPool.Count > 0 ? _enemyShotPool.Pop() : new EnemyShot();
+            shot.Reset(from, direction.Normalized * speed, damage, radius, _rules.EnemyShotLifetime);
+            _enemyShots.Add(shot);
+            _events.Add(CombatEvent.At(CombatEventType.EnemyShot, from, damage));
+        }
+
+        void IEnemyContext.SpawnMinion(EnemyDefinition definition, Vec2 position)
+        {
+            if (definition != null) _pendingSpawns.Add(new PendingSpawn(definition, position));
+        }
+
+        void IEnemyContext.PullPlayer(Vec2 displacement) =>
+            Player.Position = Arena.Clamp(Player.Position + displacement, Player.Radius);
+
+        private readonly struct PendingSpawn
+        {
+            public PendingSpawn(EnemyDefinition definition, Vec2 position)
+            {
+                Definition = definition;
+                Position = position;
+            }
+
+            public EnemyDefinition Definition { get; }
+
+            public Vec2 Position { get; }
+        }
     }
 }

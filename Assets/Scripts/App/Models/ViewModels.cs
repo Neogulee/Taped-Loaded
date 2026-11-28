@@ -40,9 +40,6 @@ namespace TapedLoaded.App.Models
 
         public string[] Tags { get; set; } = Array.Empty<string>();
 
-        /// <summary>시너지가 나는 총이 있으면 안내 문구, 없으면 null.</summary>
-        public string SynergyHint { get; set; }
-
         public int SellValue { get; set; }
     }
 
@@ -132,9 +129,6 @@ namespace TapedLoaded.App.Models
 
         /// <summary>DPS·열·적재 말고 바뀌는 것. 예) "+화상 · 관통 1 → 3". 없으면 빈 문자열.</summary>
         public string ExtraText { get; set; } = string.Empty;
-
-        /// <summary>이 총에 이미 붙은 부품과 시너지가 나는지.</summary>
-        public bool Synergy { get; set; }
     }
 
     public sealed class RewardViewModel

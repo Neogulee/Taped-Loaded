@@ -158,8 +158,10 @@ classDiagram
         +PlayerAvatar Player
         +IReadOnlyList~Enemy~ Enemies
         +IReadOnlyList~Projectile~ Projectiles
+        +IReadOnlyList~EnemyShot~ EnemyShots
         +IReadOnlyList~GunMount~ Guns
         +IReadOnlyList~CombatEvent~ Events
+        +ArenaBounds Arena
         +CombatOutcome Outcome
         +int JunkCollectedThisStep
         +Step(float, CombatInput)
@@ -199,7 +201,40 @@ classDiagram
         +Vec2 Position
         +bool IsAlive
     }
-    class Enemy
+    class Enemy {
+        +Vec2 Heading
+        +TelegraphKind TelegraphKind
+        +float Telegraph
+    }
+    class EnemyDefinition {
+        +IEnemyBehavior Behavior
+    }
+    class IEnemyBehavior {
+        <<interface>>
+        +Begin(Enemy, IEnemyContext)
+        +Update(Enemy, IEnemyContext, float) Vec2
+    }
+    class IEnemyContext {
+        <<interface>>
+        +Vec2 PlayerPosition
+        +ArenaBounds Arena
+        +FireEnemyShot(from, dir, speed, damage, radius)
+        +SpawnMinion(EnemyDefinition, Vec2)
+        +PullPlayer(Vec2)
+    }
+    class ChaseBehavior
+    class ScurryBehavior
+    class WeaveBehavior
+    class SpitterBehavior
+    class ChargerBehavior
+    class BouncerBehavior
+    class BroodBehavior
+    class ArenaBounds {
+        <<value>>
+        +Contains(Vec2, float) bool
+        +Clamp(Vec2, float) Vec2
+    }
+    class EnemyShot
     class Projectile
     class SpatialHashGrid {
         <<internal>>
@@ -214,9 +249,22 @@ classDiagram
     CombatWorld *-- "3" GunMount
     CombatWorld o-- "*" Enemy
     CombatWorld o-- "*" Projectile
+    CombatWorld o-- "*" EnemyShot
     CombatWorld *-- SpatialHashGrid
     CombatWorld *-- WaveDirector
+    CombatWorld *-- ArenaBounds
     CombatWorld ..|> IHitContext
+    CombatWorld ..|> IEnemyContext
+    Enemy --> EnemyDefinition
+    EnemyDefinition --> IEnemyBehavior
+    IEnemyBehavior ..> IEnemyContext
+    IEnemyBehavior <|.. ChaseBehavior
+    IEnemyBehavior <|.. ScurryBehavior
+    IEnemyBehavior <|.. WeaveBehavior
+    IEnemyBehavior <|.. SpitterBehavior
+    IEnemyBehavior <|.. ChargerBehavior
+    IEnemyBehavior <|.. BouncerBehavior
+    IEnemyBehavior <|.. BroodBehavior
     GunMount --> Gun
     IHitTrigger <|.. ExplosionTrigger
     IHitTrigger <|.. ChainTrigger
@@ -235,6 +283,11 @@ classDiagram
 - **쓰지 않는 규칙은 지우지 않고 콘텐츠로 끈다.** 고장과 흔들림은 v0.2에서 부작용으로 쓰지 않기로 했지만, 엔진(`GunRules.JamChance`, `GunMount`)과 테스트는 남겨 두고 콘텐츠 수치만 0으로 했다. 규칙이 데이터로 켜고 끄이게 설계돼 있어서 다시 쓸 때 코드를 고칠 필요가 없다. 값이 0이면 HUD·카드에 아예 안 나온다. 실수로 다시 들어오지 않게 `ContentTests`가 지킨다(R-25).
 - **열기는 총이 아니라 장착 상태에 있다.** `Gun`은 부품과 빌드(정적)를, `GunMount`는 전투 중 열기·쿨다운·고장(동적)을 맡는다. 보상으로 빌드가 바뀌어도 열기는 이어진다.
 - **지속 효과는 적이 상태로 들고, 세계가 시간을 흘린다.** 화상·둔화·밀림은 `Enemy`의 필드(남은 시간, 남은 밀림 거리)이고, 트리거는 `IHitContext`로 "걸어 달라"고만 한다. 매 스텝 줄이고 피해를 주는 일은 `CombatWorld`가 한다. 트리거가 시간을 몰라도 되고, 고정 스텝 결정성이 유지된다.
+- **적 행동은 전략이고, 상태는 적이 든다(R-30).** `IEnemyBehavior`는 적 종류마다 하나이고 같은 종류의 적이 함께 쓴다. 그래서 행동 객체는 상태가 없고, 단계·타이머·방향·예고는 `Enemy`의 필드에 둔다. 행동은 "가고 싶은 속도"만 돌려주고, 둔화·밀어내기·밀치기·벽은 `CombatWorld`가 한곳에서 적용한다. 그래서 새 행동도 벽을 뚫거나 둔화를 무시하지 못한다.
+- **행동도 세계를 모른다.** 적중 효과가 `IHitContext`로만 세계에 말하듯, 행동은 `IEnemyContext`(플레이어 위치, 벽, 난수, 적 탄 쏘기, 부하 부르기, 끌어당기기)로만 말한다. 테스트는 진짜 `CombatWorld`로 돌리지만, 행동 자체는 가짜 통로로도 시험할 수 있다.
+- **부하는 스텝 끝에 나온다.** 적 목록을 도는 중에 목록이 늘면 이번 스텝에 몇 마리가 움직일지 헷갈린다. 행동이 부른 부하는 모아 뒀다가 스텝 끝에 내보내고, 살아 있는 적 상한을 지킨다.
+- **예고는 데이터다.** 행동은 `Enemy.TelegraphKind`·`Telegraph`(0~1)·`TelegraphSize`·`Heading`만 적는다. 선을 긋고 고리를 그리는 건 프레젠테이션이 한다. 나중에 스프라이트 애니메이션으로 바꿔도 도메인은 그대로다.
+- **벽은 값 객체 하나다(R-29).** `ArenaBounds`가 "안에 있나", "안으로 끌어오기", "가장 먼 구석"을 안다. 플레이어 이동, 적 이동, 적 등장, 탄, 흡입이 모두 이것만 쓴다.
 - **치명타는 쏠 때 정한다.** 맞을 때 굴리면 관통·튕김 탄이 적마다 다르게 굴려져 설명하기 어렵다. 쏠 때 정하면 "이 탄은 치명타"라는 한 문장으로 끝나고, 폭발·연쇄·화상도 커진 피해를 그대로 이어받는다(R-23). 확률이 0이면 난수를 쓰지 않는다.
 
 ## 3. 런(집합 루트)과 경제
@@ -539,7 +592,7 @@ sequenceDiagram
         G->>D: Rarity.DropWeightAt(스테이지)
         Note over G: 가중치 = (기본 + 방 편향) × 희귀도 가중치(R-11, R-18)
     end
-    G->>G: 서로 다른 종류 3개 뽑기, 시너지 보장
+    G->>G: 서로 다른 종류 3개 뽑기
     loop 후보마다
         G->>M: Mint(종류, random)
         M->>P: new PartInstance(번호, 종류, random)
@@ -561,7 +614,7 @@ sequenceDiagram
 
 | 패턴 | 어디에 | 왜 |
 |---|---|---|
-| Strategy | `IPartEffect`, `IHitTrigger`, `IWeightPenaltyCurve` | 부품 효과·적중 효과·무게 곡선을 갈아 끼울 수 있게 |
+| Strategy | `IPartEffect`, `IHitTrigger`, `IWeightPenaltyCurve`, `IEnemyBehavior` | 부품 효과·적중 효과·무게 곡선·적 행동을 갈아 끼울 수 있게 |
 | Builder | `GunBuildCalculator` + `StatSheet` + `IBuildSink` | 여러 부품의 수정치를 모았다가 한 번에 최종 빌드를 만든다 |
 | State (Pushdown) | `GameFlow`, `IGameState` | 화면 흐름, 전투 위에 보상을 얹었다가 빼기 |
 | Repository | `IContentCatalog` | 콘텐츠 출처(코드·SO·JSON)를 숨긴다 |
@@ -606,6 +659,12 @@ sequenceDiagram
 3. `PartTextFormatter`에 `Register<OnHitPoisonEffect>(설명, 범위 설명)`으로 등록한다. 빠뜨리면 `ContentTests.EveryEffectType_HasADescription`이 실패한다.
 4. `BuiltInParts`에 부품을 추가하고 방 루트 테이블에 넣는다.
 
+### 새 적 행동 추가(예: 숨었다 튀어나오는 거미)
+
+1. `Domain/Combat`에 `IEnemyBehavior` 구현을 만든다. `Begin`에서 타이머를 엇갈리게 하고, `Update`에서 단계(`Enemy.Phase`)와 타이머를 돌리며 가고 싶은 속도를 돌려준다. 공격 전에는 `SetTelegraph`로 예고한다.
+2. 공격은 `IEnemyContext`로만 한다(`FireEnemyShot`, `SpawnMinion`, `PullPlayer`). 새 공격이 필요하면 통로에 능력을 추가한다. 계약 변경이라 `CombatWorld`도 같이 바뀐다.
+3. `BuiltInEnemies`에서 적 종류에 행동을 넣는다. `EnemyBehaviorTests.EveryBuiltInEnemy_RunsItsBehavior_InsideTheArena`가 모든 적을 한 번씩 돌려 본다.
+
 ### 새 방 추가
 
 `BuiltInRooms.CreateCombatRooms`에 `RoomDefinition`을 하나 더 넣는다. 코드는 바뀌지 않는다.
@@ -623,7 +682,7 @@ sequenceDiagram
 | 유스케이스·규칙 | 클래스 | 테스트 |
 |---|---|---|
 | UC-01 런 시작 | `GameFlow.StartNewRun`, `RunSession` | `GameFlowTests.StartNewRun_ShowsStageSelect` |
-| UC-02 방 고르기, R-17 | `RouteGenerator`, `StageSelectState` | `RunSessionTests.Route_*`, `GameFlowTests.ChoosingCombatRoom_StartsCombat` |
+| UC-02 방 고르기, R-17 | `RouteGenerator`, `StageSelectState` | `RunSessionTests.Route_*`(보스 무작위 포함), `GameFlowTests.ChoosingCombatRoom_StartsCombat` |
 | UC-03 전투, R-07~R-09 | `CombatWorld`, `GunMount`, `*Trigger` | `CombatWorldTests` 전체 |
 | UC-04 보상, R-10, R-11 | `RewardState`, `RunSession`, `OfferGenerator` | `RunSessionTests.AddJunk_*`, `TakeReward*`, `Offer_CannotBeResolvedTwice`, `OfferGeneratorTests`, `GameFlowTests.PendingReward_*` |
 | UC-05 리롤, R-12 | `RunSession.TryReroll`, `EconomyRules.RerollCost` | `RunSessionTests.Reroll_*`, `EconomyTests.RerollCost_Escalates`, `GameFlowTests.RerollWithoutScrap_*` |
@@ -643,6 +702,8 @@ sequenceDiagram
 | R-21 화상 | `OnHitBurnEffect`, `BurnTrigger`, `CombatWorld.TickBurn` | `CombatWorldTests.Burn_KeepsDamagingAfterTheHit` |
 | R-22 밀치기 | `OnHitKnockbackEffect`, `KnockbackTrigger`, `CombatWorld.TakeKnockbackStep` | `CombatWorldTests.Knockback_PushesEnemyAlongTheShot` |
 | R-23 치명타 | `GunStat.CritChance/CritMultiplier`, `Projectile.MakeCritical`, `GunStats.ExpectedCritFactor` | `CombatWorldTests.CriticalHit_MultipliesDamage`, `GunBuildTests.Crit_*` |
+| R-29 방의 벽 | `ArenaBounds`, `CombatWorld`(이동·등장·탄), `CombatRenderer`(바닥·벽·카메라) | `EnemyBehaviorTests.Arena_*`, `Player_StaysInsideTheArena`, `Spawns_*`, `Projectile_VanishesAtTheWall`, `ContentTests.EveryRoom_HasItsOwnFloorColor` |
+| R-30 적 행동, 적 탄, 예고 | `IEnemyBehavior`, `IEnemyContext`, `*Behavior`, `EnemyShot`, `CombatWorld.UpdateEnemies/UpdateEnemyShots` | `EnemyBehaviorTests.Spitter_*`, `Charger_*`, `Bouncer_*`, `Brood_*`, `EveryBuiltInEnemy_*` |
 | R-28 예상 DPS | `GunBuild.EstimatedDps`, `DamageEstimate`, `IDamageEstimating`(`ExplosionTrigger`, `BurnTrigger`) | `GunBuildTests.EstimatedDps_*`, `TextFormattingTests.GunCard_ShowsDps_*` |
 | R-24 카드 분량, 붙이기 미리보기 | `PartTextFormatter.CreateCard`, `Gun.PreviewWith`, `GunTextFormatter.CreatePreview`, `RewardScreen` | `ContentTests.EveryPart_HasAtMostThreeEffectLines`, `TextFormattingTests.RangedLine_*`, `GunPreview_*`, `GunBuildTests.PreviewWith_*` |
 | R-26 부품별 희귀도, R-14 가격 | `PartDefinition.Rarity`, `BuiltInRarities`, `EconomyRules.PriceOf` | `GunBuildTests.Rarity_DoesNotScaleEffects`, `EffectRangeTests.RolledValue_IsAppliedAsIs`, `EconomyTests.Price_FollowsRarityMultiplier`, `ContentTests.EveryPart_HasACatalogRarity_*` |

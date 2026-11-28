@@ -13,7 +13,8 @@ namespace TapedLoaded.Domain.Combat
             StageGoal goal,
             int stageIndex,
             CombatRules rules,
-            GunRules gunRules)
+            GunRules gunRules,
+            string floorColorHex = null)
         {
             Loadout = loadout ?? throw new ArgumentNullException(nameof(loadout));
             Spawns = spawns ?? SpawnTable.None;
@@ -21,6 +22,7 @@ namespace TapedLoaded.Domain.Combat
             StageIndex = stageIndex < 0 ? 0 : stageIndex;
             Rules = rules ?? throw new ArgumentNullException(nameof(rules));
             GunRules = gunRules ?? throw new ArgumentNullException(nameof(gunRules));
+            FloorColorHex = string.IsNullOrEmpty(floorColorHex) ? FloorColors.Default : floorColorHex;
         }
 
         public Loadout Loadout { get; }
@@ -34,5 +36,8 @@ namespace TapedLoaded.Domain.Combat
         public CombatRules Rules { get; }
 
         public GunRules GunRules { get; }
+
+        /// <summary>방 바닥 색. 방마다 달라서 어느 방에 왔는지 알아보게 한다(화면용 데이터).</summary>
+        public string FloorColorHex { get; }
     }
 }

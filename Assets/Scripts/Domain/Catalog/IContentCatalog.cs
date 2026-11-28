@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using TapedLoaded.Domain.Guns;
 using TapedLoaded.Domain.Map;
 using TapedLoaded.Domain.Parts;
-using TapedLoaded.Domain.Rewards;
 
 namespace TapedLoaded.Domain.Catalog
 {
@@ -18,15 +17,14 @@ namespace TapedLoaded.Domain.Catalog
         /// <summary>보상과 상점에 나올 수 있는 모든 부품.</summary>
         IReadOnlyList<PartDefinition> Parts { get; }
 
-        /// <summary>부품 상태. 나쁜 상태부터 순서대로.</summary>
+        /// <summary>희귀도. 흔한 것부터 순서대로.</summary>
         IReadOnlyList<RarityDefinition> Rarities { get; }
 
         IReadOnlyList<RoomDefinition> CombatRooms { get; }
 
         RoomDefinition ShopRoom { get; }
 
-        RoomDefinition BossRoom { get; }
-
-        IReadOnlyList<SynergyRule> Synergies { get; }
+        /// <summary>마지막 스테이지에 나올 수 있는 보스 방. 런마다 하나를 무작위로 고른다(R-17).</summary>
+        IReadOnlyList<RoomDefinition> BossRooms { get; }
     }
 }

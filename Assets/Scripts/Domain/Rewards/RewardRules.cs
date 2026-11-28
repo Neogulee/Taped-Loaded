@@ -13,9 +13,6 @@ namespace TapedLoaded.Domain.Rewards
         /// <summary>현재 방 루트 테이블 가중치에 곱하는 값.</summary>
         public float RoomBias { get; set; } = 3f;
 
-        /// <summary>후보 중 시너지 나는 게 없을 때 하나를 바꿔 줄 확률.</summary>
-        public float SynergyGuaranteeChance { get; set; } = 0.6f;
-
         public int ThresholdBase { get; set; } = 8;
 
         public int ThresholdStep { get; set; } = 4;

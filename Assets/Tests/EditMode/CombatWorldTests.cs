@@ -118,7 +118,7 @@ namespace TapedLoaded.Tests
         [Test]
         public void BossGoal_ClearsWhenBossDies()
         {
-            var boss = new EnemyDefinition("boss", "보스", "#FFFFFF", 5f, 0f, 0.5f, 0f, 10, EnemyMovement.Chase, true);
+            var boss = new EnemyDefinition("boss", "보스", "#FFFFFF", 5f, 0f, 0.5f, 0f, 10, isBoss: true);
             Loadout loadout = TestData.Loadout(_gunRules, TestData.Gun(damage: 10f, fireRate: 1f));
             var world = new CombatWorld(TestData.Setup(loadout, StageGoal.DefeatBoss(boss)), new SplitMix64Random(8));
 

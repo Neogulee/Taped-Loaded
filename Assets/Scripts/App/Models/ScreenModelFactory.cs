@@ -52,7 +52,7 @@ namespace TapedLoaded.App.Models
             var cards = new PartCardViewModel[items.Count];
             for (int i = 0; i < cards.Length; i++)
             {
-                cards[i] = _parts.CreateCard(items[i], run.SellValueOf(items[i]), SynergyHint(run, items[i]));
+                cards[i] = _parts.CreateCard(items[i], run.SellValueOf(items[i]));
             }
 
             return cards;
@@ -92,7 +92,7 @@ namespace TapedLoaded.App.Models
             for (int i = 0; i < options.Length; i++)
             {
                 PartInstance part = offer.Options[i];
-                options[i] = _parts.CreateCard(part, run.SellValueOf(part), SynergyHint(run, part));
+                options[i] = _parts.CreateCard(part, run.SellValueOf(part));
                 previews[i] = CreatePreviews(run, part);
             }
 
@@ -117,9 +117,7 @@ namespace TapedLoaded.App.Models
             var previews = new GunPreviewViewModel[Loadout.GunCount];
             for (int g = 0; g < previews.Length; g++)
             {
-                Gun gun = run.Loadout[g];
-                bool synergy = SynergyFinder.Synergizes(part.Definition, gun, run.Catalog.Synergies);
-                previews[g] = _guns.CreatePreview(gun, g, part, synergy);
+                previews[g] = _guns.CreatePreview(run.Loadout[g], g, part);
             }
 
             return previews;
@@ -145,7 +143,7 @@ namespace TapedLoaded.App.Models
                 ShopItem item = shop.Items[i];
                 items[i] = new ShopItemViewModel
                 {
-                    Part = _parts.CreateCard(item.Part, run.SellValueOf(item.Part), SynergyHint(run, item.Part)),
+                    Part = _parts.CreateCard(item.Part, run.SellValueOf(item.Part)),
                     Price = item.Price,
                     Sold = item.IsSold,
                     Affordable = !item.IsSold && run.Wallet.CanAfford(item.Price),
@@ -253,12 +251,6 @@ namespace TapedLoaded.App.Models
             var names = new string[gun.Parts.Count];
             for (int i = 0; i < names.Length; i++) names[i] = gun.Parts[i].DisplayName;
             return string.Join(", ", names);
-        }
-
-        private static string SynergyHint(RunSession run, PartInstance part)
-        {
-            int gunIndex = SynergyFinder.FindSynergyGun(part.Definition, run.Loadout, run.Catalog.Synergies);
-            return gunIndex >= 0 ? run.Loadout[gunIndex].Definition.DisplayName + "에 붙이면 시너지" : null;
         }
     }
 }

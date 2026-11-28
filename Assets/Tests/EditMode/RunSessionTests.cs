@@ -1,5 +1,8 @@
+using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using TapedLoaded.Domain.Combat;
+using TapedLoaded.Domain.Common;
 using TapedLoaded.Domain.Map;
 using TapedLoaded.Domain.Parts;
 using TapedLoaded.Domain.Rewards;
@@ -201,6 +204,29 @@ namespace TapedLoaded.Tests
             run.ChooseRoute(0);
             run.CompleteCurrentStage();
             Assert.AreEqual(RunStatus.Victory, run.Status);
+        }
+
+        [Test]
+        public void Route_BossStage_PicksOneBossRoomAtRandom()
+        {
+            // R-17: 마지막 스테이지에는 보스 방 하나만 나오고, 어느 보스인지는 런마다 무작위다.
+            var generator = new RouteGenerator(new MapRules { TotalStages = 1 });
+            var rooms = new[]
+            {
+                new RoomDefinition("a", "a", string.Empty, RoomKind.Boss, LootTable.Empty, SpawnTable.None, _catalog.Boss),
+                new RoomDefinition("b", "b", string.Empty, RoomKind.Boss, LootTable.Empty, SpawnTable.None, _catalog.Boss),
+                new RoomDefinition("c", "c", string.Empty, RoomKind.Boss, LootTable.Empty, SpawnTable.None, _catalog.Boss),
+            };
+
+            var seen = new HashSet<string>();
+            for (ulong seed = 1; seed <= 40; seed++)
+            {
+                List<StageNode> nodes = generator.Generate(0, _catalog.CombatRooms, _catalog.ShopRoom, rooms, false, new SplitMix64Random(seed));
+                Assert.AreEqual(1, nodes.Count);
+                seen.Add(nodes[0].Room.Id);
+            }
+
+            Assert.AreEqual(3, seen.Count);
         }
 
         [Test]

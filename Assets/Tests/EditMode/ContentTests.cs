@@ -97,9 +97,26 @@ namespace TapedLoaded.Tests
         public void ShopAndBossRooms_AreWellFormed()
         {
             Assert.AreEqual(RoomKind.Shop, _catalog.ShopRoom.Kind);
-            Assert.AreEqual(RoomKind.Boss, _catalog.BossRoom.Kind);
-            Assert.IsNotNull(_catalog.BossRoom.Boss);
-            Assert.IsTrue(_catalog.BossRoom.Boss.IsBoss);
+
+            // 보스 셋(고양이, 로봇청소기, 여왕 바퀴벌레) 중 하나가 마지막 스테이지에 나온다.
+            Assert.GreaterOrEqual(_catalog.BossRooms.Count, 3);
+            var bosses = new HashSet<string>();
+            foreach (RoomDefinition room in _catalog.BossRooms)
+            {
+                Assert.AreEqual(RoomKind.Boss, room.Kind, room.Id);
+                Assert.IsNotNull(room.Boss, room.Id);
+                Assert.IsTrue(room.Boss.IsBoss, room.Id);
+                Assert.IsTrue(bosses.Add(room.Boss.Id), "보스 방마다 보스가 다르다");
+            }
+        }
+
+        [Test]
+        public void EveryRoom_HasItsOwnFloorColor()
+        {
+            // R-29: 방마다 바닥 색이 달라서 어느 방에 왔는지 알아본다.
+            var colors = new HashSet<string>();
+            foreach (RoomDefinition room in _catalog.CombatRooms) Assert.IsTrue(colors.Add(room.FloorColorHex), room.Id);
+            foreach (RoomDefinition room in _catalog.BossRooms) Assert.IsTrue(colors.Add(room.FloorColorHex), room.Id);
         }
 
         [Test]
@@ -187,17 +204,6 @@ namespace TapedLoaded.Tests
                     gun.Attach(minter.Mint(part, random));
                     Assert.Greater(gun.Build.EstimatedDps, 0f, $"{part.Id} / {definition.Id}");
                 }
-            }
-        }
-
-        [Test]
-        public void Synergies_ReferToTagsThatSomePartHas()
-        {
-            var tags = new HashSet<PartTag>(_catalog.Parts.SelectMany(p => p.Tags));
-            foreach (var rule in _catalog.Synergies)
-            {
-                Assert.IsTrue(tags.Contains(rule.A), rule.Id);
-                Assert.IsTrue(tags.Contains(rule.B), rule.Id);
             }
         }
     }

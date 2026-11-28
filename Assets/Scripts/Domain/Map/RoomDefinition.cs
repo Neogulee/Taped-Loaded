@@ -21,7 +21,8 @@ namespace TapedLoaded.Domain.Map
             RoomKind kind,
             LootTable loot,
             SpawnTable spawns,
-            EnemyDefinition boss = null)
+            EnemyDefinition boss = null,
+            string floorColorHex = null)
         {
             if (string.IsNullOrEmpty(id)) throw new ArgumentException("id가 비었습니다.", nameof(id));
             if (kind == RoomKind.Boss && boss == null) throw new ArgumentException("보스 방에는 보스가 있어야 합니다.", nameof(boss));
@@ -33,6 +34,7 @@ namespace TapedLoaded.Domain.Map
             Loot = loot ?? LootTable.Empty;
             Spawns = spawns ?? SpawnTable.None;
             Boss = boss;
+            FloorColorHex = string.IsNullOrEmpty(floorColorHex) ? FloorColors.Default : floorColorHex;
         }
 
         public string Id { get; }
@@ -48,6 +50,9 @@ namespace TapedLoaded.Domain.Map
         public SpawnTable Spawns { get; }
 
         public EnemyDefinition Boss { get; }
+
+        /// <summary>전투 때 깔리는 바닥 색(R-29). 부엌은 타일, 욕실은 푸른 타일처럼 방마다 다르다.</summary>
+        public string FloorColorHex { get; }
 
         public override string ToString() => Id;
     }
