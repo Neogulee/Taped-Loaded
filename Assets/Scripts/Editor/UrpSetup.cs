@@ -3,6 +3,8 @@ using UnityEditor.PackageManager;
 using UnityEditor.PackageManager.Requests;
 using UnityEngine;
 #if TL_URP
+using System;
+using System.Reflection;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 #endif
@@ -117,10 +119,10 @@ namespace TapedLoaded.EditorTools
 
             if (!AssetDatabase.IsValidFolder(Folder)) AssetDatabase.CreateFolder(ParentFolder, FolderName);
 
-            var renderer = AssetDatabase.LoadAssetAtPath<Renderer2DData>(RendererPath);
+            var renderer = AssetDatabase.LoadAssetAtPath<ScriptableRendererData>(RendererPath);
             if (renderer == null)
             {
-                renderer = ScriptableObject.CreateInstance<Renderer2DData>();
+                renderer = CreateRendererData();
                 AssetDatabase.CreateAsset(renderer, RendererPath);
             }
 
@@ -128,6 +130,33 @@ namespace TapedLoaded.EditorTools
             AssetDatabase.CreateAsset(pipeline, PipelinePath);
             AssetDatabase.SaveAssets();
             return pipeline;
+        }
+
+        /// <summary>
+        /// 2D 렌더러 데이터. URP 버전에 따라 2D 렌더러가 별도 어셈블리(Universal.2D.Runtime)에 있어서
+        /// 컴파일 시점에 참조하지 않고 이름으로 찾는다. 없으면 기본(Universal) 렌더러로 대신한다.
+        /// </summary>
+        private static ScriptableRendererData CreateRendererData()
+        {
+            Type type = FindType("UnityEngine.Rendering.Universal.Renderer2DData");
+            if (type != null && typeof(ScriptableRendererData).IsAssignableFrom(type))
+            {
+                return (ScriptableRendererData)ScriptableObject.CreateInstance(type);
+            }
+
+            Debug.LogWarning("[Taped & Loaded] 2D 렌더러를 찾지 못해 Universal 렌더러를 씁니다. 화면은 똑같이 보입니다.");
+            return ScriptableObject.CreateInstance<UniversalRendererData>();
+        }
+
+        private static Type FindType(string fullName)
+        {
+            foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                Type type = assembly.GetType(fullName, false);
+                if (type != null) return type;
+            }
+
+            return null;
         }
 #endif
     }
