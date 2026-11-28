@@ -1,0 +1,93 @@
+# Taped & Loaded
+
+잡동사니를 테이프로 덕지덕지 붙여 총 3자루를 개조하며 버티는 탑뷰 뱀서라이크(불릿 헤븐). Unity 프로젝트다.
+
+> **상태: v0.1 프로토타입.** 한 판을 처음부터 끝까지 할 수 있다. 그래픽은 코드로 그린 도형이고 UI는 임시(IMGUI)다.
+
+## 실행하기
+
+1. Unity Hub → **Add** → **Add project from disk** → 이 레포 폴더를 고른다.
+2. 에디터 버전은 `6000.3 LTS`로 적어 뒀다. 다른 버전만 있으면 Hub가 물어보는데, **2021.3 이상**이면 아무거나 골라도 된다.
+3. 열리면 메뉴에서 **Taped-Loaded > Create Prototype Scene**을 누르고 **Play**.
+
+처음 열면 Unity가 `.meta` 파일, `ProjectSettings/`의 나머지 설정, `Packages/packages-lock.json`을 만든다. **모두 커밋한다.** 특히 `.meta`는 에셋의 GUID라서, 사람마다 따로 생기면 씬과 프리팹의 참조가 깨진다.
+
+| 입력 | 동작 |
+|---|---|
+| WASD / 방향키 | 이동 |
+| (자동) | 총 3자루가 각자 가장 가까운 적을 조준해서 쏜다 |
+| 마우스 | 화면 버튼 |
+
+`Game` 오브젝트의 `GameBootstrapper`에서 **Seed**를 0이 아닌 수로 두면 같은 판(같은 방·보상 후보)이 다시 나온다.
+
+## 한 판의 흐름
+
+```mermaid
+flowchart LR
+    A[방 고르기] -->|전투 방| B[전투: 60초 버티기]
+    A -->|상점 방| E[상점]
+    A -->|7번째 스테이지| F[보스: 고양이]
+    B -->|잡동사니 게이지가 차면| C[3택1 보상]
+    C -->|고르면 전투 계속| B
+    B -->|버티면| D[작업대]
+    E --> D
+    D --> A
+    F -->|처치| G[승리]
+    B -->|쓰러지면| H[패배]
+    F -->|쓰러지면| H
+```
+
+- 부품은 총 하나에 **개수 제한 없이** 붙인다. 대신 **무게**(한도를 넘으면 연사가 제곱으로 떨어짐), **열기**(과열되면 못 쏨), **흔들림**, **고장**이 견제한다.
+- 부품 **상태**는 녹슨 < 낡은 < 멀쩡한 < 새. 나쁠수록 효과는 약하고 부작용은 크다. 그래서 지금 붙일지, 나중에 뗄지 고민하게 된다.
+- 붙인 부품을 떼려면 **드라이버**가 필요하다(상점, 살 때마다 비싸짐). 가방에 있는 부품은 **분해**해서 고철로 바꾼다.
+- 고철은 보상 리롤, 상점, 드라이버에 쓴다.
+
+## 테스트
+
+**Window > General > Test Runner > EditMode > Run All.** 테스트는 73개다. 규칙과 전투가 순수 C#이라 씬이나 Play 모드 없이 몇 초 안에 끝난다.
+
+## 한글이 네모로 보이면
+
+`Game` 오브젝트 → `GameBootstrapper` → **UI Font**에 한글 폰트(.ttf/.otf, 예: Noto Sans KR)를 넣는다. IMGUI 기본 폰트는 OS 폰트로 대체되는데, 환경에 따라 한글이 안 나올 수 있다.
+
+## 구조
+
+```text
+Assets/_Project/
+├─ Scripts/
+│  ├─ Domain/        게임 규칙·전투 시뮬레이션 (순수 C#, UnityEngine 참조 불가)
+│  ├─ Content/       기본 콘텐츠: 부품·총·적·방·상태·시너지 (순수 C#)
+│  ├─ App/           화면 흐름(상태 스택)·뷰 계약·화면 모델과 문구 (순수 C#)
+│  ├─ Presentation/  Unity 쪽: 조립(GameBootstrapper)·입력·스프라이트 렌더링·IMGUI
+│  └─ Editor/        프로토타입 씬 생성 메뉴
+└─ Tests/EditMode/   NUnit 테스트
+docs/ooad/           설계 문서
+```
+
+의존은 안쪽으로만 간다: `Presentation → App → Domain ← Content`. 어셈블리 정의(.asmdef)로 강제하므로 Domain에서 `UnityEngine`을 쓰거나 App에서 Content를 참조하면 컴파일이 안 된다.
+
+## 어디를 고치나
+
+| 하고 싶은 것 | 고칠 곳 |
+|---|---|
+| 규칙 수치(가격, 열기, 보상 게이지 등) | `Domain/*/…Rules.cs` (`GameRules`가 모아 둔다) |
+| 콘텐츠 수치, 부품 추가 | `Content/BuiltInParts.cs`, `BuiltInGuns.cs`, `BuiltInWorld.cs` |
+| 새 효과 종류 | `Domain/Effects`에 클래스 추가 + `App/Models/TextFormatting.cs`에 설명 등록 ([설계 §10](docs/ooad/04-design.md#10-확장하는-방법)) |
+| UI 교체 | `App/Views/ViewContracts.cs`의 인터페이스를 새로 구현 |
+
+## 설계 문서
+
+OOAD 순서대로 썼다. [docs/ooad/README.md](docs/ooad/README.md)부터 읽으면 된다.
+
+1. [요구사항](docs/ooad/01-requirements.md): 범위, 확정 규칙, 유스케이스
+2. [도메인 모델](docs/ooad/02-domain-model.md): 개념, 용어집, 공식, 불변식
+3. [아키텍처](docs/ooad/03-architecture.md): 계층, 어셈블리, 결정성, 성능
+4. [상세 설계](docs/ooad/04-design.md): 클래스·시퀀스·상태 다이어그램, 패턴, 추적성
+5. [반복 계획](docs/ooad/05-roadmap.md): 다음 할 일과 위험
+
+## 요구 사항
+
+- Unity 2021.3 LTS 이상
+- 렌더 파이프라인: Built-in, URP 모두 됨
+- 입력: 구 Input Manager 또는 Input System 패키지(둘 다 켜져 있어도 됨)
+- 패키지는 꼭 필요한 것만 넣었다(Test Framework, IMGUI 모듈, IDE 연동). 오디오·물리 같은 내장 모듈은 쓸 때 **Package Manager > Built-in**에서 켠다.

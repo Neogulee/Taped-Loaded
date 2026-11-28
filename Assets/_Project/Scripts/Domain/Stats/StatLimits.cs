@@ -1,0 +1,40 @@
+using TapedLoaded.Domain.Common;
+
+namespace TapedLoaded.Domain.Stats
+{
+    /// <summary>
+    /// 스탯별 허용 범위. 부품을 아무리 붙여도 게임이 깨지지 않게 막는 안전장치(I-06).
+    /// </summary>
+    public static class StatLimits
+    {
+        public static float Clamp(GunStat stat, float value)
+        {
+            float clamped = ClampRaw(stat, value);
+            return GunStatInfo.IsInteger(stat) ? MathUtil.RoundToInt(clamped) : clamped;
+        }
+
+        private static float ClampRaw(GunStat stat, float value)
+        {
+            switch (stat)
+            {
+                case GunStat.Damage: return MathUtil.Clamp(value, 0.1f, 100000f);
+                case GunStat.FireRate: return MathUtil.Clamp(value, 0.1f, 30f);
+                case GunStat.ProjectileCount: return MathUtil.Clamp(value, 1f, 40f);
+                case GunStat.PatternSpread: return MathUtil.Clamp(value, 0f, 340f);
+                case GunStat.Inaccuracy: return MathUtil.Clamp(value, 0f, 120f);
+                case GunStat.ProjectileSpeed: return MathUtil.Clamp(value, 2f, 60f);
+                case GunStat.Range: return MathUtil.Clamp(value, 1f, 40f);
+                case GunStat.ProjectileRadius: return MathUtil.Clamp(value, 0.05f, 1.5f);
+                case GunStat.Pierce: return MathUtil.Clamp(value, 0f, 20f);
+                case GunStat.Bounce: return MathUtil.Clamp(value, 0f, 20f);
+                case GunStat.Homing: return MathUtil.Clamp(value, 0f, 1440f);
+                case GunStat.HeatPerShot: return MathUtil.Clamp(value, 0f, 1000f);
+                case GunStat.HeatCapacity: return MathUtil.Clamp(value, 10f, 10000f);
+                case GunStat.CoolingRate: return MathUtil.Clamp(value, 1f, 10000f);
+                case GunStat.MalfunctionChance: return MathUtil.Clamp(value, 0f, 0.9f);
+                case GunStat.WeightCapacity: return MathUtil.Clamp(value, 1f, 1000f);
+                default: return value;
+            }
+        }
+    }
+}

@@ -1,0 +1,514 @@
+# 04. 상세 설계
+
+> OOAD 4단계: 도메인 모델의 개념을 실제 클래스로 옮기고, 책임을 배정하고, 객체들이 어떻게 협력하는지 정한다.
+> 이 문서의 이름은 모두 코드에 있는 이름이다.
+
+## 1. 핵심 도메인: 총과 부품
+
+```mermaid
+classDiagram
+    direction LR
+    class Gun {
+        +GunDefinition Definition
+        +IReadOnlyList~PartInstance~ Parts
+        +int Version
+        +GunBuild Build
+        +Attach(PartInstance)
+        +DetachAt(int) PartInstance
+    }
+    class GunBuildCalculator {
+        <<static>>
+        +Calculate(GunDefinition, parts, GunRules) GunBuild
+    }
+    class GunBuild {
+        +GunStats Stats
+        +IReadOnlyList~IHitTrigger~ HitTriggers
+        +float TotalWeight
+        +float LoadRatio
+        +float OverloadMultiplier
+        +float EstimatedDps
+        +float HeatBalancePerSecond
+    }
+    class GunStats {
+        +this[GunStat] float
+        +Damage, FireRate, ProjectileCount ...
+    }
+    class StatSheet {
+        +SetBase(GunStat, float)
+        +Add(StatModifier)
+        +Evaluate(GunStat) float
+    }
+    class PartInstance {
+        +int InstanceId
+        +PartDefinition Definition
+        +RarityDefinition Rarity
+        +float Weight
+        +ApplyTo(IBuildSink)
+    }
+    class PartDefinition {
+        +string Id
+        +IReadOnlyList~PartTag~ Tags
+        +IReadOnlyList~IPartEffect~ Benefits
+        +IReadOnlyList~IPartEffect~ Drawbacks
+        +float BaseWeight
+        +int BasePrice
+    }
+    class RarityDefinition {
+        +string Prefix
+        +float BenefitScale
+        +float DrawbackScale
+        +float WeightMultiplier
+        +float ExtraMalfunctionChance
+    }
+    class IPartEffect {
+        <<interface>>
+        +ApplyTo(IBuildSink, float scale)
+    }
+    class IBuildSink {
+        <<interface>>
+        +AddModifier(StatModifier)
+        +AddHitTrigger(IHitTrigger)
+    }
+    class StatEffect
+    class OnHitExplosionEffect
+    class OnHitChainEffect
+    class OnHitSlowEffect
+    class IWeightPenaltyCurve {
+        <<interface>>
+        +FireRateMultiplier(float loadRatio) float
+    }
+    class QuadraticOverloadPenalty
+
+    Gun o-- "0..*" PartInstance
+    Gun ..> GunBuildCalculator : 빌드 요청
+    GunBuildCalculator ..> StatSheet
+    GunBuildCalculator ..> IWeightPenaltyCurve
+    GunBuildCalculator --> GunBuild : 생성
+    GunBuild *-- GunStats
+    PartInstance --> PartDefinition
+    PartInstance --> RarityDefinition
+    PartDefinition o-- IPartEffect
+    IPartEffect ..> IBuildSink
+    IPartEffect <|.. StatEffect
+    IPartEffect <|.. OnHitExplosionEffect
+    IPartEffect <|.. OnHitChainEffect
+    IPartEffect <|.. OnHitSlowEffect
+    IWeightPenaltyCurve <|.. QuadraticOverloadPenalty
+```
+
+**설계 결정**
+
+- **빌드는 값처럼 다룬다.** `GunBuild`는 만들어진 뒤 바뀌지 않는다. 부품이 바뀌면 `Gun`이 빌드를 버리고(`Version` 증가) 필요할 때 새로 계산한다. 전투 쪽은 `Version`만 보고 새 빌드를 받는다.
+- **효과는 빌드 내부를 모른다.** 효과는 `IBuildSink`에 "이 수정치를 더해 줘", "이 적중 효과를 달아 줘"라고만 말한다. 그래서 새 효과 종류를 추가해도 `Gun`과 `GunBuildCalculator`는 그대로다(OCP).
+- **효과와 부작용을 나눠 둔다.** 상태(희귀도)가 둘에 반대로 작용하기 때문이다. 같은 `StatEffect`라도 효과 목록에 있으면 `BenefitScale`, 부작용 목록에 있으면 `DrawbackScale`로 커진다.
+- **배수형 수정치의 크기 조절**은 `StatModifier.Scaled`가 맡는다. "1에서 벗어난 정도"를 키우므로 ×0.6 부작용이 녹슨 상태에서 ×0.44가 된다(R-02).
+
+## 2. 전투
+
+```mermaid
+classDiagram
+    direction LR
+    class CombatWorld {
+        +PlayerAvatar Player
+        +IReadOnlyList~Enemy~ Enemies
+        +IReadOnlyList~Projectile~ Projectiles
+        +IReadOnlyList~GunMount~ Guns
+        +IReadOnlyList~CombatEvent~ Events
+        +CombatOutcome Outcome
+        +int JunkCollectedThisStep
+        +Step(float, CombatInput)
+        +RefreshGunBuilds()
+        +SpawnEnemy(EnemyDefinition, Vec2) Enemy
+    }
+    class GunMount {
+        +GunBuild Build
+        +float Heat
+        +bool IsOverheated
+        +bool IsJammed
+        +bool CanFire
+        +Tick(float, GunRules)
+        +RegisterShot(GunRules, IRandom) FireResult
+        +RefreshBuild()
+    }
+    class IHitContext {
+        <<interface>>
+        +QueryTargets(Vec2, float, results)
+        +DealTriggerDamage(target, float, int)
+        +ApplySlow(target, float, float)
+    }
+    class IHitTrigger {
+        <<interface>>
+        +OnHit(HitInfo, IHitContext)
+    }
+    class ExplosionTrigger
+    class ChainTrigger
+    class SlowTrigger
+    class ICombatTarget {
+        <<interface>>
+        +int Id
+        +Vec2 Position
+        +bool IsAlive
+    }
+    class Enemy
+    class Projectile
+    class SpatialHashGrid {
+        <<internal>>
+        +Insert(Enemy)
+        +Query(Vec2, float, results)
+    }
+    class WaveDirector {
+        <<internal>>
+        +Tick(...)
+    }
+
+    CombatWorld *-- "3" GunMount
+    CombatWorld o-- "*" Enemy
+    CombatWorld o-- "*" Projectile
+    CombatWorld *-- SpatialHashGrid
+    CombatWorld *-- WaveDirector
+    CombatWorld ..|> IHitContext
+    GunMount --> Gun
+    IHitTrigger <|.. ExplosionTrigger
+    IHitTrigger <|.. ChainTrigger
+    IHitTrigger <|.. SlowTrigger
+    IHitTrigger ..> IHitContext
+    ICombatTarget <|.. Enemy
+```
+
+**설계 결정**
+
+- **의존 역전으로 순환을 끊는다.** 적중 효과(Effects)는 전투 세계에 무언가를 해야 하지만, 전투(Combat)는 효과를 써야 한다. 효과 쪽에 `IHitContext`·`ICombatTarget`을 정의하고 전투 세계가 구현하게 해서, 패키지 의존이 Combat → Effects 한 방향이 된다.
+- **적중 효과는 연쇄되지 않는다.** `DealTriggerDamage`로 준 피해는 다른 적중 효과를 부르지 않는다(R-08). 폭발이 폭발을 부르는 무한 연쇄를 구조적으로 막는다.
+- **화면은 이벤트로만 안다.** 세계는 `CombatEvent`를 한 스텝 동안 모아 두기만 한다. 폭발 연출, 피격 깜빡임은 프레젠테이션이 이벤트를 보고 만든다.
+- **열기는 총이 아니라 장착 상태에 있다.** `Gun`은 부품과 빌드(정적)를, `GunMount`는 전투 중 열기·쿨다운·고장(동적)을 맡는다. 보상으로 빌드가 바뀌어도 열기는 이어진다.
+
+## 3. 런(집합 루트)과 경제
+
+```mermaid
+classDiagram
+    direction LR
+    class RunSession {
+        <<aggregate root>>
+        +Loadout Loadout
+        +Wallet Wallet
+        +Bag Bag
+        +ToolKit Tools
+        +int StageIndex
+        +int PendingRewards
+        +GetRouteOptions() IReadOnlyList~StageNode~
+        +ChooseRoute(int) RunActionResult
+        +CreateCombatSetup() CombatSetup
+        +AddJunk(int) int
+        +CreateRewardOffer() RewardOffer
+        +TryReroll(RewardOffer) RunActionResult
+        +TakeRewardToGun(offer, int, int) RunActionResult
+        +SkipReward(RewardOffer) RunActionResult
+        +TryDetachWithScrewdriver(int, int) RunActionResult
+        +TryScrapFromBag(int) RunActionResult
+        +OpenShop() Shop
+        +TryBuyPart(Shop, int) RunActionResult
+        +TryBuyScrewdriver() RunActionResult
+        +CompleteCurrentStage() int
+    }
+    class Loadout {
+        +const GunCount = 3
+    }
+    class RewardOffer {
+        +IReadOnlyList~PartInstance~ Options
+        +int RerollCount
+        +bool IsResolved
+        ~ReplaceOptions(options)
+        ~Take(int) PartInstance
+        ~Decline()
+    }
+    class OfferGenerator {
+        +Generate(OfferRequest, PartMinter, IRandom) List~PartInstance~
+    }
+    class EconomyRules {
+        +RerollCost(int) int
+        +ScrewdriverPrice(int) int
+        +PriceOf(PartInstance) int
+        +SellValueOf(PartInstance) int
+    }
+    class IContentCatalog {
+        <<interface>>
+    }
+    class RouteGenerator
+    class Shop
+
+    RunSession *-- Loadout
+    RunSession *-- Wallet
+    RunSession *-- Bag
+    RunSession *-- ToolKit
+    RunSession --> IContentCatalog
+    RunSession ..> OfferGenerator
+    RunSession ..> RouteGenerator
+    RunSession ..> EconomyRules
+    RunSession ..> RewardOffer : 생성·확정
+    RunSession ..> Shop : 생성·판매
+    Loadout *-- "3" Gun
+```
+
+**설계 결정**
+
+- **결제와 상태 변경을 한곳에서.** 리롤은 "고철 차감 + 후보 교체", 떼기는 "드라이버 소모 + 총에서 빼기 + 가방에 넣기"처럼 여러 객체를 함께 바꾼다. 이런 행동은 모두 `RunSession`을 거치게 해서 불변식(I-01~I-05)을 지킨다. `RewardOffer`의 상태 변경 메서드가 `internal`인 이유다. 다른 어셈블리는 결제를 건너뛸 수 없다.
+- **실패는 예외가 아니라 결과값.** 고철 부족, 드라이버 없음처럼 플레이어가 충분히 할 수 있는 실수는 `RunActionResult`로 돌려준다. 예외는 계약 위반(잘못된 인덱스로 내부 메서드 호출 등)에만 쓴다.
+- **가격 공식은 `EconomyRules`에만.** 리롤·드라이버·판매가 공식이 흩어지지 않게 했다(Information Expert).
+
+## 4. 애플리케이션 계층
+
+```mermaid
+classDiagram
+    direction LR
+    class GameFlow {
+        +RunSession Run
+        +GameViews Views
+        +ScreenModelFactory Models
+        +StartNewRun()
+        +Tick(float)
+        +ChangeState(IGameState)
+        +PushState(IGameState)
+        +PopState()
+    }
+    class IGameState {
+        <<interface>>
+        +Enter()
+        +Exit()
+        +Tick(float)
+        +OnCovered()
+        +OnUncovered()
+    }
+    class GameStateBase {
+        <<abstract>>
+    }
+    class StageSelectState
+    class CombatState
+    class RewardState
+    class WorkbenchState
+    class ShopState
+    class ResultState
+    class GameViews
+    class IRewardView {
+        <<interface>>
+        +Show(RewardViewModel, IRewardListener)
+        +Hide()
+    }
+    class IRewardListener {
+        <<interface>>
+        +OnTakeToGun(int, int)
+        +OnTakeToBag(int)
+        +OnSkip()
+        +OnReroll()
+    }
+    class ScreenModelFactory
+    class PartTextFormatter
+
+    GameFlow o-- "1..*" IGameState : 상태 스택
+    IGameState <|.. GameStateBase
+    GameStateBase <|-- StageSelectState
+    GameStateBase <|-- CombatState
+    GameStateBase <|-- RewardState
+    GameStateBase <|-- WorkbenchState
+    GameStateBase <|-- ShopState
+    GameStateBase <|-- ResultState
+    RewardState ..|> IRewardListener
+    GameFlow --> GameViews
+    GameViews --> IRewardView
+    GameFlow --> ScreenModelFactory
+    ScreenModelFactory --> PartTextFormatter
+```
+
+- **상태 객체가 곧 프레젠터다(MVP · Passive View).** 상태는 화면 모델을 만들어 뷰에 넘기고, 뷰는 그리기만 한다. 사용자의 결정은 리스너 인터페이스로 상태에 돌아온다. 뷰 쪽에는 로직이 없어서 IMGUI를 다른 UI로 바꿔도 흐름은 그대로다.
+- **화면별로 인터페이스를 나눈다(ISP).** 보상 뷰는 보상 화면에 필요한 것만 안다.
+- **문구는 App에서 만든다.** 도메인에는 화면 문구가 없다(부품 이름 같은 콘텐츠 데이터만 있다). 효과 설명은 `PartTextFormatter`가 효과 타입별 설명기를 등록받아 만든다. 새 효과는 `Register`로 설명기만 추가하면 된다.
+
+## 5. 화면 상태 기계
+
+```mermaid
+stateDiagram-v2
+    [*] --> StageSelect : StartNewRun
+    StageSelect --> Combat : 전투·보스 방
+    StageSelect --> Shop : 상점 방
+    state Combat {
+        [*] --> Fighting
+        Fighting --> Reward : 보상 대기(Push)
+        Reward --> Fighting : 확정(Pop)
+    }
+    Combat --> Workbench : 클리어
+    Combat --> Result : 사망 / 보스 처치
+    Shop --> Workbench : 나가기
+    Workbench --> StageSelect : 다음 방으로
+    Result --> StageSelect : 다시 시작
+```
+
+보상은 전투를 끝내지 않고 위에 얹힌다. 그래서 상태를 스택으로 관리한다(푸시다운 오토마타). 아래에 깔린 전투는 `Tick`을 받지 않으므로 자동으로 멈추고, 보상이 빠지면 `OnUncovered`에서 바뀐 빌드를 다시 받는다.
+
+## 6. 주요 상호작용
+
+### 6.1 UC-04 보상 고르기
+
+```mermaid
+sequenceDiagram
+    actor P as 플레이어
+    participant V as RewardScreen
+    participant RS as RewardState
+    participant R as RunSession
+    participant O as RewardOffer
+    participant G as Gun
+    participant F as GameFlow
+    participant CS as CombatState
+    participant W as CombatWorld
+    CS->>R: AddJunk(n)
+    R-->>CS: PendingRewards > 0
+    CS->>F: PushState(RewardState)
+    F->>CS: OnCovered()
+    F->>RS: Enter()
+    RS->>R: CreateRewardOffer()
+    R-->>RS: offer(후보 3개)
+    RS->>V: Show(모델, this)
+    P->>V: 두 번째 부품을 "선풍기 기관총"에 붙이기
+    V->>RS: OnTakeToGun(1, 1) (다음 Update에서)
+    RS->>R: TakeRewardToGun(offer, 1, 1)
+    R->>O: Take(1)
+    O-->>R: 부품(이제 IsResolved)
+    R->>G: Attach(부품)
+    Note over G: Version++, 빌드 무효화
+    R-->>RS: Success, PendingRewards--
+    RS->>F: PopState()
+    F->>CS: OnUncovered()
+    CS->>W: RefreshGunBuilds()
+    Note over W: GunMount가 새 빌드를 받고 열기는 유지
+```
+
+### 6.2 탄 적중 → 폭발(R-08, R-09)
+
+```mermaid
+sequenceDiagram
+    participant W as CombatWorld
+    participant G as SpatialHashGrid
+    participant T as ExplosionTrigger
+    W->>G: Query(탄 위치, 탄 반경)
+    G-->>W: 겹친 적
+    W->>W: ApplyDamage(적, 탄 피해)
+    W->>T: OnHit(HitInfo, this as IHitContext)
+    T->>W: QueryTargets(적중 위치, 폭발 반경)
+    W-->>T: 반경 안의 적들(ICombatTarget)
+    loop 각 적
+        T->>W: DealTriggerDamage(적, 탄 피해 × 비율)
+        Note over W: 적중 효과를 다시 부르지 않음
+    end
+    T->>W: NotifyExplosion(위치, 반경)
+    Note over W: CombatEvent(Explosion) 기록 → 화면이 연출
+    W->>W: 튕김 남음? → 가까운 다음 적으로 방향 전환<br/>관통 남음? → 통과<br/>아니면 소멸
+```
+
+탄 하나가 같은 적을 두 번 맞히지 않도록 탄마다 최근에 맞힌 적 8마리를 기억한다(`Projectile`의 링 버퍼).
+
+### 6.3 UC-07 드라이버로 떼기
+
+```mermaid
+sequenceDiagram
+    actor P as 플레이어
+    participant WS as WorkbenchState
+    participant R as RunSession
+    participant T as ToolKit
+    participant G as Gun
+    participant B as Bag
+    P->>WS: OnDetach(총, 부품)
+    WS->>R: TryDetachWithScrewdriver(총, 부품)
+    R->>T: TryUseScrewdriver()
+    alt 드라이버 없음
+        T-->>R: false
+        R-->>WS: NoScrewdriver
+        Note over WS: UiText.For(결과)로 안내 문구를 만든다
+    else 있음
+        T-->>R: true (1개 소모)
+        R->>G: DetachAt(부품)
+        G-->>R: 부품 (Version++)
+        R->>B: Add(부품)
+        R-->>WS: Success
+    end
+    WS->>WS: 화면 모델을 다시 만들어 Show
+```
+
+## 7. 디자인 패턴
+
+| 패턴 | 어디에 | 왜 |
+|---|---|---|
+| Strategy | `IPartEffect`, `IHitTrigger`, `IWeightPenaltyCurve` | 부품 효과·적중 효과·무게 곡선을 갈아 끼울 수 있게 |
+| Builder | `GunBuildCalculator` + `StatSheet` + `IBuildSink` | 여러 부품의 수정치를 모았다가 한 번에 최종 빌드를 만든다 |
+| State (Pushdown) | `GameFlow`, `IGameState` | 화면 흐름, 전투 위에 보상을 얹었다가 빼기 |
+| Repository | `IContentCatalog` | 콘텐츠 출처(코드·SO·JSON)를 숨긴다 |
+| Facade / Aggregate Root | `RunSession` | 여러 객체를 함께 바꾸는 행동의 단일 입구 |
+| MVP (Passive View) | 상태 객체 ↔ `I*View` / `I*Listener` | UI 기술과 흐름 분리, 가짜 뷰로 테스트 |
+| Object Pool | `CombatWorld`의 적·탄·잡동사니, `SpritePool` | GC 없이 수백 개 개체 |
+| Observer(이벤트 버퍼) | `CombatWorld.Events` → `ICombatView.Present` | 세계가 화면을 모르게 |
+| Composition Root | `GameBootstrapper` | 구체 클래스 조립을 한곳에 |
+| Value Object | `Vec2`, `StatModifier`, `HitInfo`, `CombatEvent` | 불변 값으로 실수 방지 |
+
+## 8. GRASP 책임 배정
+
+| 원칙 | 적용 |
+|---|---|
+| Information Expert | 부품이 자기 효과 적용법을 안다(`PartInstance.ApplyTo`). 가격 공식은 `EconomyRules`. 열기·고장 계산은 `GunRules`/`GunMount` |
+| Creator | `PartMinter`가 부품 인스턴스를 만든다(번호 발급 책임). `RunSession`이 `RewardOffer`·`Shop`·`CombatSetup`을 만든다 |
+| Controller | UI 이벤트는 상태 객체(`RewardState` 등)가 받아 도메인에 위임한다 |
+| Low Coupling | 효과 ↔ 전투는 `IHitContext`로만, 흐름 ↔ UI는 뷰 인터페이스로만 연결 |
+| High Cohesion | `Gun`은 부품·빌드만, `GunMount`는 전투 중 사격 상태만 |
+| Polymorphism | 효과 종류별 분기 없이 `IPartEffect.ApplyTo`, `IHitTrigger.OnHit` 호출 |
+| Pure Fabrication | `GunBuildCalculator`, `OfferGenerator`, `ScreenModelFactory`, `SpatialHashGrid` |
+| Indirection | `IBuildSink`(효과 → 빌드), `IHitContext`(효과 → 전투) |
+| Protected Variations | 콘텐츠 출처(`IContentCatalog`), 입력(`IInputSource`), 무게 곡선, UI 기술 |
+
+## 9. SOLID 점검
+
+| 원칙 | 점검 |
+|---|---|
+| S | 어셈블리·클래스 모두 "바뀌는 이유" 하나. 예) 문구 변경은 `TextFormatting.cs`만 |
+| O | 새 부품 효과 = `IPartEffect` 구현 1개 + 설명기 등록. 총·전투·UI 코드 수정 없음 |
+| L | 모든 `IPartEffect`는 `ApplyTo`만 부르면 되고, 어떤 구현이든 빌드 계산 결과가 유효하다(스탯은 `GunStats`에서 범위 보장) |
+| I | 화면별 뷰 인터페이스, 효과용 좁은 `IBuildSink`/`IHitContext` |
+| D | App은 `IContentCatalog`·뷰 인터페이스·`IInputSource`에만 의존. 구체 구현은 합성 루트에서 주입 |
+
+## 10. 확장하는 방법
+
+### 새 부품 효과 추가(예: 적중 시 화상)
+
+1. `Domain/Effects`에 `OnHitBurnEffect : IPartEffect`와 `BurnTrigger : IHitTrigger`를 만든다.
+2. 필요하면 `IHitContext`에 능력을 추가한다(예: `ApplyBurn`). 이건 계약 변경이라 `CombatWorld` 구현도 같이 바뀐다.
+3. `PartTextFormatter`에 `Register<OnHitBurnEffect>(...)`로 설명기를 등록한다. 빠뜨리면 `ContentTests.EveryEffectType_HasADescription`이 실패한다.
+4. `BuiltInParts`에 부품을 추가한다.
+
+### 새 방 추가
+
+`BuiltInRooms.CreateCombatRooms`에 `RoomDefinition`을 하나 더 넣는다. 코드는 바뀌지 않는다.
+
+### 콘텐츠를 ScriptableObject로 옮기기
+
+`IContentCatalog`를 구현한 `ScriptableObjectContentCatalog`를 Presentation(또는 새 어셈블리)에 만들고, `GameBootstrapper`에서 `BuiltInContentCatalog` 대신 넣는다. Domain·App은 바뀌지 않는다.
+
+### UI를 UGUI나 UI Toolkit으로 바꾸기
+
+`App.Views`의 인터페이스를 구현한 새 화면 클래스를 만들고 `GameViews`에 넣는다. 상태 객체와 화면 모델은 그대로 쓴다.
+
+## 11. 추적성
+
+| 유스케이스·규칙 | 클래스 | 테스트 |
+|---|---|---|
+| UC-01 런 시작 | `GameFlow.StartNewRun`, `RunSession` | `GameFlowTests.StartNewRun_ShowsStageSelect` |
+| UC-02 방 고르기, R-17 | `RouteGenerator`, `StageSelectState` | `RunSessionTests.Route_*`, `GameFlowTests.ChoosingCombatRoom_StartsCombat` |
+| UC-03 전투, R-07~R-09 | `CombatWorld`, `GunMount`, `*Trigger` | `CombatWorldTests` 전체 |
+| UC-04 보상, R-10, R-11 | `RewardState`, `RunSession`, `OfferGenerator` | `RunSessionTests.AddJunk_*`, `TakeReward*`, `Offer_CannotBeResolvedTwice`, `OfferGeneratorTests`, `GameFlowTests.PendingReward_*` |
+| UC-05 리롤, R-12 | `RunSession.TryReroll`, `EconomyRules.RerollCost` | `RunSessionTests.Reroll_*`, `EconomyTests.RerollCost_Escalates`, `GameFlowTests.RerollWithoutScrap_*` |
+| UC-06 상점, R-15 | `ShopState`, `RunSession.OpenShop/TryBuy*` | `RunSessionTests.Shop_*`, `GameFlowTests.ShopRoom_*` |
+| UC-07 작업대, R-14 | `WorkbenchState`, `RunSession.Try*` | `RunSessionTests.Detach_*`, `ScrapFromBag_*`, `AttachFromBag_*` |
+| UC-08 클리어, R-16 | `CombatState.Finish`, `RunSession.CompleteCurrentStage` | `GameFlowTests.ClearingStage_*`, `RunSessionTests.CompleteCombatStage_*` |
+| UC-09 런 끝 | `ResultState` | `GameFlowTests.PlayerDeath_ShowsDefeat`, `ClearingBossStage_*` |
+| R-01~R-03 스탯·상태 | `StatSheet`, `StatModifier`, `PartInstance` | `StatsTests`, `GunBuildTests` |
+| R-04 무게 | `QuadraticOverloadPenalty` | `GunBuildTests.Weight_*` |
+| R-05, R-06 열기·고장 | `GunMount`, `GunRules` | `GunMountTests` |
+| R-13 건너뛰기 | `EconomyRules.SkipReward`, `RunSession.SkipReward` | `EconomyTests.SkipReward_*`, `RunSessionTests.SkipReward_PaysScrap` |
+| R-18 상태 드롭 | `RarityDefinition.DropWeightAt`, `RarityRoller` | `OfferGeneratorTests.RarityRoll_*` |
+| R-19 난이도 | `CombatWorld`(체력 배율), `WaveDirector`(등장 속도) | `CombatWorldTests.LaterStages_SpawnTougherEnemies` |
+| NFR-02 결정성 | `SplitMix64Random`, `RunSession` | `RunSessionTests.SameSeed_ProducesSameRouteAndOffers` |
+| NFR-03 테스트 가능성 | 순수 C# 계층 전체 | Unity 없이 도는 EditMode 테스트 전체 |

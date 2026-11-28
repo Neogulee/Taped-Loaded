@@ -1,0 +1,365 @@
+using System;
+using System.Collections.Generic;
+using TapedLoaded.Domain.Catalog;
+using TapedLoaded.Domain.Combat;
+using TapedLoaded.Domain.Common;
+using TapedLoaded.Domain.Economy;
+using TapedLoaded.Domain.Guns;
+using TapedLoaded.Domain.Inventory;
+using TapedLoaded.Domain.Map;
+using TapedLoaded.Domain.Parts;
+using TapedLoaded.Domain.Rewards;
+using TapedLoaded.Domain.Shops;
+
+namespace TapedLoaded.Domain.Runs
+{
+    /// <summary>
+    /// 한 판(런)의 집합 루트(Aggregate Root)이자 도메인 파사드(Facade).
+    /// 지갑·장착·가방·공구함을 함께 바꾸는 행동은 모두 여기를 거친다. 그래야 결제와 불변식(I-01~I-05)이 지켜진다.
+    /// 화면 흐름은 모른다. 그건 애플리케이션 계층(TapedLoaded.App)의 일이다.
+    /// </summary>
+    public sealed class RunSession
+    {
+        private readonly IRandom _random;
+        private readonly PartMinter _minter = new PartMinter();
+        private readonly OfferGenerator _offers;
+        private readonly RouteGenerator _routes;
+        private List<StageNode> _routeOptions;
+        private bool _previousWasShop;
+
+        public RunSession(IContentCatalog catalog, GameRules rules, ulong seed)
+        {
+            Catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
+            Rules = rules ?? throw new ArgumentNullException(nameof(rules));
+            if (catalog.StartingGuns == null || catalog.StartingGuns.Count != Loadout.GunCount)
+            {
+                throw new ArgumentException($"시작 총은 정확히 {Loadout.GunCount}자루여야 합니다.", nameof(catalog));
+            }
+
+            Seed = seed;
+            _random = new SplitMix64Random(seed);
+            _offers = new OfferGenerator(rules.Rewards);
+            _routes = new RouteGenerator(rules.Map);
+
+            var guns = new List<Gun>(Loadout.GunCount);
+            for (int i = 0; i < Loadout.GunCount; i++)
+            {
+                guns.Add(new Gun(catalog.StartingGuns[i], rules.Guns));
+            }
+
+            Loadout = new Loadout(guns);
+            Wallet = new Wallet(rules.Economy.StartingScrap);
+            Bag = new Bag();
+            Tools = new ToolKit();
+            Statistics = new RunStatistics();
+            Status = RunStatus.InProgress;
+        }
+
+        public IContentCatalog Catalog { get; }
+
+        public GameRules Rules { get; }
+
+        public ulong Seed { get; }
+
+        public Loadout Loadout { get; }
+
+        public Wallet Wallet { get; }
+
+        public Bag Bag { get; }
+
+        public ToolKit Tools { get; }
+
+        public RunStatistics Statistics { get; }
+
+        public RunStatus Status { get; private set; }
+
+        /// <summary>지금 진행 중인(또는 고를) 스테이지 번호. 0부터.</summary>
+        public int StageIndex { get; private set; }
+
+        public int TotalStages => Rules.Map.TotalStages;
+
+        /// <summary>고른 방. 고르기 전이나 스테이지를 끝낸 뒤에는 null.</summary>
+        public StageNode CurrentNode { get; private set; }
+
+        // ───────────────────────── 경로(UC-02) ─────────────────────────
+
+        public IReadOnlyList<StageNode> GetRouteOptions()
+        {
+            EnsureInProgress();
+            if (_routeOptions == null)
+            {
+                _routeOptions = _routes.Generate(
+                    StageIndex,
+                    Catalog.CombatRooms,
+                    Catalog.ShopRoom,
+                    Catalog.BossRoom,
+                    _previousWasShop,
+                    _random);
+            }
+
+            return _routeOptions;
+        }
+
+        public RunActionResult ChooseRoute(int index)
+        {
+            IReadOnlyList<StageNode> options = GetRouteOptions();
+            if (CurrentNode != null) return RunActionResult.AlreadyResolved;
+            if (index < 0 || index >= options.Count) return RunActionResult.InvalidSelection;
+            CurrentNode = options[index];
+            return RunActionResult.Success;
+        }
+
+        // ───────────────────────── 전투(UC-03, UC-08) ─────────────────────────
+
+        public CombatSetup CreateCombatSetup()
+        {
+            EnsureInProgress();
+            Guard.That(CurrentNode != null && CurrentNode.Kind != RoomKind.Shop, "전투 방이 선택되지 않았습니다.");
+
+            RoomDefinition room = CurrentNode.Room;
+            StageGoal goal = room.Kind == RoomKind.Boss
+                ? StageGoal.DefeatBoss(room.Boss)
+                : StageGoal.Survive(Rules.Map.StageDurationSeconds);
+            return new CombatSetup(Loadout, room.Spawns, goal, StageIndex, Rules.Combat, Rules.Guns);
+        }
+
+        /// <summary>전투용 난수. 전투가 몇 번 굴리든 보상·경로 난수 흐름은 흔들리지 않는다(NFR-02).</summary>
+        public IRandom CreateCombatRandom() => _random.Fork();
+
+        public void RecordCombat(CombatWorld world)
+        {
+            if (world == null) throw new ArgumentNullException(nameof(world));
+            Statistics.Kills += world.Kills;
+            Statistics.DamageDealt += world.DamageDealt;
+            Statistics.CombatSeconds += world.Elapsed;
+        }
+
+        /// <summary>
+        /// 현재 방을 끝낸다. 전투 방이면 클리어 보상을 주고(R-16), 보스 방이면 승리한다.
+        /// 받은 고철 양을 돌려준다.
+        /// </summary>
+        public int CompleteCurrentStage()
+        {
+            EnsureInProgress();
+            Guard.That(CurrentNode != null, "끝낼 방이 없습니다.");
+
+            RoomKind kind = CurrentNode.Kind;
+            int reward = 0;
+            if (kind != RoomKind.Shop)
+            {
+                reward = Rules.Economy.StageClearReward(StageIndex);
+                Wallet.Earn(reward);
+                Statistics.StagesCleared++;
+            }
+
+            _previousWasShop = kind == RoomKind.Shop;
+            CurrentNode = null;
+            _routeOptions = null;
+
+            if (kind == RoomKind.Boss) Status = RunStatus.Victory;
+            else StageIndex++;
+
+            return reward;
+        }
+
+        public void MarkDefeat()
+        {
+            EnsureInProgress();
+            Status = RunStatus.Defeat;
+        }
+
+        // ───────────────────────── 보상(UC-04, UC-05) ─────────────────────────
+
+        /// <summary>지금까지 게이지를 채워 얻은 보상 수. 다음 게이지 기준치 계산에 쓴다(R-10).</summary>
+        public int RewardsEarned { get; private set; }
+
+        /// <summary>아직 고르지 않은 보상 수.</summary>
+        public int PendingRewards { get; private set; }
+
+        public int RewardProgress { get; private set; }
+
+        public int NextRewardThreshold => Rules.Rewards.ThresholdFor(RewardsEarned);
+
+        public float RewardProgressRatio => (float)RewardProgress / NextRewardThreshold;
+
+        /// <summary>잡동사니를 게이지에 넣고 새로 얻은 보상 수를 돌려준다.</summary>
+        public int AddJunk(int amount)
+        {
+            if (amount <= 0 || Status != RunStatus.InProgress) return 0;
+
+            Statistics.JunkCollected += amount;
+            RewardProgress += amount;
+
+            int earned = 0;
+            while (true)
+            {
+                int threshold = NextRewardThreshold;
+                if (RewardProgress < threshold) break;
+                RewardProgress -= threshold;
+                RewardsEarned++;
+                PendingRewards++;
+                earned++;
+            }
+
+            return earned;
+        }
+
+        public RewardOffer CreateRewardOffer()
+        {
+            EnsureInProgress();
+            Guard.That(PendingRewards > 0, "받을 보상이 없습니다.");
+            return new RewardOffer(_offers.Generate(BuildOfferRequest(), _minter, _random));
+        }
+
+        public int RerollCostOf(RewardOffer offer) => Rules.Economy.RerollCost(offer.RerollCount);
+
+        public int SkipRewardValue => Rules.Economy.SkipReward(StageIndex);
+
+        public RunActionResult TryReroll(RewardOffer offer)
+        {
+            if (offer == null) throw new ArgumentNullException(nameof(offer));
+            if (offer.IsResolved) return RunActionResult.AlreadyResolved;
+            if (!Wallet.TrySpend(RerollCostOf(offer))) return RunActionResult.NotEnoughScrap;
+
+            offer.ReplaceOptions(_offers.Generate(BuildOfferRequest(), _minter, _random));
+            Statistics.RerollsUsed++;
+            return RunActionResult.Success;
+        }
+
+        public RunActionResult TakeRewardToGun(RewardOffer offer, int optionIndex, int gunIndex)
+        {
+            if (offer == null) throw new ArgumentNullException(nameof(offer));
+            if (offer.IsResolved) return RunActionResult.AlreadyResolved;
+            if (!offer.IsValidOption(optionIndex) || !Loadout.IsValidIndex(gunIndex)) return RunActionResult.InvalidSelection;
+
+            PartInstance part = offer.Take(optionIndex);
+            Loadout[gunIndex].Attach(part);
+            Statistics.PartsAttached++;
+            ConsumePendingReward();
+            return RunActionResult.Success;
+        }
+
+        public RunActionResult TakeRewardToBag(RewardOffer offer, int optionIndex)
+        {
+            if (offer == null) throw new ArgumentNullException(nameof(offer));
+            if (offer.IsResolved) return RunActionResult.AlreadyResolved;
+            if (!offer.IsValidOption(optionIndex)) return RunActionResult.InvalidSelection;
+
+            Bag.Add(offer.Take(optionIndex));
+            ConsumePendingReward();
+            return RunActionResult.Success;
+        }
+
+        public RunActionResult SkipReward(RewardOffer offer)
+        {
+            if (offer == null) throw new ArgumentNullException(nameof(offer));
+            if (offer.IsResolved) return RunActionResult.AlreadyResolved;
+
+            offer.Decline();
+            Wallet.Earn(SkipRewardValue);
+            ConsumePendingReward();
+            return RunActionResult.Success;
+        }
+
+        private OfferRequest BuildOfferRequest() => new OfferRequest
+        {
+            Pool = Catalog.Parts,
+            RoomTable = CurrentNode != null ? CurrentNode.Room.Loot : LootTable.Empty,
+            Rarities = Catalog.Rarities,
+            Synergies = Catalog.Synergies,
+            Loadout = Loadout,
+            StageIndex = StageIndex,
+            OptionCount = Rules.Rewards.OptionCount,
+        };
+
+        private void ConsumePendingReward()
+        {
+            if (PendingRewards > 0) PendingRewards--;
+        }
+
+        // ───────────────────────── 작업대(UC-07) ─────────────────────────
+
+        public int SellValueOf(PartInstance part) => Rules.Economy.SellValueOf(part);
+
+        public RunActionResult TryAttachFromBag(int bagIndex, int gunIndex)
+        {
+            if (!Bag.IsValidIndex(bagIndex) || !Loadout.IsValidIndex(gunIndex)) return RunActionResult.InvalidSelection;
+
+            PartInstance part = Bag.TakeAt(bagIndex);
+            Loadout[gunIndex].Attach(part);
+            Statistics.PartsAttached++;
+            return RunActionResult.Success;
+        }
+
+        public RunActionResult TryDetachWithScrewdriver(int gunIndex, int partIndex)
+        {
+            if (!Loadout.IsValidIndex(gunIndex)) return RunActionResult.InvalidSelection;
+            Gun gun = Loadout[gunIndex];
+            if (partIndex < 0 || partIndex >= gun.Parts.Count) return RunActionResult.InvalidSelection;
+            if (!Tools.TryUseScrewdriver()) return RunActionResult.NoScrewdriver;
+
+            Bag.Add(gun.DetachAt(partIndex));
+            return RunActionResult.Success;
+        }
+
+        public RunActionResult TryScrapFromBag(int bagIndex)
+        {
+            if (!Bag.IsValidIndex(bagIndex)) return RunActionResult.InvalidSelection;
+
+            PartInstance part = Bag.TakeAt(bagIndex);
+            Wallet.Earn(SellValueOf(part));
+            Statistics.PartsScrapped++;
+            return RunActionResult.Success;
+        }
+
+        // ───────────────────────── 상점(UC-06) ─────────────────────────
+
+        public int ScrewdriverPrice => Rules.Economy.ScrewdriverPrice(Tools.ScrewdriversPurchased);
+
+        public Shop OpenShop()
+        {
+            EnsureInProgress();
+
+            IReadOnlyList<PartDefinition> pool = Catalog.Parts;
+            var weights = new List<float>(pool.Count);
+            for (int i = 0; i < pool.Count; i++) weights.Add(Rules.Rewards.BaseWeight);
+
+            List<PartDefinition> picks = PartSampler.DrawDistinct(pool, weights, Rules.Economy.ShopPartCount, _random);
+            var items = new List<ShopItem>(picks.Count);
+            int rarityStage = StageIndex + Rules.Economy.ShopRarityStageBonus;
+            for (int i = 0; i < picks.Count; i++)
+            {
+                RarityDefinition rarity = RarityRoller.Roll(Catalog.Rarities, rarityStage, _random);
+                PartInstance part = _minter.Mint(picks[i], rarity);
+                items.Add(new ShopItem(part, Rules.Economy.PriceOf(part)));
+            }
+
+            return new Shop(items);
+        }
+
+        public RunActionResult TryBuyPart(Shop shop, int itemIndex)
+        {
+            if (shop == null || !shop.IsValidIndex(itemIndex)) return RunActionResult.InvalidSelection;
+
+            ShopItem item = shop.Items[itemIndex];
+            if (item.IsSold) return RunActionResult.SoldOut;
+            if (!Wallet.TrySpend(item.Price)) return RunActionResult.NotEnoughScrap;
+
+            item.MarkSold();
+            Bag.Add(item.Part);
+            return RunActionResult.Success;
+        }
+
+        public RunActionResult TryBuyScrewdriver()
+        {
+            if (!Wallet.TrySpend(ScrewdriverPrice)) return RunActionResult.NotEnoughScrap;
+            Tools.AddPurchasedScrewdriver();
+            return RunActionResult.Success;
+        }
+
+        private void EnsureInProgress()
+        {
+            if (Status != RunStatus.InProgress) throw new InvalidOperationException("이미 끝난 런입니다.");
+        }
+    }
+}

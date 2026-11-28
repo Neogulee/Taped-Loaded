@@ -1,0 +1,303 @@
+using System.Collections.Generic;
+using NUnit.Framework;
+using TapedLoaded.App.Flow;
+using TapedLoaded.App.Models;
+using TapedLoaded.App.Views;
+using TapedLoaded.Domain.Combat;
+using TapedLoaded.Domain.Common;
+using TapedLoaded.Domain.Runs;
+
+namespace TapedLoaded.Tests
+{
+    /// <summary>화면 흐름(GameFlow 상태 스택)을 가짜 뷰로 돌려 본다. 유니티 없이 UC 전체 흐름을 검증한다.</summary>
+    public sealed class GameFlowTests
+    {
+        private FakeViews _views;
+
+        [SetUp]
+        public void SetUp() => _views = new FakeViews();
+
+        [Test]
+        public void StartNewRun_ShowsStageSelect()
+        {
+            GameFlow flow = NewFlow(new TestCatalog());
+
+            Assert.IsInstanceOf<StageSelectState>(flow.CurrentState);
+            Assert.IsTrue(_views.StageSelect.Visible);
+            Assert.AreEqual(1, _views.StageSelect.Model.StageNumber);
+            Assert.AreEqual(3, _views.StageSelect.Model.Options.Length);
+        }
+
+        [Test]
+        public void ChoosingCombatRoom_StartsCombat()
+        {
+            GameFlow flow = NewFlow(new TestCatalog());
+
+            _views.StageSelect.Listener.OnChooseRoute(0);
+
+            Assert.IsInstanceOf<CombatState>(flow.CurrentState);
+            Assert.IsFalse(_views.StageSelect.Visible);
+            Assert.IsNotNull(_views.Combat.World);
+            Assert.IsTrue(_views.Hud.Visible);
+        }
+
+        [Test]
+        public void PendingReward_CoversCombat_AndPopsAfterChoice()
+        {
+            GameFlow flow = NewFlow(new TestCatalog());
+            _views.StageSelect.Listener.OnChooseRoute(0);
+
+            flow.Run.AddJunk(8);
+            flow.Tick(0.016f);
+
+            Assert.IsInstanceOf<RewardState>(flow.CurrentState);
+            Assert.AreEqual(2, flow.StateDepth);
+            Assert.IsTrue(_views.Reward.Visible);
+            Assert.IsTrue(_views.Hud.Visible, "보상 화면 뒤로 HUD는 계속 보인다");
+
+            _views.Reward.Listener.OnTakeToGun(0, 1);
+
+            Assert.IsInstanceOf<CombatState>(flow.CurrentState);
+            Assert.AreEqual(1, flow.StateDepth);
+            Assert.IsFalse(_views.Reward.Visible);
+            Assert.AreEqual(1, flow.Run.Loadout[1].Parts.Count);
+            Assert.AreSame(flow.Run.Loadout[1].Build, _views.Combat.World.Guns[1].Build, "전투가 새 빌드를 받았다");
+        }
+
+        [Test]
+        public void RerollWithoutScrap_ShowsMessage_AndStaysOnReward()
+        {
+            GameRules rules = TestData.RichRules(0);
+            GameFlow flow = NewFlow(new TestCatalog(), rules);
+            _views.StageSelect.Listener.OnChooseRoute(0);
+            flow.Run.AddJunk(8);
+            flow.Tick(0.016f);
+
+            _views.Reward.Listener.OnReroll();
+
+            Assert.IsInstanceOf<RewardState>(flow.CurrentState);
+            Assert.AreEqual(UiText.For(RunActionResult.NotEnoughScrap), _views.Reward.Model.Message);
+        }
+
+        [Test]
+        public void ClearingStage_GoesToWorkbench_ThenNextStageSelect()
+        {
+            GameFlow flow = NewFlow(new TestCatalog());
+            _views.StageSelect.Listener.OnChooseRoute(0);
+
+            TickUntil(flow, () => flow.CurrentState is WorkbenchState);
+
+            Assert.IsTrue(_views.Workbench.Visible);
+            StringAssert.Contains("클리어", _views.Workbench.Model.Header);
+
+            _views.Workbench.Listener.OnContinue();
+
+            Assert.IsInstanceOf<StageSelectState>(flow.CurrentState);
+            Assert.AreEqual(2, _views.StageSelect.Model.StageNumber);
+        }
+
+        [Test]
+        public void PlayerDeath_ShowsDefeat()
+        {
+            GameFlow flow = NewFlow(new TestCatalog());
+            _views.StageSelect.Listener.OnChooseRoute(0);
+            var combat = (CombatState)flow.CurrentState;
+            combat.World.Player.Health = 0f;
+
+            TickUntil(flow, () => flow.CurrentState is ResultState);
+
+            Assert.AreEqual(RunStatus.Defeat, flow.Run.Status);
+            Assert.IsTrue(_views.Result.Visible);
+            Assert.IsFalse(_views.Result.Model.Victory);
+            Assert.IsNull(_views.Combat.World, "전투 화면이 해제됐다");
+        }
+
+        [Test]
+        public void ShopRoom_OpensShop_AndLeavingGoesToWorkbench()
+        {
+            GameFlow flow = NewFlow(new TestCatalog(withCombatRooms: false));
+
+            _views.StageSelect.Listener.OnChooseRoute(0);
+            Assert.IsInstanceOf<ShopState>(flow.CurrentState);
+            Assert.IsTrue(_views.Shop.Visible);
+
+            _views.Shop.Listener.OnBuyScrewdriver();
+            Assert.AreEqual(1, flow.Run.Tools.Screwdrivers);
+
+            _views.Shop.Listener.OnLeave();
+            Assert.IsInstanceOf<WorkbenchState>(flow.CurrentState);
+            Assert.AreEqual(1, flow.Run.StageIndex);
+        }
+
+        [Test]
+        public void ClearingBossStage_ShowsVictory_AndRestartBeginsNewRun()
+        {
+            GameRules rules = TestData.RichRules();
+            rules.Map.TotalStages = 1;
+            GameFlow flow = NewFlow(new TestCatalog(), rules);
+
+            _views.StageSelect.Listener.OnChooseRoute(0);
+            TickUntil(flow, () => flow.CurrentState is ResultState);
+
+            Assert.AreEqual(RunStatus.Victory, flow.Run.Status);
+            Assert.IsTrue(_views.Result.Model.Victory);
+
+            RunSession finished = flow.Run;
+            _views.Result.Listener.OnRestart();
+
+            Assert.AreNotSame(finished, flow.Run);
+            Assert.IsInstanceOf<StageSelectState>(flow.CurrentState);
+        }
+
+        private GameFlow NewFlow(TestCatalog catalog, GameRules rules = null)
+        {
+            var flow = new GameFlow(catalog, rules ?? TestData.RichRules(), _views.ToGameViews(), new FakeInput(), 1234);
+            flow.StartNewRun(77);
+            return flow;
+        }
+
+        private static void TickUntil(GameFlow flow, System.Func<bool> condition, int maxTicks = 200)
+        {
+            for (int i = 0; i < maxTicks && !condition(); i++) flow.Tick(0.05f);
+            Assert.IsTrue(condition(), "원하는 상태에 도달하지 못했다");
+        }
+    }
+
+    // ───────────────────────── 가짜 뷰 ─────────────────────────
+
+    internal sealed class FakeViews
+    {
+        public readonly FakeStageSelectView StageSelect = new FakeStageSelectView();
+        public readonly FakeCombatView Combat = new FakeCombatView();
+        public readonly FakeHudView Hud = new FakeHudView();
+        public readonly FakeRewardView Reward = new FakeRewardView();
+        public readonly FakeWorkbenchView Workbench = new FakeWorkbenchView();
+        public readonly FakeShopView Shop = new FakeShopView();
+        public readonly FakeResultView Result = new FakeResultView();
+
+        public GameViews ToGameViews() => new GameViews(StageSelect, Combat, Hud, Reward, Workbench, Shop, Result);
+    }
+
+    internal sealed class FakeInput : IInputSource
+    {
+        public Vec2 Move { get; set; }
+
+        public Vec2 ReadMove() => Move;
+    }
+
+    internal sealed class FakeStageSelectView : IStageSelectView
+    {
+        public bool Visible { get; private set; }
+
+        public StageSelectViewModel Model { get; private set; }
+
+        public IStageSelectListener Listener { get; private set; }
+
+        public void Show(StageSelectViewModel model, IStageSelectListener listener)
+        {
+            Model = model;
+            Listener = listener;
+            Visible = true;
+        }
+
+        public void Hide() => Visible = false;
+    }
+
+    internal sealed class FakeCombatView : ICombatView
+    {
+        public CombatWorld World { get; private set; }
+
+        public int PresentCalls { get; private set; }
+
+        public void Bind(CombatWorld world) => World = world;
+
+        public void Unbind() => World = null;
+
+        public void Present(IReadOnlyList<CombatEvent> events) => PresentCalls++;
+    }
+
+    internal sealed class FakeHudView : IHudView
+    {
+        public bool Visible { get; private set; }
+
+        public HudViewModel Model { get; private set; }
+
+        public void Show() => Visible = true;
+
+        public void Hide() => Visible = false;
+
+        public void Render(HudViewModel model) => Model = model;
+    }
+
+    internal sealed class FakeRewardView : IRewardView
+    {
+        public bool Visible { get; private set; }
+
+        public RewardViewModel Model { get; private set; }
+
+        public IRewardListener Listener { get; private set; }
+
+        public void Show(RewardViewModel model, IRewardListener listener)
+        {
+            Model = model;
+            Listener = listener;
+            Visible = true;
+        }
+
+        public void Hide() => Visible = false;
+    }
+
+    internal sealed class FakeWorkbenchView : IWorkbenchView
+    {
+        public bool Visible { get; private set; }
+
+        public WorkbenchViewModel Model { get; private set; }
+
+        public IWorkbenchListener Listener { get; private set; }
+
+        public void Show(WorkbenchViewModel model, IWorkbenchListener listener)
+        {
+            Model = model;
+            Listener = listener;
+            Visible = true;
+        }
+
+        public void Hide() => Visible = false;
+    }
+
+    internal sealed class FakeShopView : IShopView
+    {
+        public bool Visible { get; private set; }
+
+        public ShopViewModel Model { get; private set; }
+
+        public IShopListener Listener { get; private set; }
+
+        public void Show(ShopViewModel model, IShopListener listener)
+        {
+            Model = model;
+            Listener = listener;
+            Visible = true;
+        }
+
+        public void Hide() => Visible = false;
+    }
+
+    internal sealed class FakeResultView : IResultView
+    {
+        public bool Visible { get; private set; }
+
+        public ResultViewModel Model { get; private set; }
+
+        public IResultListener Listener { get; private set; }
+
+        public void Show(ResultViewModel model, IResultListener listener)
+        {
+            Model = model;
+            Listener = listener;
+            Visible = true;
+        }
+
+        public void Hide() => Visible = false;
+    }
+}

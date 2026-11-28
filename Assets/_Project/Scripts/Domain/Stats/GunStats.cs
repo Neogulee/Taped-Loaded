@@ -1,0 +1,50 @@
+using System;
+using TapedLoaded.Domain.Common;
+
+namespace TapedLoaded.Domain.Stats
+{
+    /// <summary>
+    /// 계산이 끝난 최종 스탯. 만들어질 때 허용 범위로 잘리므로 항상 유효하다(I-06).
+    /// </summary>
+    public sealed class GunStats
+    {
+        private readonly float[] _values = new float[GunStatInfo.Count];
+
+        /// <param name="rawValues">GunStat 순서의 계산값. 범위 제한은 여기서 한다.</param>
+        public GunStats(float[] rawValues)
+        {
+            if (rawValues == null) throw new ArgumentNullException(nameof(rawValues));
+            if (rawValues.Length != GunStatInfo.Count)
+            {
+                throw new ArgumentException($"스탯 값은 {GunStatInfo.Count}개여야 합니다.", nameof(rawValues));
+            }
+
+            for (int i = 0; i < GunStatInfo.Count; i++)
+            {
+                _values[i] = StatLimits.Clamp((GunStat)i, rawValues[i]);
+            }
+        }
+
+        public float this[GunStat stat] => _values[(int)stat];
+
+        public float Damage => this[GunStat.Damage];
+        public float FireRate => this[GunStat.FireRate];
+        public int ProjectileCount => MathUtil.RoundToInt(this[GunStat.ProjectileCount]);
+        public float PatternSpread => this[GunStat.PatternSpread];
+        public float Inaccuracy => this[GunStat.Inaccuracy];
+        public float ProjectileSpeed => this[GunStat.ProjectileSpeed];
+        public float Range => this[GunStat.Range];
+        public float ProjectileRadius => this[GunStat.ProjectileRadius];
+        public int Pierce => MathUtil.RoundToInt(this[GunStat.Pierce]);
+        public int Bounce => MathUtil.RoundToInt(this[GunStat.Bounce]);
+        public float Homing => this[GunStat.Homing];
+        public float HeatPerShot => this[GunStat.HeatPerShot];
+        public float HeatCapacity => this[GunStat.HeatCapacity];
+        public float CoolingRate => this[GunStat.CoolingRate];
+        public float MalfunctionChance => this[GunStat.MalfunctionChance];
+        public float WeightCapacity => this[GunStat.WeightCapacity];
+
+        /// <summary>탄이 사거리만큼 날아가는 시간(초).</summary>
+        public float ProjectileLifetime => Range / ProjectileSpeed;
+    }
+}

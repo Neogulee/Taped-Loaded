@@ -1,0 +1,611 @@
+using System;
+using System.Collections.Generic;
+using TapedLoaded.Domain.Common;
+using TapedLoaded.Domain.Effects;
+using TapedLoaded.Domain.Guns;
+using TapedLoaded.Domain.Inventory;
+using TapedLoaded.Domain.Stats;
+
+namespace TapedLoaded.Domain.Combat
+{
+    /// <summary>
+    /// 전투 한 판의 순수 시뮬레이션. Unity 없이 고정 시간 간격으로 돌아가므로 테스트할 수 있다(NFR-03).
+    /// 한 스텝 순서: 플레이어 이동 → 적 등장 → 공간 해시 갱신 → 사격 → 탄 이동·충돌 → 적 이동·접촉 → 잡동사니 → 정리 → 결과 판정.
+    /// 개체는 풀에서 재사용하고, 화면 연출은 <see cref="Events"/>로만 알린다.
+    /// </summary>
+    public sealed class CombatWorld : IHitContext
+    {
+        private const float HitFlashSeconds = 0.08f;
+        private const float MaxSubStepTravel = 0.35f;
+        private const int MaxSubSteps = 4;
+
+        private readonly CombatSetup _setup;
+        private readonly CombatRules _rules;
+        private readonly GunRules _gunRules;
+        private readonly IRandom _random;
+        private readonly SpatialHashGrid _grid;
+        private readonly WaveDirector _waves;
+        private readonly float _healthMultiplier;
+
+        private readonly List<Enemy> _enemies = new List<Enemy>(256);
+        private readonly Stack<Enemy> _enemyPool = new Stack<Enemy>(256);
+        private readonly List<Projectile> _projectiles = new List<Projectile>(512);
+        private readonly Stack<Projectile> _projectilePool = new Stack<Projectile>(512);
+        private readonly List<Pickup> _pickups = new List<Pickup>(256);
+        private readonly Stack<Pickup> _pickupPool = new Stack<Pickup>(256);
+        private readonly GunMount[] _guns = new GunMount[Loadout.GunCount];
+        private readonly List<CombatEvent> _events = new List<CombatEvent>(128);
+
+        // 검색 용도마다 버퍼를 따로 둔다. 충돌 목록을 도는 중에 튕김·적중 효과 검색이 끼어들기 때문이다.
+        private readonly List<Enemy> _collisionBuffer = new List<Enemy>(32);
+        private readonly List<Enemy> _searchBuffer = new List<Enemy>(64);
+        private readonly List<Enemy> _triggerBuffer = new List<Enemy>(64);
+        private readonly List<Enemy> _separationBuffer = new List<Enemy>(16);
+        private readonly List<EnemyDefinition> _spawnBuffer = new List<EnemyDefinition>(8);
+
+        private int _nextEnemyId = 1;
+        private Enemy _boss;
+
+        public CombatWorld(CombatSetup setup, IRandom random)
+        {
+            _setup = setup ?? throw new ArgumentNullException(nameof(setup));
+            _random = random ?? throw new ArgumentNullException(nameof(random));
+            _rules = setup.Rules;
+            _gunRules = setup.GunRules;
+            _grid = new SpatialHashGrid(_rules.GridCellSize);
+            _healthMultiplier = 1f + _rules.HealthGrowthPerStage * setup.StageIndex;
+
+            float rampSeconds = setup.Goal.Kind == StageGoalKind.Survive
+                ? setup.Goal.SurviveSeconds
+                : _rules.OpenEndedRampSeconds;
+            _waves = new WaveDirector(setup.Spawns, _rules, setup.StageIndex, rampSeconds);
+
+            Player = new PlayerAvatar(_rules.PlayerMaxHealth, _rules.PlayerMoveSpeed, _rules.PlayerRadius);
+
+            for (int i = 0; i < Loadout.GunCount; i++)
+            {
+                Vec2 offset = Vec2.FromAngleDegrees(90f + 120f * i) * _rules.GunMountRadius;
+                _guns[i] = new GunMount(i, setup.Loadout[i], offset);
+            }
+
+            if (setup.Goal.Kind == StageGoalKind.DefeatBoss)
+            {
+                _boss = SpawnEnemy(setup.Goal.Boss, Player.Position + new Vec2(0f, _rules.BossSpawnDistance));
+            }
+        }
+
+        public PlayerAvatar Player { get; }
+
+        public IReadOnlyList<Enemy> Enemies => _enemies;
+
+        public IReadOnlyList<Projectile> Projectiles => _projectiles;
+
+        public IReadOnlyList<Pickup> Pickups => _pickups;
+
+        public IReadOnlyList<GunMount> Guns => _guns;
+
+        /// <summary>마지막 스텝에서 일어난 일. 다음 스텝이 시작되면 비워진다.</summary>
+        public IReadOnlyList<CombatEvent> Events => _events;
+
+        public StageGoal Goal => _setup.Goal;
+
+        public int StageIndex => _setup.StageIndex;
+
+        public GunRules GunRules => _gunRules;
+
+        public IRandom Random => _random;
+
+        public float Elapsed { get; private set; }
+
+        public CombatOutcome Outcome { get; private set; }
+
+        public Enemy Boss => _boss;
+
+        public bool BossDefeated { get; private set; }
+
+        public int Kills { get; private set; }
+
+        public float DamageDealt { get; private set; }
+
+        /// <summary>마지막 스텝에 주운 잡동사니 양. 런의 보상 게이지로 넘긴다.</summary>
+        public int JunkCollectedThisStep { get; private set; }
+
+        public int TotalJunkCollected { get; private set; }
+
+        /// <summary>목표 진행도(0~1). 생존 목표면 시간, 보스 목표면 깎은 체력.</summary>
+        public float GoalProgress
+        {
+            get
+            {
+                if (Goal.Kind == StageGoalKind.Survive) return MathUtil.Clamp01(Elapsed / Goal.SurviveSeconds);
+                if (_boss == null) return 0f;
+                return BossDefeated ? 1f : MathUtil.Clamp01(1f - _boss.Health / _boss.MaxHealth);
+            }
+        }
+
+        /// <summary>보상으로 부품이 바뀐 뒤 부른다. 열기는 유지한 채 새 빌드를 받는다.</summary>
+        public void RefreshGunBuilds()
+        {
+            for (int i = 0; i < _guns.Length; i++) _guns[i].RefreshBuild();
+        }
+
+        /// <summary>적을 직접 내보낸다. 웨이브 외의 연출이나 테스트에서 쓴다.</summary>
+        public Enemy SpawnEnemy(EnemyDefinition definition, Vec2 position)
+        {
+            if (definition == null) throw new ArgumentNullException(nameof(definition));
+            Enemy enemy = _enemyPool.Count > 0 ? _enemyPool.Pop() : new Enemy();
+            enemy.Reset(_nextEnemyId++, definition, position, _healthMultiplier, _rules.DashInterval);
+            _enemies.Add(enemy);
+            return enemy;
+        }
+
+        public void Step(float deltaTime, CombatInput input)
+        {
+            _events.Clear();
+            JunkCollectedThisStep = 0;
+            if (Outcome != CombatOutcome.Ongoing || deltaTime <= 0f) return;
+
+            Elapsed += deltaTime;
+            MovePlayer(deltaTime, input.Move);
+            SpawnWave(deltaTime);
+            RebuildGrid();
+            UpdateGuns(deltaTime);
+            UpdateProjectiles(deltaTime);
+            UpdateEnemies(deltaTime);
+            UpdatePickups(deltaTime);
+            RemoveDead();
+            EvaluateOutcome();
+        }
+
+        // ───────────────────────── 플레이어 ─────────────────────────
+
+        private void MovePlayer(float deltaTime, Vec2 move)
+        {
+            if (move.SqrMagnitude > 1f) move = move.Normalized;
+            Player.Position += move * (Player.MoveSpeed * deltaTime);
+            if (move.SqrMagnitude > 0.0001f) Player.Facing = move.Normalized;
+            if (Player.InvulnerableTimer > 0f)
+            {
+                Player.InvulnerableTimer = MathUtil.Max(0f, Player.InvulnerableTimer - deltaTime);
+            }
+        }
+
+        private void HurtPlayer(float amount)
+        {
+            if (amount <= 0f || Player.IsInvulnerable || !Player.IsAlive) return;
+            Player.Health = MathUtil.Max(0f, Player.Health - amount);
+            Player.InvulnerableTimer = _rules.PlayerInvulnerableSeconds;
+            _events.Add(CombatEvent.At(CombatEventType.PlayerHurt, Player.Position, amount));
+        }
+
+        // ───────────────────────── 적 등장 ─────────────────────────
+
+        private void SpawnWave(float deltaTime)
+        {
+            _spawnBuffer.Clear();
+            _waves.Tick(deltaTime, Elapsed, _enemies.Count, _rules.MaxAliveEnemies, _random, _spawnBuffer);
+            for (int i = 0; i < _spawnBuffer.Count; i++)
+            {
+                float angle = _random.Range(0f, 360f);
+                float distance = _random.Range(_rules.SpawnRadiusMin, _rules.SpawnRadiusMax);
+                SpawnEnemy(_spawnBuffer[i], Player.Position + Vec2.FromAngleDegrees(angle) * distance);
+            }
+        }
+
+        private void RebuildGrid()
+        {
+            _grid.Clear();
+            for (int i = 0; i < _enemies.Count; i++)
+            {
+                if (_enemies[i].IsAlive) _grid.Insert(_enemies[i]);
+            }
+        }
+
+        // ───────────────────────── 사격 ─────────────────────────
+
+        private void UpdateGuns(float deltaTime)
+        {
+            for (int g = 0; g < _guns.Length; g++)
+            {
+                GunMount mount = _guns[g];
+                mount.Tick(deltaTime, _gunRules);
+                if (!mount.CanFire) continue;
+
+                GunStats stats = mount.Build.Stats;
+                Vec2 origin = Player.Position + mount.Offset;
+                Enemy target = FindNearestEnemy(origin, stats.Range);
+                if (target == null) continue;
+
+                Vec2 aim = (target.Position - origin).Normalized;
+                if (aim.SqrMagnitude < 0.5f) aim = Player.Facing;
+                FireVolley(mount.Index, origin, aim, stats);
+
+                FireResult result = mount.RegisterShot(_gunRules, _random);
+                if (result.Overheated) _events.Add(CombatEvent.At(CombatEventType.GunOverheated, origin, 0f, g));
+                if (result.Jammed) _events.Add(CombatEvent.At(CombatEventType.GunJammed, origin, 0f, g));
+            }
+        }
+
+        private Enemy FindNearestEnemy(Vec2 origin, float range)
+        {
+            Enemy best = null;
+            float bestDistance = float.MaxValue;
+            for (int i = 0; i < _enemies.Count; i++)
+            {
+                Enemy enemy = _enemies[i];
+                if (!enemy.IsAlive) continue;
+                float reach = range + enemy.Radius;
+                float distance = Vec2.DistanceSquared(enemy.Position, origin);
+                if (distance > reach * reach || distance >= bestDistance) continue;
+                best = enemy;
+                bestDistance = distance;
+            }
+
+            return best;
+        }
+
+        /// <summary>R-07: n발을 퍼짐 각도 안에 균등 배치하고 흔들림을 더한다.</summary>
+        private void FireVolley(int gunIndex, Vec2 origin, Vec2 aim, GunStats stats)
+        {
+            int count = stats.ProjectileCount;
+            float spread = count > 1
+                ? MathUtil.Max(stats.PatternSpread, (count - 1) * _rules.MinimumPatternGapDegrees)
+                : 0f;
+            float baseAngle = aim.AngleDegrees;
+
+            for (int i = 0; i < count; i++)
+            {
+                float offset = count > 1 ? -spread * 0.5f + spread * i / (count - 1) : 0f;
+                float jitter = (_random.NextFloat() - 0.5f) * stats.Inaccuracy;
+                Vec2 direction = Vec2.FromAngleDegrees(baseAngle + offset + jitter);
+
+                Projectile projectile = _projectilePool.Count > 0 ? _projectilePool.Pop() : new Projectile();
+                projectile.Reset(origin, direction, stats, gunIndex);
+                _projectiles.Add(projectile);
+            }
+        }
+
+        // ───────────────────────── 탄 ─────────────────────────
+
+        private void UpdateProjectiles(float deltaTime)
+        {
+            for (int i = 0; i < _projectiles.Count; i++)
+            {
+                Projectile projectile = _projectiles[i];
+                if (!projectile.IsAlive) continue;
+
+                projectile.Lifetime -= deltaTime;
+                if (projectile.Lifetime <= 0f)
+                {
+                    projectile.IsAlive = false;
+                    continue;
+                }
+
+                if (projectile.Homing > 0f) Steer(projectile, deltaTime);
+
+                // 빠른 탄이 작은 적을 건너뛰지 않게 이동을 잘게 나눈다.
+                float travel = projectile.Speed * deltaTime;
+                int subSteps = MathUtil.Clamp((int)(travel / MaxSubStepTravel) + 1, 1, MaxSubSteps);
+                float stepLength = travel / subSteps;
+                for (int s = 0; s < subSteps && projectile.IsAlive; s++)
+                {
+                    projectile.Position += projectile.Direction * stepLength;
+                    ResolveCollisions(projectile);
+                }
+            }
+        }
+
+        private void Steer(Projectile projectile, float deltaTime)
+        {
+            Enemy target = FindNearestUnhit(projectile, projectile.Position, _rules.HomingSearchRadius, null);
+            if (target == null) return;
+            Vec2 desired = target.Position - projectile.Position;
+            projectile.Direction = Vec2.RotateTowards(projectile.Direction, desired, projectile.Homing * deltaTime);
+        }
+
+        private void ResolveCollisions(Projectile projectile)
+        {
+            _collisionBuffer.Clear();
+            _grid.Query(projectile.Position, projectile.Radius, _collisionBuffer);
+            for (int j = 0; j < _collisionBuffer.Count && projectile.IsAlive; j++)
+            {
+                Enemy enemy = _collisionBuffer[j];
+                if (!enemy.IsAlive || projectile.HasHit(enemy.Id)) continue;
+                Hit(projectile, enemy);
+            }
+        }
+
+        /// <summary>R-08: 피해 → 적중 효과 → 튕김 → 관통 → 소멸.</summary>
+        private void Hit(Projectile projectile, Enemy enemy)
+        {
+            float damage = projectile.Damage;
+            Vec2 hitPosition = enemy.Position;
+            projectile.RememberHit(enemy.Id);
+            ApplyDamage(enemy, damage);
+            _events.Add(CombatEvent.At(CombatEventType.Hit, hitPosition, damage, projectile.GunIndex));
+
+            IReadOnlyList<IHitTrigger> triggers = _guns[projectile.GunIndex].Build.HitTriggers;
+            if (triggers.Count > 0)
+            {
+                var hit = new HitInfo(enemy, hitPosition, damage, projectile.GunIndex);
+                for (int k = 0; k < triggers.Count; k++) triggers[k].OnHit(hit, this);
+            }
+
+            if (projectile.BounceLeft > 0)
+            {
+                Enemy next = FindNearestUnhit(projectile, hitPosition, _rules.BounceSearchRadius, enemy);
+                if (next != null)
+                {
+                    Vec2 toNext = (next.Position - projectile.Position).Normalized;
+                    if (toNext.SqrMagnitude > 0.5f) projectile.Direction = toNext;
+                    projectile.BounceLeft--;
+                    return;
+                }
+            }
+
+            if (projectile.PierceLeft > 0)
+            {
+                projectile.PierceLeft--;
+                return;
+            }
+
+            projectile.IsAlive = false;
+        }
+
+        private Enemy FindNearestUnhit(Projectile projectile, Vec2 center, float radius, Enemy exclude)
+        {
+            _searchBuffer.Clear();
+            _grid.Query(center, radius, _searchBuffer);
+
+            Enemy best = null;
+            float bestDistance = float.MaxValue;
+            for (int i = 0; i < _searchBuffer.Count; i++)
+            {
+                Enemy candidate = _searchBuffer[i];
+                if (candidate == exclude || !candidate.IsAlive || projectile.HasHit(candidate.Id)) continue;
+                float distance = Vec2.DistanceSquared(candidate.Position, center);
+                if (distance < bestDistance)
+                {
+                    bestDistance = distance;
+                    best = candidate;
+                }
+            }
+
+            return best;
+        }
+
+        private void ApplyDamage(Enemy enemy, float amount)
+        {
+            if (!enemy.IsAlive || amount <= 0f) return;
+            DamageDealt += MathUtil.Min(amount, enemy.Health);
+            enemy.Health -= amount;
+            enemy.HitFlashTimer = HitFlashSeconds;
+            if (!enemy.IsAlive) Kill(enemy);
+        }
+
+        private void Kill(Enemy enemy)
+        {
+            Kills++;
+            if (enemy == _boss) BossDefeated = true;
+            _events.Add(CombatEvent.At(CombatEventType.EnemyKilled, enemy.Position, enemy.Definition.JunkValue));
+            DropPickup(enemy.Position, enemy.Definition.JunkValue);
+        }
+
+        // ───────────────────────── 적 ─────────────────────────
+
+        private void UpdateEnemies(float deltaTime)
+        {
+            for (int i = 0; i < _enemies.Count; i++)
+            {
+                Enemy enemy = _enemies[i];
+                if (!enemy.IsAlive) continue;
+
+                if (enemy.HitFlashTimer > 0f) enemy.HitFlashTimer = MathUtil.Max(0f, enemy.HitFlashTimer - deltaTime);
+                if (enemy.SlowTimer > 0f)
+                {
+                    enemy.SlowTimer -= deltaTime;
+                    if (enemy.SlowTimer <= 0f)
+                    {
+                        enemy.SlowTimer = 0f;
+                        enemy.SlowFactor = 0f;
+                    }
+                }
+
+                Vec2 direction = (Player.Position - enemy.Position).Normalized;
+                float speed = enemy.Definition.MoveSpeed * (1f - enemy.SlowFactor);
+
+                if (enemy.Definition.Movement == EnemyMovement.Dasher)
+                {
+                    if (enemy.DashRemaining > 0f)
+                    {
+                        enemy.DashRemaining -= deltaTime;
+                        direction = enemy.DashDirection;
+                        speed *= _rules.DashSpeedMultiplier;
+                    }
+                    else
+                    {
+                        enemy.DashCooldown -= deltaTime;
+                        if (enemy.DashCooldown <= 0f)
+                        {
+                            enemy.DashCooldown = _rules.DashInterval;
+                            enemy.DashRemaining = _rules.DashDuration;
+                            enemy.DashDirection = direction;
+                        }
+                    }
+                }
+
+                enemy.Position += direction * (speed * deltaTime) + ComputeSeparation(enemy);
+
+                float contact = Player.Radius + enemy.Radius;
+                if (Vec2.DistanceSquared(Player.Position, enemy.Position) <= contact * contact)
+                {
+                    HurtPlayer(enemy.Definition.ContactDamage);
+                }
+            }
+        }
+
+        /// <summary>겹친 적끼리 조금씩 밀어내서 한 점에 뭉치지 않게 한다.</summary>
+        private Vec2 ComputeSeparation(Enemy enemy)
+        {
+            if (_rules.SeparationStrength <= 0f) return Vec2.Zero;
+
+            _separationBuffer.Clear();
+            _grid.Query(enemy.Position, enemy.Radius, _separationBuffer);
+
+            float pushX = 0f;
+            float pushY = 0f;
+            for (int i = 0; i < _separationBuffer.Count; i++)
+            {
+                Enemy other = _separationBuffer[i];
+                if (other == enemy) continue;
+
+                Vec2 delta = enemy.Position - other.Position;
+                float minimum = enemy.Radius + other.Radius;
+                float distanceSquared = delta.SqrMagnitude;
+                if (distanceSquared >= minimum * minimum) continue;
+
+                float distance = MathUtil.Sqrt(distanceSquared);
+                Vec2 away = distance > 1e-4f ? delta / distance : Vec2.FromAngleDegrees((enemy.Id * 137) % 360);
+                float overlap = minimum - distance;
+                pushX += away.X * overlap;
+                pushY += away.Y * overlap;
+            }
+
+            return new Vec2(pushX, pushY) * (_rules.SeparationStrength * 0.5f);
+        }
+
+        // ───────────────────────── 잡동사니 ─────────────────────────
+
+        private void DropPickup(Vec2 position, int value)
+        {
+            if (value <= 0) return;
+
+            if (_pickups.Count >= _rules.MaxPickups)
+            {
+                for (int i = _pickups.Count - 1; i >= 0; i--)
+                {
+                    if (!_pickups[i].IsAlive) continue;
+                    _pickups[i].Value += value;
+                    return;
+                }
+            }
+
+            Pickup pickup = _pickupPool.Count > 0 ? _pickupPool.Pop() : new Pickup();
+            pickup.Reset(position, value);
+            _pickups.Add(pickup);
+        }
+
+        private void UpdatePickups(float deltaTime)
+        {
+            float magnetSquared = _rules.MagnetRadius * _rules.MagnetRadius;
+            float pickupSquared = _rules.PickupRadius * _rules.PickupRadius;
+            for (int i = 0; i < _pickups.Count; i++)
+            {
+                Pickup pickup = _pickups[i];
+                if (!pickup.IsAlive) continue;
+
+                Vec2 toPlayer = Player.Position - pickup.Position;
+                float distanceSquared = toPlayer.SqrMagnitude;
+                if (distanceSquared <= magnetSquared)
+                {
+                    float step = _rules.MagnetSpeed * deltaTime;
+                    pickup.Position = step * step >= distanceSquared
+                        ? Player.Position
+                        : pickup.Position + toPlayer.Normalized * step;
+                    distanceSquared = Vec2.DistanceSquared(Player.Position, pickup.Position);
+                }
+
+                if (distanceSquared <= pickupSquared) Collect(pickup);
+            }
+        }
+
+        private void Collect(Pickup pickup)
+        {
+            pickup.IsAlive = false;
+            JunkCollectedThisStep += pickup.Value;
+            TotalJunkCollected += pickup.Value;
+            _events.Add(CombatEvent.At(CombatEventType.JunkCollected, pickup.Position, pickup.Value));
+        }
+
+        // ───────────────────────── 정리·판정 ─────────────────────────
+
+        private void RemoveDead()
+        {
+            for (int i = _projectiles.Count - 1; i >= 0; i--)
+            {
+                if (_projectiles[i].IsAlive) continue;
+                _projectilePool.Push(_projectiles[i]);
+                RemoveAtSwapBack(_projectiles, i);
+            }
+
+            for (int i = _enemies.Count - 1; i >= 0; i--)
+            {
+                if (_enemies[i].IsAlive) continue;
+                Enemy dead = _enemies[i];
+                RemoveAtSwapBack(_enemies, i);
+                if (dead != _boss) _enemyPool.Push(dead); // 보스는 결과 확인용으로 남겨 둔다
+            }
+
+            for (int i = _pickups.Count - 1; i >= 0; i--)
+            {
+                if (_pickups[i].IsAlive) continue;
+                _pickupPool.Push(_pickups[i]);
+                RemoveAtSwapBack(_pickups, i);
+            }
+        }
+
+        private void EvaluateOutcome()
+        {
+            if (!Player.IsAlive)
+            {
+                Outcome = CombatOutcome.PlayerDied;
+                return;
+            }
+
+            bool cleared = Goal.Kind == StageGoalKind.Survive ? Elapsed >= Goal.SurviveSeconds : BossDefeated;
+            if (!cleared) return;
+
+            Outcome = CombatOutcome.Cleared;
+            for (int i = 0; i < _pickups.Count; i++)
+            {
+                if (_pickups[i].IsAlive) Collect(_pickups[i]); // 클리어하면 남은 잡동사니를 모두 빨아들인다
+            }
+
+            RemoveDead();
+        }
+
+        private static void RemoveAtSwapBack<T>(List<T> list, int index)
+        {
+            int last = list.Count - 1;
+            if (index != last) list[index] = list[last];
+            list.RemoveAt(last);
+        }
+
+        // ───────────────────────── 적중 효과 통로(IHitContext) ─────────────────────────
+
+        void IHitContext.QueryTargets(Vec2 center, float radius, List<ICombatTarget> results)
+        {
+            _triggerBuffer.Clear();
+            _grid.Query(center, radius, _triggerBuffer);
+            for (int i = 0; i < _triggerBuffer.Count; i++) results.Add(_triggerBuffer[i]);
+        }
+
+        void IHitContext.DealTriggerDamage(ICombatTarget target, float amount, int gunIndex)
+        {
+            if (target is Enemy enemy) ApplyDamage(enemy, amount);
+        }
+
+        void IHitContext.ApplySlow(ICombatTarget target, float slowFactor, float duration)
+        {
+            if (!(target is Enemy enemy) || !enemy.IsAlive) return;
+            enemy.SlowFactor = MathUtil.Max(enemy.SlowFactor, slowFactor);
+            enemy.SlowTimer = MathUtil.Max(enemy.SlowTimer, duration);
+        }
+
+        void IHitContext.NotifyExplosion(Vec2 center, float radius, int gunIndex) =>
+            _events.Add(new CombatEvent(CombatEventType.Explosion, center, center, radius, gunIndex));
+
+        void IHitContext.NotifyChainArc(Vec2 from, Vec2 to, int gunIndex) =>
+            _events.Add(new CombatEvent(CombatEventType.ChainArc, from, to, 0f, gunIndex));
+    }
+}

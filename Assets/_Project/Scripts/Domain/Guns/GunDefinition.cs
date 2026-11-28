@@ -1,0 +1,38 @@
+using System;
+using System.Collections.Generic;
+using TapedLoaded.Domain.Stats;
+
+namespace TapedLoaded.Domain.Guns
+{
+    /// <summary>총 종류의 데이터 정의: 이름, 색, 기본 스탯.</summary>
+    public sealed class GunDefinition
+    {
+        private readonly float[] _baseStats = new float[GunStatInfo.Count];
+
+        public GunDefinition(string id, string displayName, string colorHex, IReadOnlyDictionary<GunStat, float> baseStats)
+        {
+            if (string.IsNullOrEmpty(id)) throw new ArgumentException("id가 비었습니다.", nameof(id));
+            if (baseStats == null) throw new ArgumentNullException(nameof(baseStats));
+
+            Id = id;
+            DisplayName = displayName ?? id;
+            ColorHex = string.IsNullOrEmpty(colorHex) ? "#FFFFFF" : colorHex;
+            foreach (KeyValuePair<GunStat, float> pair in baseStats)
+            {
+                _baseStats[(int)pair.Key] = pair.Value;
+            }
+        }
+
+        public string Id { get; }
+
+        public string DisplayName { get; }
+
+        /// <summary>"#RRGGBB" 형식. 엔진 색 타입에 의존하지 않으려고 문자열로 둔다.</summary>
+        public string ColorHex { get; }
+
+        /// <summary>정의에 없는 스탯은 0이다. 최종 스탯은 허용 범위로 잘린다.</summary>
+        public float GetBase(GunStat stat) => _baseStats[(int)stat];
+
+        public override string ToString() => Id;
+    }
+}

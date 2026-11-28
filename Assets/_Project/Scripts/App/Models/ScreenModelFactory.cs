@@ -1,0 +1,235 @@
+using System;
+using System.Collections.Generic;
+using TapedLoaded.Domain.Combat;
+using TapedLoaded.Domain.Common;
+using TapedLoaded.Domain.Guns;
+using TapedLoaded.Domain.Inventory;
+using TapedLoaded.Domain.Map;
+using TapedLoaded.Domain.Parts;
+using TapedLoaded.Domain.Rewards;
+using TapedLoaded.Domain.Runs;
+using TapedLoaded.Domain.Shops;
+
+namespace TapedLoaded.App.Models
+{
+    /// <summary>
+    /// 도메인 상태를 화면 모델로 바꾼다(Pure Fabrication). 프레젠터(상태 객체)는 무엇을 보여줄지만 정하고,
+    /// 어떻게 문장으로 만들지는 여기서 한다.
+    /// </summary>
+    public sealed class ScreenModelFactory
+    {
+        private readonly PartTextFormatter _parts;
+        private readonly GunTextFormatter _guns;
+
+        public ScreenModelFactory()
+            : this(new PartTextFormatter())
+        {
+        }
+
+        public ScreenModelFactory(PartTextFormatter parts)
+        {
+            _parts = parts ?? throw new ArgumentNullException(nameof(parts));
+            _guns = new GunTextFormatter(_parts);
+        }
+
+        /// <summary>새 효과 종류의 설명기를 등록할 때 쓴다.</summary>
+        public PartTextFormatter Parts => _parts;
+
+        public GunCardViewModel[] CreateGunCards(RunSession run)
+        {
+            var cards = new GunCardViewModel[Loadout.GunCount];
+            for (int i = 0; i < cards.Length; i++)
+            {
+                cards[i] = _guns.CreateCard(run.Loadout[i], i, run.Rules.Economy);
+            }
+
+            return cards;
+        }
+
+        public PartCardViewModel[] CreateBagCards(RunSession run)
+        {
+            IReadOnlyList<PartInstance> items = run.Bag.Items;
+            var cards = new PartCardViewModel[items.Count];
+            for (int i = 0; i < cards.Length; i++)
+            {
+                cards[i] = _parts.CreateCard(items[i], run.SellValueOf(items[i]), SynergyHint(run, items[i]));
+            }
+
+            return cards;
+        }
+
+        public StageSelectViewModel CreateStageSelect(RunSession run)
+        {
+            IReadOnlyList<StageNode> nodes = run.GetRouteOptions();
+            var options = new StageOptionViewModel[nodes.Count];
+            for (int i = 0; i < options.Length; i++)
+            {
+                RoomDefinition room = nodes[i].Room;
+                options[i] = new StageOptionViewModel
+                {
+                    Title = room.DisplayName,
+                    KindLabel = UiText.KindLabel(room.Kind),
+                    Description = room.Description,
+                };
+            }
+
+            return new StageSelectViewModel
+            {
+                StageNumber = run.StageIndex + 1,
+                TotalStages = run.TotalStages,
+                Options = options,
+                Scrap = run.Wallet.Scrap,
+                Screwdrivers = run.Tools.Screwdrivers,
+                BagCount = run.Bag.Count,
+                Guns = CreateGunCards(run),
+            };
+        }
+
+        public RewardViewModel CreateReward(RunSession run, RewardOffer offer, string message)
+        {
+            var options = new PartCardViewModel[offer.Options.Count];
+            for (int i = 0; i < options.Length; i++)
+            {
+                PartInstance part = offer.Options[i];
+                options[i] = _parts.CreateCard(part, run.SellValueOf(part), SynergyHint(run, part));
+            }
+
+            int rerollCost = run.RerollCostOf(offer);
+            return new RewardViewModel
+            {
+                Options = options,
+                Guns = CreateGunCards(run),
+                Scrap = run.Wallet.Scrap,
+                RerollCost = rerollCost,
+                CanReroll = run.Wallet.CanAfford(rerollCost),
+                SkipValue = run.SkipRewardValue,
+                RemainingAfterThis = MathUtil.Max(0, run.PendingRewards - 1),
+                Message = message,
+            };
+        }
+
+        public WorkbenchViewModel CreateWorkbench(RunSession run, string header, string message) => new WorkbenchViewModel
+        {
+            Header = header ?? string.Empty,
+            Guns = CreateGunCards(run),
+            Bag = CreateBagCards(run),
+            Scrap = run.Wallet.Scrap,
+            Screwdrivers = run.Tools.Screwdrivers,
+            NextStageNumber = run.StageIndex + 1,
+            TotalStages = run.TotalStages,
+            Message = message,
+        };
+
+        public ShopViewModel CreateShop(RunSession run, Shop shop, string message)
+        {
+            var items = new ShopItemViewModel[shop.Items.Count];
+            for (int i = 0; i < items.Length; i++)
+            {
+                ShopItem item = shop.Items[i];
+                items[i] = new ShopItemViewModel
+                {
+                    Part = _parts.CreateCard(item.Part, run.SellValueOf(item.Part), SynergyHint(run, item.Part)),
+                    Price = item.Price,
+                    Sold = item.IsSold,
+                    Affordable = !item.IsSold && run.Wallet.CanAfford(item.Price),
+                };
+            }
+
+            int screwdriverPrice = run.ScrewdriverPrice;
+            return new ShopViewModel
+            {
+                Items = items,
+                ScrewdriverPrice = screwdriverPrice,
+                CanAffordScrewdriver = run.Wallet.CanAfford(screwdriverPrice),
+                Scrap = run.Wallet.Scrap,
+                Screwdrivers = run.Tools.Screwdrivers,
+                Guns = CreateGunCards(run),
+                Message = message,
+            };
+        }
+
+        public HudViewModel CreateHud(RunSession run, CombatWorld world)
+        {
+            var guns = new GunHudViewModel[world.Guns.Count];
+            for (int i = 0; i < guns.Length; i++)
+            {
+                GunMount mount = world.Guns[i];
+                guns[i] = new GunHudViewModel
+                {
+                    Name = mount.Gun.Definition.DisplayName,
+                    ColorHex = mount.Gun.Definition.ColorHex,
+                    HeatRatio = MathUtil.Clamp01(mount.HeatRatio),
+                    Overheated = mount.IsOverheated,
+                    Jammed = mount.IsJammed,
+                    JamChance = mount.CurrentJamChance(world.GunRules),
+                    Overloaded = mount.Build.IsOverloaded,
+                };
+            }
+
+            string goal = world.Goal.Kind == StageGoalKind.Survive
+                ? "버티기 " + TextUtil.Num(MathUtil.Max(0f, world.Goal.SurviveSeconds - world.Elapsed), "0") + "초"
+                : world.Goal.Boss.DisplayName + "를 잡아라";
+
+            Enemy boss = world.Boss;
+            string roomName = run.CurrentNode != null ? run.CurrentNode.Room.DisplayName : string.Empty;
+            return new HudViewModel
+            {
+                Health = world.Player.Health,
+                MaxHealth = world.Player.MaxHealth,
+                StageTitle = $"{run.StageIndex + 1}/{run.TotalStages} {roomName}",
+                GoalText = goal,
+                GoalProgress = world.GoalProgress,
+                RewardProgress = MathUtil.Clamp01(run.RewardProgressRatio),
+                PendingRewards = run.PendingRewards,
+                Scrap = run.Wallet.Scrap,
+                Kills = world.Kills,
+                Guns = guns,
+                BossActive = boss != null && boss.IsAlive,
+                BossName = boss != null ? boss.Definition.DisplayName : string.Empty,
+                BossHealthRatio = boss != null ? MathUtil.Clamp01(boss.Health / boss.MaxHealth) : 0f,
+            };
+        }
+
+        public ResultViewModel CreateResult(RunSession run)
+        {
+            bool victory = run.Status == RunStatus.Victory;
+            RunStatistics stats = run.Statistics;
+
+            var lines = new List<string>
+            {
+                $"도달한 스테이지 {MathUtil.Min(run.StageIndex + 1, run.TotalStages)}/{run.TotalStages}",
+                $"처치 {stats.Kills} · 준 피해 {TextUtil.Num(stats.DamageDealt, "0")}",
+                $"전투 시간 {TextUtil.Num(stats.CombatSeconds, "0")}초 · 주운 잡동사니 {stats.JunkCollected}",
+                $"붙인 부품 {stats.PartsAttached} · 분해 {stats.PartsScrapped} · 리롤 {stats.RerollsUsed}",
+                string.Empty,
+            };
+
+            for (int i = 0; i < Loadout.GunCount; i++)
+            {
+                Gun gun = run.Loadout[i];
+                lines.Add($"{gun.Definition.DisplayName}: {DescribeParts(gun)}");
+            }
+
+            return new ResultViewModel
+            {
+                Victory = victory,
+                Title = victory ? "고양이를 몰아냈다!" : "쓰러졌다…",
+                Lines = lines.ToArray(),
+            };
+        }
+
+        private static string DescribeParts(Gun gun)
+        {
+            if (gun.Parts.Count == 0) return "부품 없음";
+            var names = new string[gun.Parts.Count];
+            for (int i = 0; i < names.Length; i++) names[i] = gun.Parts[i].DisplayName;
+            return string.Join(", ", names);
+        }
+
+        private static string SynergyHint(RunSession run, PartInstance part)
+        {
+            int gunIndex = SynergyFinder.FindSynergyGun(part.Definition, run.Loadout, run.Catalog.Synergies);
+            return gunIndex >= 0 ? run.Loadout[gunIndex].Definition.DisplayName + "에 붙이면 시너지" : null;
+        }
+    }
+}

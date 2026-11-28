@@ -1,0 +1,63 @@
+namespace TapedLoaded.Domain.Stats
+{
+    /// <summary>총 한 자루가 가지는 수치 종류.</summary>
+    public enum GunStat
+    {
+        /// <summary>탄 하나의 피해.</summary>
+        Damage = 0,
+
+        /// <summary>초당 발사 횟수.</summary>
+        FireRate,
+
+        /// <summary>한 번 쏠 때 나가는 탄 수.</summary>
+        ProjectileCount,
+
+        /// <summary>여러 발이 부채꼴로 퍼지는 전체 각도(도).</summary>
+        PatternSpread,
+
+        /// <summary>탄마다 더해지는 무작위 흔들림의 전체 각도(도). 정확도의 반대.</summary>
+        Inaccuracy,
+
+        /// <summary>탄속(유닛/초).</summary>
+        ProjectileSpeed,
+
+        /// <summary>사거리(유닛). 이 거리 안의 적만 조준한다.</summary>
+        Range,
+
+        /// <summary>탄의 충돌 반지름(유닛).</summary>
+        ProjectileRadius,
+
+        /// <summary>관통 횟수.</summary>
+        Pierce,
+
+        /// <summary>튕김 횟수.</summary>
+        Bounce,
+
+        /// <summary>유도 회전 속도(도/초).</summary>
+        Homing,
+
+        /// <summary>한 번 쏠 때 오르는 열기.</summary>
+        HeatPerShot,
+
+        /// <summary>과열 기준 열기.</summary>
+        HeatCapacity,
+
+        /// <summary>초당 식는 열기.</summary>
+        CoolingRate,
+
+        /// <summary>열이 가득 찼을 때 기준의 고장 확률(0~1).</summary>
+        MalfunctionChance,
+
+        /// <summary>적재 한도. 붙은 부품 무게가 이를 넘으면 연사가 떨어진다.</summary>
+        WeightCapacity,
+    }
+
+    public static class GunStatInfo
+    {
+        /// <summary>GunStat 항목 수. 열거형에 항목을 추가하면 같이 바꿔야 한다(테스트로 검증).</summary>
+        public const int Count = 16;
+
+        public static bool IsInteger(GunStat stat) =>
+            stat == GunStat.ProjectileCount || stat == GunStat.Pierce || stat == GunStat.Bounce;
+    }
+}

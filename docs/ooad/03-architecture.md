@@ -1,0 +1,151 @@
+# 03. 아키텍처
+
+> OOAD 3단계(설계 상위): 시스템을 어떤 덩어리로 나누고, 덩어리끼리 어느 방향으로만 의존하게 할지 정한다.
+
+## 1. 계층과 의존 방향
+
+```mermaid
+flowchart TB
+    subgraph Unity["Unity에 의존"]
+        Editor["TapedLoaded.Editor<br/>씬 생성 메뉴"]
+        Presentation["TapedLoaded.Presentation<br/>부트스트랩 · 렌더링 · IMGUI · 입력"]
+        Tests["TapedLoaded.Tests.EditMode<br/>NUnit 테스트"]
+    end
+    subgraph Pure["순수 C# (noEngineReferences)"]
+        App["TapedLoaded.App<br/>화면 흐름 · 뷰 계약 · 화면 모델"]
+        Content["TapedLoaded.Content<br/>기본 콘텐츠"]
+        Domain["TapedLoaded.Domain<br/>게임 규칙 · 전투 시뮬레이션"]
+    end
+    Editor --> Presentation
+    Presentation --> App
+    Presentation --> Content
+    Presentation --> Domain
+    App --> Domain
+    Content --> Domain
+    Tests --> App
+    Tests --> Content
+    Tests --> Domain
+```
+
+의존 규칙은 세 가지다. 어셈블리 정의(.asmdef)로 강제하므로 어기면 컴파일이 안 된다.
+
+1. **안쪽으로만 의존한다.** Domain은 아무것도 참조하지 않는다.
+2. **규칙 계층은 엔진을 모른다.** Domain·Content·App은 `noEngineReferences: true`라 `UnityEngine`을 쓸 수 없다(NFR-05).
+3. **App은 Content를 모른다.** 콘텐츠는 `IContentCatalog`로 주입된다(DIP). 구체 클래스를 모두 아는 곳은 합성 루트인 `GameBootstrapper` 하나뿐이다.
+
+## 2. 어셈블리별 책임
+
+| 어셈블리 | 책임 | 바뀌는 이유 |
+|---|---|---|
+| `TapedLoaded.Domain` | 게임 규칙 전부: 스탯 계산, 부품 효과, 무게·열기·고장, 경제, 보상, 상점, 경로, 전투 시뮬레이션 | 게임 규칙이 바뀔 때 |
+| `TapedLoaded.Content` | 기본 부품·총·적·방·상태·시너지 데이터 | 콘텐츠·밸런스가 바뀔 때 |
+| `TapedLoaded.App` | 화면 흐름(상태 스택), 뷰가 지켜야 할 계약, 도메인 → 화면 모델 변환과 문구 | 화면 구성이나 흐름이 바뀔 때 |
+| `TapedLoaded.Presentation` | Unity 쪽 구현: 조립, 입력, 스프라이트 렌더링, IMGUI 화면 | 그래픽·UI 기술이 바뀔 때 |
+| `TapedLoaded.Editor` | 프로토타입 씬 생성 메뉴 | 에디터 작업 흐름이 바뀔 때 |
+| `TapedLoaded.Tests.EditMode` | 규칙·전투·흐름 테스트 | 위 모두 |
+
+"바뀌는 이유"가 서로 다르게 나눈 것이 핵심이다(SRP를 어셈블리 단위로 적용). 예를 들어 IMGUI를 UI Toolkit으로 바꿔도 Presentation만 바뀐다.
+
+## 3. Domain 안의 패키지
+
+네임스페이스가 패키지다. 순환이 없게 나눴다.
+
+```mermaid
+flowchart LR
+    Common --> Stats
+    Stats --> Effects
+    Effects --> Parts
+    Parts --> Guns
+    Guns --> Inventory
+    Parts --> Economy
+    Inventory --> Rewards
+    Parts --> Shops
+    Effects --> Combat
+    Inventory --> Combat
+    Combat --> Map
+    Rewards --> Map
+    Map --> Catalog
+    Catalog --> Runs
+    Economy --> Runs
+    Shops --> Runs
+    Combat --> Runs
+```
+
+화살표는 "왼쪽을 오른쪽이 쓴다"는 뜻이다. 예를 들어 Effects는 Combat을 모르고, Combat이 Effects의 `IHitContext`를 구현한다.
+
+| 패키지 | 주요 타입 |
+|---|---|
+| Common | `Vec2`, `IRandom`, `SplitMix64Random`, `WeightedPicker`, `MathUtil`, `Guard` |
+| Stats | `GunStat`, `ModifierOp`, `StatModifier`, `StatSheet`, `StatLimits`, `GunStats` |
+| Effects | `IPartEffect`, `IBuildSink`, `IHitTrigger`, `IHitContext`, `ICombatTarget`, `StatEffect`, `OnHit*Effect`, `*Trigger` |
+| Parts | `PartDefinition`, `PartInstance`, `RarityDefinition`, `PartTag`, `PartMinter` |
+| Guns | `GunDefinition`, `Gun`, `GunBuild`, `GunBuildCalculator`, `GunRules`, `IWeightPenaltyCurve` |
+| Inventory | `Loadout`, `Bag`, `ToolKit` |
+| Economy | `Wallet`, `EconomyRules` |
+| Rewards | `RewardOffer`, `OfferGenerator`, `OfferRequest`, `LootTable`, `SynergyRule`, `SynergyFinder`, `PartSampler`, `RarityRoller`, `RewardRules` |
+| Shops | `Shop`, `ShopItem` |
+| Combat | `CombatWorld`, `GunMount`, `Enemy`, `Projectile`, `Pickup`, `PlayerAvatar`, `CombatEvent`, `SpawnTable`, `StageGoal`, `CombatRules`, `CombatSetup` |
+| Map | `RoomDefinition`, `StageNode`, `RouteGenerator`, `MapRules` |
+| Catalog | `IContentCatalog` |
+| Runs | `RunSession`, `GameRules`, `RunStatus`, `RunActionResult`, `RunStatistics` |
+
+## 4. 실행 모델
+
+```mermaid
+sequenceDiagram
+    participant U as Unity
+    participant B as GameBootstrapper
+    participant H as ImGuiScreenHost
+    participant F as GameFlow
+    participant C as CombatState
+    participant W as CombatWorld
+    participant R as CombatRenderer
+    U->>B: Update()
+    B->>H: FlushPendingActions()
+    Note over H: 지난 프레임 OnGUI에서 눌린 버튼을 여기서 실행
+    B->>F: Tick(deltaTime)
+    F->>C: Tick(deltaTime)
+    loop 누적 시간이 1/60초 이상인 동안
+        C->>W: Step(1/60, 입력)
+        C->>R: Present(Events)
+    end
+    U->>R: LateUpdate() — 세계를 읽어서 그림
+    U->>H: OnGUI() — 모델을 읽어서 그림
+```
+
+- **고정 시간 간격**: 전투는 화면 프레임과 무관하게 1/60초씩 진행한다. 같은 시드와 같은 입력이면 결과가 같다.
+- **단방향 데이터**: 세계 → 이벤트·읽기 전용 접근 → 렌더러. 렌더러는 세계를 바꾸지 않는다.
+- **입력 지연 실행**: IMGUI는 한 프레임에 OnGUI를 여러 번(레이아웃·그리기) 부른다. 그 사이에 화면이 바뀌면 레이아웃이 깨지므로, 버튼 결정은 큐에 넣었다가 다음 Update에서 실행한다.
+
+## 5. 결정성(NFR-02)
+
+```mermaid
+flowchart LR
+    M["마스터 시드<br/>(Inspector 또는 시각)"] --> F["GameFlow<br/>SplitMix64"]
+    F -->|런마다 하나| S["RunSession 시드"]
+    S --> R["경로·보상·상점 난수"]
+    R -->|스테이지마다 Fork| CR["전투 난수"]
+```
+
+전투 난수를 따로 떼어 내서(Fork), 전투에서 난수를 몇 번 쓰든 다음 보상·경로 후보는 흔들리지 않는다.
+
+## 6. 성능 전략(NFR-01)
+
+| 위험 | 대응 |
+|---|---|
+| 개체마다 GameObject·MonoBehaviour | 시뮬레이션은 순수 C# 객체. 화면은 `SpritePool`이 렌더러를 재사용 |
+| 탄·적 생성/파괴 GC | 적·탄·잡동사니 모두 풀에서 꺼내 쓴다. 죽은 개체는 swap-back으로 지운다 |
+| 충돌 검사 O(탄 × 적) | `SpatialHashGrid`로 주변 칸만 검사 |
+| 빠른 탄이 작은 적을 통과 | 한 스텝 이동을 최대 4번으로 나눠 충돌 검사 |
+| 검색 버퍼 할당 | 용도별 버퍼를 미리 만들어 재사용(충돌·튕김·적중 효과·밀어내기) |
+
+## 7. 호환성(NFR-06)
+
+| 항목 | 처리 |
+|---|---|
+| Unity 버전 | 2021.3 LTS 이상. C# 9 이하 문법만 쓴다(record·init·파일 범위 네임스페이스 없음) |
+| 입력 | `ENABLE_LEGACY_INPUT_MANAGER` / `ENABLE_INPUT_SYSTEM` 정의를 보고 켜진 쪽을 쓴다. 둘 다 못 쓰는 설정이면 시작할 때 경고를 남긴다 |
+| 패키지 | `Packages/manifest.json`에는 실제로 쓰는 것만 적는다: Test Framework, IMGUI 모듈, IDE 연동. 내장 모듈 목록은 에디터 버전마다 달라서(예: VR 모듈은 6.3부터 obsolete이고 제거될 예정) 안 쓰는 모듈까지 적으면 새 버전에서 패키지를 못 찾을 수 있다. 오디오·물리 등은 필요할 때 Package Manager > Built-in에서 켠다 |
+| 렌더 파이프라인 | URP의 `Sprite-Unlit-Default`를 먼저 찾고 없으면 `Sprites/Default`. 조명 없이 보인다 |
+| 한글 | IMGUI 기본 폰트는 OS 폰트로 대체된다. 네모로 보이면 `GameBootstrapper.uiFont`에 한글 폰트를 넣는다 |
+| 씬 | 레포에 씬 파일을 넣지 않았다. 씬에는 `GameBootstrapper` 하나만 있으면 되므로 `Taped-Loaded > Create Prototype Scene` 메뉴가 만든다. 만든 씬은 커밋해도 된다 |

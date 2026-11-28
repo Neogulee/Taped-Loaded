@@ -1,0 +1,25 @@
+{
+    "name": "TapedLoaded.Presentation",
+    "rootNamespace": "TapedLoaded.Presentation",
+    "references": [
+        "TapedLoaded.Domain",
+        "TapedLoaded.Content",
+        "TapedLoaded.App",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [
+        {
+            "name": "com.unity.inputsystem",
+            "expression": "1.0.0",
+            "define": "TL_INPUT_SYSTEM"
+        }
+    ],
+    "noEngineReferences": false
+}

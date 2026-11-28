@@ -1,0 +1,177 @@
+using NUnit.Framework;
+using TapedLoaded.Content;
+using TapedLoaded.Domain.Combat;
+using TapedLoaded.Domain.Common;
+using TapedLoaded.Domain.Effects;
+using TapedLoaded.Domain.Guns;
+using TapedLoaded.Domain.Inventory;
+using TapedLoaded.Domain.Parts;
+using TapedLoaded.Domain.Runs;
+
+namespace TapedLoaded.Tests
+{
+    /// <summary>전투 시뮬레이션(UC-03, R-07~R-09). Unity 없이 고정 간격으로 돌린다.</summary>
+    public sealed class CombatWorldTests
+    {
+        private readonly GunRules _gunRules = new GunRules();
+
+        [Test]
+        public void Gun_FiresAtNearestEnemy_AndDealsDamage()
+        {
+            Loadout loadout = TestData.Loadout(_gunRules, TestData.Gun(damage: 10f, fireRate: 1f));
+            var world = new CombatWorld(TestData.Setup(loadout), new SplitMix64Random(1));
+            Enemy target = world.SpawnEnemy(TestData.Enemy(health: 100f), new Vec2(5f, 0f));
+
+            TestData.StepFor(world, 0.5f);
+
+            Assert.AreEqual(90f, target.Health, 1e-3f);
+        }
+
+        [Test]
+        public void Explosion_DamagesNeighbours_ByRatioOfHitDamage()
+        {
+            Loadout loadout = TestData.Loadout(_gunRules, TestData.Gun(damage: 10f, fireRate: 0.1f));
+            PartDefinition firecracker = TestData.Part("firecracker", benefits: new IPartEffect[] { new OnHitExplosionEffect(0.5f, 2f) });
+            loadout[0].Attach(TestData.Instance(firecracker));
+            var world = new CombatWorld(TestData.Setup(loadout), new SplitMix64Random(2));
+            Enemy first = world.SpawnEnemy(TestData.Enemy(health: 100f), new Vec2(6f, 0f));
+            Enemy second = world.SpawnEnemy(TestData.Enemy(health: 100f), new Vec2(7f, 0f));
+
+            Assert.IsTrue(TestData.StepUntil(world, () => first.Health < 100f));
+
+            Assert.AreEqual(85f, first.Health, 1e-3f);  // 탄 10 + 폭발 5
+            Assert.AreEqual(95f, second.Health, 1e-3f); // 폭발 5만
+        }
+
+        [Test]
+        public void Pierce_HitsEveryEnemyInLine()
+        {
+            Loadout loadout = TestData.Loadout(_gunRules, TestData.Gun(damage: 10f, fireRate: 0.1f, pierce: 2f));
+            var world = new CombatWorld(TestData.Setup(loadout), new SplitMix64Random(3));
+            Enemy a = world.SpawnEnemy(TestData.Enemy(health: 100f, radius: 1f), new Vec2(4f, 0f));
+            Enemy b = world.SpawnEnemy(TestData.Enemy(health: 100f, radius: 1f), new Vec2(6.5f, 0f));
+            Enemy c = world.SpawnEnemy(TestData.Enemy(health: 100f, radius: 1f), new Vec2(9f, 0f));
+
+            TestData.StepFor(world, 1f);
+
+            Assert.AreEqual(90f, a.Health, 1e-3f);
+            Assert.AreEqual(90f, b.Health, 1e-3f);
+            Assert.AreEqual(90f, c.Health, 1e-3f);
+        }
+
+        [Test]
+        public void ContactDamage_HurtsPlayer_ThenGrantsInvulnerability()
+        {
+            var world = new CombatWorld(TestData.Setup(TestData.Loadout(_gunRules)), new SplitMix64Random(4));
+            world.SpawnEnemy(TestData.Enemy(health: 1000f, contactDamage: 7f), new Vec2(0.2f, 0f));
+
+            world.Step(TestData.Step, new CombatInput(Vec2.Zero));
+            Assert.AreEqual(93f, world.Player.Health, 1e-3f);
+            Assert.IsTrue(world.Player.IsInvulnerable);
+
+            world.Step(TestData.Step, new CombatInput(Vec2.Zero));
+            Assert.AreEqual(93f, world.Player.Health, 1e-3f);
+        }
+
+        [Test]
+        public void Player_MovesWithInput()
+        {
+            var world = new CombatWorld(TestData.Setup(TestData.Loadout(_gunRules)), new SplitMix64Random(5));
+
+            for (int i = 0; i < 60; i++) world.Step(TestData.Step, new CombatInput(new Vec2(1f, 0f)));
+
+            Assert.AreEqual(world.Player.MoveSpeed, world.Player.Position.X, 0.05f);
+        }
+
+        [Test]
+        public void SurviveGoal_ClearsAfterDuration()
+        {
+            Loadout loadout = TestData.Loadout(_gunRules);
+            var world = new CombatWorld(TestData.Setup(loadout, StageGoal.Survive(0.5f)), new SplitMix64Random(6));
+
+            Assert.IsTrue(TestData.StepUntil(world, () => world.Outcome != CombatOutcome.Ongoing, 100));
+
+            Assert.AreEqual(CombatOutcome.Cleared, world.Outcome);
+            Assert.GreaterOrEqual(world.Elapsed, 0.5f);
+        }
+
+        [Test]
+        public void KilledEnemy_DropsJunk_ThatGetsCollected()
+        {
+            Loadout loadout = TestData.Loadout(_gunRules, TestData.Gun(damage: 10f, fireRate: 1f));
+            var world = new CombatWorld(TestData.Setup(loadout), new SplitMix64Random(7));
+            world.SpawnEnemy(TestData.Enemy(health: 1f, radius: 0.3f, junk: 3), new Vec2(1.5f, 0f));
+
+            int collected = 0;
+            for (int i = 0; i < 180; i++)
+            {
+                world.Step(TestData.Step, new CombatInput(Vec2.Zero));
+                collected += world.JunkCollectedThisStep;
+            }
+
+            Assert.AreEqual(1, world.Kills);
+            Assert.AreEqual(3, collected);
+            Assert.AreEqual(3, world.TotalJunkCollected);
+        }
+
+        [Test]
+        public void BossGoal_ClearsWhenBossDies()
+        {
+            var boss = new EnemyDefinition("boss", "보스", "#FFFFFF", 5f, 0f, 0.5f, 0f, 10, EnemyMovement.Chase, true);
+            Loadout loadout = TestData.Loadout(_gunRules, TestData.Gun(damage: 10f, fireRate: 1f));
+            var world = new CombatWorld(TestData.Setup(loadout, StageGoal.DefeatBoss(boss)), new SplitMix64Random(8));
+
+            Assert.IsNotNull(world.Boss);
+            Assert.IsTrue(TestData.StepUntil(world, () => world.Outcome != CombatOutcome.Ongoing, 300));
+
+            Assert.AreEqual(CombatOutcome.Cleared, world.Outcome);
+            Assert.IsTrue(world.BossDefeated);
+        }
+
+        [Test]
+        public void PlayerDeath_EndsCombat()
+        {
+            var world = new CombatWorld(TestData.Setup(TestData.Loadout(_gunRules)), new SplitMix64Random(9));
+            world.SpawnEnemy(TestData.Enemy(health: 1000f, contactDamage: 500f), Vec2.Zero);
+
+            world.Step(TestData.Step, new CombatInput(Vec2.Zero));
+
+            Assert.AreEqual(CombatOutcome.PlayerDied, world.Outcome);
+        }
+
+        [Test]
+        public void LaterStages_SpawnTougherEnemies()
+        {
+            // R-19: 적 체력 × (1 + 0.3 × 스테이지 번호)
+            CombatRules rules = TestData.QuietCombatRules();
+            var world = new CombatWorld(
+                TestData.Setup(TestData.Loadout(_gunRules), rules: rules, stageIndex: 2),
+                new SplitMix64Random(10));
+
+            Enemy enemy = world.SpawnEnemy(TestData.Enemy(health: 100f), new Vec2(30f, 0f));
+
+            Assert.AreEqual(100f * (1f + rules.HealthGrowthPerStage * 2f), enemy.MaxHealth, 1e-3f);
+            Assert.AreEqual(enemy.MaxHealth, enemy.Health, 1e-3f);
+        }
+
+        /// <summary>실제 콘텐츠로 한 스테이지를 끝까지 돌려도 예외 없이 끝나는지 보는 연기 테스트.</summary>
+        [Test]
+        public void BuiltInContent_FirstStage_RunsToCompletion()
+        {
+            var run = new RunSession(new BuiltInContentCatalog(), GameRules.CreateDefault(), 2026);
+            run.ChooseRoute(0);
+            var world = new CombatWorld(run.CreateCombatSetup(), run.CreateCombatRandom());
+            int steps = (int)(run.Rules.Map.StageDurationSeconds / TestData.Step) + 10;
+
+            for (int i = 0; i < steps && world.Outcome == CombatOutcome.Ongoing; i++)
+            {
+                var wiggle = new Vec2((float)System.Math.Sin(i * 0.05), (float)System.Math.Cos(i * 0.031));
+                world.Step(TestData.Step, new CombatInput(wiggle));
+                run.AddJunk(world.JunkCollectedThisStep);
+            }
+
+            Assert.AreNotEqual(CombatOutcome.Ongoing, world.Outcome);
+            Assert.Greater(world.Kills, 0);
+        }
+    }
+}

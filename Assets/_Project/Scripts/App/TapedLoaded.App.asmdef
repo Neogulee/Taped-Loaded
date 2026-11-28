@@ -1,0 +1,16 @@
+{
+    "name": "TapedLoaded.App",
+    "rootNamespace": "TapedLoaded.App",
+    "references": [
+        "TapedLoaded.Domain"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}

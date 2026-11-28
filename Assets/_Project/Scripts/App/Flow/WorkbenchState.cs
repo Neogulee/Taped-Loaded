@@ -1,0 +1,39 @@
+using TapedLoaded.App.Models;
+using TapedLoaded.App.Views;
+using TapedLoaded.Domain.Runs;
+
+namespace TapedLoaded.App.Flow
+{
+    /// <summary>UC-07 작업대 정비. 스테이지 사이에서 부품을 붙이고, 떼고, 분해한다.</summary>
+    public sealed class WorkbenchState : GameStateBase, IWorkbenchListener
+    {
+        private readonly string _header;
+        private string _message;
+
+        public WorkbenchState(GameFlow flow, string header)
+            : base(flow)
+        {
+            _header = header ?? string.Empty;
+        }
+
+        public override void Enter() => Refresh();
+
+        public override void Exit() => Views.Workbench.Hide();
+
+        public void OnAttachFromBag(int bagIndex, int gunIndex) => Handle(Run.TryAttachFromBag(bagIndex, gunIndex));
+
+        public void OnDetach(int gunIndex, int partIndex) => Handle(Run.TryDetachWithScrewdriver(gunIndex, partIndex));
+
+        public void OnScrap(int bagIndex) => Handle(Run.TryScrapFromBag(bagIndex));
+
+        public void OnContinue() => Flow.ChangeState(new StageSelectState(Flow));
+
+        private void Handle(RunActionResult result)
+        {
+            _message = result == RunActionResult.Success ? null : UiText.For(result);
+            Refresh();
+        }
+
+        private void Refresh() => Views.Workbench.Show(Models.CreateWorkbench(Run, _header, _message), this);
+    }
+}

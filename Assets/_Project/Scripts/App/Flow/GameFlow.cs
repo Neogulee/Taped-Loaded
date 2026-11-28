@@ -1,0 +1,152 @@
+using System;
+using System.Collections.Generic;
+using TapedLoaded.App.Models;
+using TapedLoaded.App.Views;
+using TapedLoaded.Domain.Catalog;
+using TapedLoaded.Domain.Common;
+using TapedLoaded.Domain.Runs;
+
+namespace TapedLoaded.App.Flow
+{
+    /// <summary>게임 화면 하나(State 패턴). 상태 객체는 해당 화면의 프레젠터 역할도 한다.</summary>
+    public interface IGameState
+    {
+        void Enter();
+
+        void Exit();
+
+        void Tick(float deltaTime);
+
+        /// <summary>위에 다른 상태가 쌓였을 때(예: 전투 위에 보상).</summary>
+        void OnCovered();
+
+        /// <summary>위에 쌓였던 상태가 빠졌을 때.</summary>
+        void OnUncovered();
+    }
+
+    public abstract class GameStateBase : IGameState
+    {
+        protected GameStateBase(GameFlow flow)
+        {
+            Flow = flow ?? throw new ArgumentNullException(nameof(flow));
+        }
+
+        protected GameFlow Flow { get; }
+
+        protected RunSession Run => Flow.Run;
+
+        protected GameViews Views => Flow.Views;
+
+        protected ScreenModelFactory Models => Flow.Models;
+
+        public virtual void Enter()
+        {
+        }
+
+        public virtual void Exit()
+        {
+        }
+
+        public virtual void Tick(float deltaTime)
+        {
+        }
+
+        public virtual void OnCovered()
+        {
+        }
+
+        public virtual void OnUncovered()
+        {
+        }
+    }
+
+    /// <summary>
+    /// 화면 흐름(애플리케이션 계층의 컨트롤러). 상태를 스택으로 관리하는 푸시다운 오토마타라서
+    /// "전투 위에 보상 화면"처럼 잠깐 덮었다가 돌아오는 흐름을 자연스럽게 표현한다.
+    /// 유니티를 모르므로 테스트에서 가짜 뷰로 그대로 돌릴 수 있다.
+    /// </summary>
+    public sealed class GameFlow
+    {
+        private readonly List<IGameState> _stack = new List<IGameState>();
+        private readonly SplitMix64Random _seeds;
+
+        public GameFlow(IContentCatalog catalog, GameRules rules, GameViews views, IInputSource input, ulong masterSeed)
+        {
+            Catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
+            Rules = rules ?? throw new ArgumentNullException(nameof(rules));
+            Views = views ?? throw new ArgumentNullException(nameof(views));
+            Input = input ?? throw new ArgumentNullException(nameof(input));
+            Models = new ScreenModelFactory();
+            _seeds = new SplitMix64Random(masterSeed);
+        }
+
+        public IContentCatalog Catalog { get; }
+
+        public GameRules Rules { get; }
+
+        public GameViews Views { get; }
+
+        public IInputSource Input { get; }
+
+        public ScreenModelFactory Models { get; }
+
+        public RunSession Run { get; private set; }
+
+        public IGameState CurrentState => _stack.Count > 0 ? _stack[_stack.Count - 1] : null;
+
+        public int StateDepth => _stack.Count;
+
+        /// <summary>마스터 시드에서 다음 런 시드를 뽑아 새 런을 시작한다(UC-01).</summary>
+        public void StartNewRun() => StartNewRun(_seeds.NextULong());
+
+        public void StartNewRun(ulong seed)
+        {
+            Run = new RunSession(Catalog, Rules, seed);
+            ChangeState(new StageSelectState(this));
+        }
+
+        public void Tick(float deltaTime)
+        {
+            IGameState state = CurrentState;
+            if (state != null) state.Tick(deltaTime);
+        }
+
+        /// <summary>쌓인 상태를 모두 빼고 새 상태 하나로 바꾼다.</summary>
+        public void ChangeState(IGameState next)
+        {
+            if (next == null) throw new ArgumentNullException(nameof(next));
+            while (_stack.Count > 0)
+            {
+                int last = _stack.Count - 1;
+                IGameState top = _stack[last];
+                _stack.RemoveAt(last);
+                top.Exit();
+            }
+
+            _stack.Add(next);
+            next.Enter();
+        }
+
+        /// <summary>지금 상태 위에 새 상태를 얹는다. 아래 상태는 Tick을 받지 않는다.</summary>
+        public void PushState(IGameState next)
+        {
+            if (next == null) throw new ArgumentNullException(nameof(next));
+            IGameState covered = CurrentState;
+            if (covered != null) covered.OnCovered();
+            _stack.Add(next);
+            next.Enter();
+        }
+
+        /// <summary>맨 위 상태를 빼고 아래 상태로 돌아간다.</summary>
+        public void PopState()
+        {
+            if (_stack.Count == 0) return;
+            int last = _stack.Count - 1;
+            IGameState top = _stack[last];
+            _stack.RemoveAt(last);
+            top.Exit();
+            IGameState uncovered = CurrentState;
+            if (uncovered != null) uncovered.OnUncovered();
+        }
+    }
+}

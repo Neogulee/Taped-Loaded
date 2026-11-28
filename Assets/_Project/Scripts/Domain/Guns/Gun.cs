@@ -1,0 +1,71 @@
+using System;
+using System.Collections.Generic;
+using TapedLoaded.Domain.Common;
+using TapedLoaded.Domain.Parts;
+
+namespace TapedLoaded.Domain.Guns
+{
+    /// <summary>
+    /// 총 한 자루. 붙은 부품을 들고 있고, 바뀌면 빌드를 다시 계산한다.
+    /// 붙일 수 있는 부품 수에는 제한이 없다. 무게·열기·고장이 대신 견제한다.
+    /// </summary>
+    public sealed class Gun
+    {
+        private readonly List<PartInstance> _parts = new List<PartInstance>();
+        private readonly GunRules _rules;
+        private GunBuild _build;
+
+        public Gun(GunDefinition definition, GunRules rules)
+        {
+            Definition = definition ?? throw new ArgumentNullException(nameof(definition));
+            _rules = rules ?? throw new ArgumentNullException(nameof(rules));
+        }
+
+        public GunDefinition Definition { get; }
+
+        public IReadOnlyList<PartInstance> Parts => _parts;
+
+        /// <summary>부품이 바뀔 때마다 오른다. 전투 쪽이 빌드를 새로 받아야 하는지 알 때 쓴다.</summary>
+        public int Version { get; private set; }
+
+        /// <summary>현재 부품 기준 빌드. 필요할 때 한 번만 계산한다.</summary>
+        public GunBuild Build => _build ?? (_build = GunBuildCalculator.Calculate(Definition, _parts, _rules));
+
+        public void Attach(PartInstance part)
+        {
+            Guard.NotNull(part, nameof(part));
+            Guard.That(!_parts.Contains(part), "이미 이 총에 붙은 부품입니다.");
+            _parts.Add(part);
+            Invalidate();
+        }
+
+        public PartInstance DetachAt(int index)
+        {
+            Guard.InRange(index, _parts.Count, nameof(index));
+            PartInstance part = _parts[index];
+            _parts.RemoveAt(index);
+            Invalidate();
+            return part;
+        }
+
+        public bool Contains(PartInstance part) => _parts.Contains(part);
+
+        public bool HasTag(PartTag tag)
+        {
+            for (int i = 0; i < _parts.Count; i++)
+            {
+                if (_parts[i].HasTag(tag)) return true;
+            }
+
+            return false;
+        }
+
+        private void Invalidate()
+        {
+            _build = null;
+            Version++;
+        }
+
+        public override string ToString() => Definition.DisplayName;
+    }
+}

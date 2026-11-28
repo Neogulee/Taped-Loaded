@@ -1,0 +1,65 @@
+using TapedLoaded.Domain.Common;
+
+namespace TapedLoaded.Domain.Combat
+{
+    public enum CombatEventType
+    {
+        Hit,
+        Explosion,
+        ChainArc,
+        EnemyKilled,
+        PlayerHurt,
+        GunOverheated,
+        GunJammed,
+        JunkCollected,
+    }
+
+    /// <summary>
+    /// 한 스텝 동안 일어난 일. 전투 세계는 이벤트를 모아 두기만 하고, 연출은 프레젠테이션이 맡는다.
+    /// 전투가 화면을 모르게 하는 단방향 통로다.
+    /// </summary>
+    public readonly struct CombatEvent
+    {
+        public readonly CombatEventType Type;
+        public readonly Vec2 Position;
+
+        /// <summary>선 모양 이벤트(전기 연쇄)의 끝점. 나머지는 Position과 같다.</summary>
+        public readonly Vec2 Position2;
+
+        /// <summary>피해량, 폭발 반경, 잡동사니 양 등 종류마다 뜻이 다르다.</summary>
+        public readonly float Value;
+
+        /// <summary>관련된 총 번호. 없으면 -1.</summary>
+        public readonly int GunIndex;
+
+        public CombatEvent(CombatEventType type, Vec2 position, Vec2 position2, float value, int gunIndex)
+        {
+            Type = type;
+            Position = position;
+            Position2 = position2;
+            Value = value;
+            GunIndex = gunIndex;
+        }
+
+        public static CombatEvent At(CombatEventType type, Vec2 position, float value = 0f, int gunIndex = -1) =>
+            new CombatEvent(type, position, position, value, gunIndex);
+    }
+
+    public enum CombatOutcome
+    {
+        Ongoing,
+        Cleared,
+        PlayerDied,
+    }
+
+    /// <summary>한 스텝에 들어오는 플레이어 입력.</summary>
+    public readonly struct CombatInput
+    {
+        public readonly Vec2 Move;
+
+        public CombatInput(Vec2 move)
+        {
+            Move = move;
+        }
+    }
+}
