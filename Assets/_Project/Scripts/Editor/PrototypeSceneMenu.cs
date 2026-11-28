@@ -21,6 +21,7 @@ namespace TapedLoaded.EditorTools
         public static void CreatePrototypeScene()
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            UrpSetup.EnsureConfigured();
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
