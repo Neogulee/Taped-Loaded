@@ -1,8 +1,8 @@
 ﻿<Solution>
   <Project Path="TapedLoaded.Domain.csproj" />
-  <Project Path="TapedLoaded.App.csproj" />
   <Project Path="TapedLoaded.Editor.csproj" />
-  <Project Path="TapedLoaded.Presentation.csproj" />
-  <Project Path="TapedLoaded.Tests.EditMode.csproj" />
   <Project Path="TapedLoaded.Content.csproj" />
+  <Project Path="TapedLoaded.App.csproj" />
+  <Project Path="TapedLoaded.Tests.EditMode.csproj" />
+  <Project Path="TapedLoaded.Presentation.csproj" />
 </Solution>
