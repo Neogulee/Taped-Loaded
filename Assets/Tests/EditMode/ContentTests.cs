@@ -9,6 +9,7 @@ using TapedLoaded.Domain.Effects;
 using TapedLoaded.Domain.Guns;
 using TapedLoaded.Domain.Map;
 using TapedLoaded.Domain.Parts;
+using TapedLoaded.Domain.Stats;
 
 namespace TapedLoaded.Tests
 {
@@ -56,6 +57,29 @@ namespace TapedLoaded.Tests
             foreach (PartDefinition part in _catalog.Parts)
             {
                 Assert.LessOrEqual(part.Benefits.Count + part.Drawbacks.Count, 3, part.Id);
+            }
+        }
+
+        [Test]
+        public void Content_KeepsMalfunctionAndInaccuracyOff()
+        {
+            // R-25: 고장·흔들림은 엔진에만 남기고 기본 콘텐츠는 쓰지 않는다. 다시 쓰려면 이 테스트부터 고친다.
+            var retired = new HashSet<GunStat> { GunStat.MalfunctionChance, GunStat.Inaccuracy };
+            foreach (PartDefinition part in _catalog.Parts)
+            {
+                foreach (EffectRange range in part.Benefits.Concat(part.Drawbacks))
+                {
+                    foreach (IPartEffect end in new[] { range.Min, range.Max })
+                    {
+                        if (end is StatEffect stat) Assert.IsFalse(retired.Contains(stat.Modifier.Stat), $"{part.Id}: {stat.Modifier.Stat}");
+                    }
+                }
+            }
+
+            foreach (RarityDefinition rarity in _catalog.Rarities)
+            {
+                Assert.AreEqual(0f, rarity.ExtraMalfunctionChance, rarity.Id);
+                Assert.AreEqual(0f, rarity.ExtraInaccuracy, rarity.Id);
             }
         }
 

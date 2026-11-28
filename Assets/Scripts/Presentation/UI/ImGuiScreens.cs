@@ -252,7 +252,7 @@ namespace TapedLoaded.Presentation.UI
         private const float MaxContentWidth = 1360f;
         private const float CardHeight = 232f;
         private const float CardPadding = 12f;
-        private const float TileHeight = 146f;
+        private const float TileHeight = 162f;
         private const float ActionHeight = 40f;
 
         private RewardViewModel _model;

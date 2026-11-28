@@ -419,7 +419,7 @@ namespace TapedLoaded.App.Models
 
         /// <summary>
         /// 부품을 이 총에 붙이면 어떻게 되는지(붙이기 전 → 후). 총은 바뀌지 않는다.
-        /// DPS에 안 잡히는 변화(적중 효과, 치명타, 관통, 튕김, 사거리)는 중요한 것 두 개까지 따로 적는다.
+        /// DPS에 안 잡히는 변화(적중 효과, 치명타, 관통, 튕김, 유도, 사거리, 탄속, 탄 크기)는 따로 적는다.
         /// </summary>
         public GunPreviewViewModel CreatePreview(Gun gun, int index, PartInstance part, bool synergy)
         {
@@ -462,26 +462,43 @@ namespace TapedLoaded.App.Models
             };
         }
 
+        /// <summary>
+        /// DPS·열 수지·적재 말고 바뀌는 것. 부품 하나는 3줄까지라(R-24) 많아야 세 개다.
+        /// 부작용(탄속·탄 크기 감소 등)도 여기서 보여야 미리보기에 안 보이는 손해가 없다(R-25).
+        /// </summary>
         private static string DescribeExtras(GunBuild before, GunBuild after)
         {
-            var notes = new List<string>(2);
+            var notes = new List<string>(3);
             int triggers = after.HitTriggers.Count - before.HitTriggers.Count;
             if (triggers > 0) notes.Add($"적중 효과 +{triggers}");
 
             GunStats a = before.Stats;
             GunStats b = after.Stats;
-            if (b.CritChance - a.CritChance > 0.0001f)
+            if (Math.Abs(b.CritChance - a.CritChance) > 0.0001f) notes.Add($"치명 {TextUtil.Percent(a.CritChance)} → {TextUtil.Percent(b.CritChance)}");
+            if (Math.Abs(b.CritMultiplier - a.CritMultiplier) > 0.0001f)
             {
-                notes.Add($"치명 {TextUtil.Percent(a.CritChance)} → {TextUtil.Percent(b.CritChance)}");
+                notes.Add($"치명 피해 {TextUtil.Num(a.CritMultiplier * 100f, "0")} → {TextUtil.Num(b.CritMultiplier * 100f, "0")}%");
             }
 
             if (b.Pierce != a.Pierce) notes.Add($"관통 {a.Pierce} → {b.Pierce}");
             if (b.Bounce != a.Bounce) notes.Add($"튕김 {a.Bounce} → {b.Bounce}");
-            if (Math.Abs(b.Range - a.Range) > 0.05f) notes.Add($"사거리 {TextUtil.Num(a.Range, "0.#")} → {TextUtil.Num(b.Range, "0.#")}");
+            if (Changed(a.Homing, b.Homing, 0.5f)) notes.Add($"유도 {TextUtil.Num(a.Homing, "0")} → {TextUtil.Num(b.Homing, "0")}");
+            if (Changed(a.Range, b.Range, 0.05f)) notes.Add($"사거리 {TextUtil.Num(a.Range, "0.#")} → {TextUtil.Num(b.Range, "0.#")}");
+            if (Changed(a.ProjectileSpeed, b.ProjectileSpeed, 0.05f))
+            {
+                notes.Add($"탄속 {TextUtil.Num(a.ProjectileSpeed, "0.#")} → {TextUtil.Num(b.ProjectileSpeed, "0.#")}");
+            }
 
-            if (notes.Count > 2) notes.RemoveRange(2, notes.Count - 2);
+            if (Changed(a.ProjectileRadius, b.ProjectileRadius, 0.005f))
+            {
+                notes.Add($"탄 크기 {TextUtil.Num(a.ProjectileRadius, "0.##")} → {TextUtil.Num(b.ProjectileRadius, "0.##")}");
+            }
+
+            if (notes.Count > 3) notes.RemoveRange(3, notes.Count - 3);
             return string.Join(" · ", notes);
         }
+
+        private static bool Changed(float before, float after, float epsilon) => Math.Abs(after - before) > epsilon;
 
         private static string HeatLine(GunBuild build)
         {

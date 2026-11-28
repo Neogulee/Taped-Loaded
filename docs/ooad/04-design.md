@@ -211,6 +211,7 @@ classDiagram
 - **의존 역전으로 순환을 끊는다.** 적중 효과(Effects)는 전투 세계에 무언가를 해야 하지만, 전투(Combat)는 효과를 써야 한다. 효과 쪽에 `IHitContext`·`ICombatTarget`을 정의하고 전투 세계가 구현하게 해서, 패키지 의존이 Combat → Effects 한 방향이 된다.
 - **적중 효과는 연쇄되지 않는다.** `DealTriggerDamage`로 준 피해는 다른 적중 효과를 부르지 않는다(R-08). 폭발이 폭발을 부르는 무한 연쇄를 구조적으로 막는다.
 - **화면은 이벤트로만 안다.** 세계는 `CombatEvent`를 한 스텝 동안 모아 두기만 한다. 폭발 연출, 피격 깜빡임은 프레젠테이션이 이벤트를 보고 만든다.
+- **쓰지 않는 규칙은 지우지 않고 콘텐츠로 끈다.** 고장과 흔들림은 v0.2에서 부작용으로 쓰지 않기로 했지만, 엔진(`GunRules.JamChance`, `GunMount`)과 테스트는 남겨 두고 콘텐츠 수치만 0으로 했다. 규칙이 데이터로 켜고 끄이게 설계돼 있어서 다시 쓸 때 코드를 고칠 필요가 없다. 값이 0이면 HUD·카드에 아예 안 나온다. 실수로 다시 들어오지 않게 `ContentTests`가 지킨다(R-25).
 - **열기는 총이 아니라 장착 상태에 있다.** `Gun`은 부품과 빌드(정적)를, `GunMount`는 전투 중 열기·쿨다운·고장(동적)을 맡는다. 보상으로 빌드가 바뀌어도 열기는 이어진다.
 - **지속 효과는 적이 상태로 들고, 세계가 시간을 흘린다.** 화상·둔화·밀림은 `Enemy`의 필드(남은 시간, 남은 밀림 거리)이고, 트리거는 `IHitContext`로 "걸어 달라"고만 한다. 매 스텝 줄이고 피해를 주는 일은 `CombatWorld`가 한다. 트리거가 시간을 몰라도 되고, 고정 스텝 결정성이 유지된다.
 - **치명타는 쏠 때 정한다.** 맞을 때 굴리면 관통·튕김 탄이 적마다 다르게 굴려져 설명하기 어렵다. 쏠 때 정하면 "이 탄은 치명타"라는 한 문장으로 끝나고, 폭발·연쇄·화상도 커진 피해를 그대로 이어받는다(R-23). 확률이 0이면 난수를 쓰지 않는다.
@@ -578,6 +579,7 @@ sequenceDiagram
 | R-01~R-03 스탯·상태 | `StatSheet`, `StatModifier`, `PartInstance` | `StatsTests`, `GunBuildTests` |
 | R-04 무게 | `QuadraticOverloadPenalty` | `GunBuildTests.Weight_*` |
 | R-05, R-06 열기·고장 | `GunMount`, `GunRules` | `GunMountTests` |
+| R-25 보이는 부작용만 | `BuiltInParts`, `BuiltInRarities`(고장·흔들림 0) | `ContentTests.Content_KeepsMalfunctionAndInaccuracyOff` |
 | R-13 건너뛰기 | `EconomyRules.SkipReward`, `RunSession.SkipReward` | `EconomyTests.SkipReward_*`, `RunSessionTests.SkipReward_PaysScrap` |
 | R-18 상태 드롭 | `RarityDefinition.DropWeightAt`, `RarityRoller` | `OfferGeneratorTests.RarityRoll_*` |
 | R-19 난이도 | `CombatWorld`(체력 배율), `WaveDirector`(등장 속도) | `CombatWorldTests.LaterStages_SpawnTougherEnemies` |

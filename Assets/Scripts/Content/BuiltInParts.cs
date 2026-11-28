@@ -10,6 +10,7 @@ namespace TapedLoaded.Content
     /// 기본 부품 32종. 수치는 1차 값이다.
     /// 효과 한 줄은 고정값이거나 범위(최소~최대)다. 범위는 부품을 얻을 때 굴린다(R-20).
     /// 카드를 한눈에 읽을 수 있게 부품 하나의 효과·부작용은 합쳐서 3줄까지만 둔다(R-24).
+    /// 부작용은 미리보기에 숫자로 잡히는 것(무게·열기·피해·연사 등)으로만 만든다. 고장·흔들림은 엔진에만 남겨 둔다(R-25).
     /// 정수 스탯(관통·튕김·탄 수)의 범위는 굴린 뒤 반올림된다.
     /// 방 루트 테이블이 부품을 이름으로 참조할 수 있게 속성으로 꺼내 둔다.
     /// </summary>
@@ -63,10 +64,10 @@ namespace TapedLoaded.Content
 
             // ───────── 튕김 ─────────
 
-            RubberBand = Part("rubber_band", "고무줄", "맞으면 옆 놈에게 튕긴다. 조준은 좀 흔들린다.", 0.2f, 9,
+            RubberBand = Part("rubber_band", "고무줄", "맞으면 옆 놈에게 튕긴다. 대신 한 발 한 발이 약해진다.", 0.2f, 9,
                 Tags(PartTag.Bounce),
                 Effects(Flat(GunStat.Bounce, 2f)),
-                Effects(Flat(GunStat.Inaccuracy, 4f, 8f)));
+                Effects(Times(GunStat.Damage, 0.82f, 0.9f)));
 
             PingPongBall = Part("ping_pong_ball", "탁구공", "가볍고 잘 튄다. 맞아도 별로 안 아프다.", 0.1f, 9,
                 Tags(PartTag.Bounce, PartTag.Velocity),
@@ -85,10 +86,10 @@ namespace TapedLoaded.Content
                 Effects(Percent(GunStat.CoolingRate, 0.25f, 0.4f), Slow(0.15f, 0.25f, 1f)),
                 Effects(Times(GunStat.Damage, 0.9f, 0.95f)));
 
-            HandFan = Part("hand_fan", "부채", "열심히 부친다. 손이 바빠서 조준이 흔들린다.", 0.4f, 9,
+            HandFan = Part("hand_fan", "부채", "열심히 부친다. 손이 바빠서 방아쇠가 느려진다.", 0.4f, 9,
                 Tags(PartTag.Cooling),
                 Effects(Percent(GunStat.HeatCapacity, 0.25f, 0.4f), Percent(GunStat.CoolingRate, 0.15f, 0.25f)),
-                Effects(Flat(GunStat.Inaccuracy, 2f, 3f)));
+                Effects(Percent(GunStat.FireRate, -0.1f, -0.05f)));
 
             // ───────── 전기 ─────────
 
@@ -107,16 +108,16 @@ namespace TapedLoaded.Content
             Spring = Part("spring", "스프링", "침대에서 뜯어낸 스프링. 방아쇠가 빨라진다.", 0.7f, 10,
                 Tags(PartTag.Rapid),
                 Effects(Percent(GunStat.FireRate, 0.2f, 0.3f)),
-                Effects(Flat(GunStat.HeatPerShot, 1.5f, 2.5f), Flat(GunStat.Inaccuracy, 3f, 5f)));
+                Effects(Flat(GunStat.HeatPerShot, 2f, 3f)));
 
-            OilCan = Part("oil_can", "윤활유", "뻑뻑한 부품에 한 방울. 고장이 줄어든다.", 0.6f, 9,
+            OilCan = Part("oil_can", "윤활유", "뻑뻑한 부품에 한 방울. 부드럽게 돌아서 덜 뜨거워진다. 탄도 미끄러진다.", 0.6f, 9,
                 Tags(PartTag.Reliability, PartTag.Rapid),
-                Effects(Times(GunStat.MalfunctionChance, 0.3f, 0.5f), Percent(GunStat.FireRate, 0.05f, 0.15f)),
-                Effects(Flat(GunStat.HeatPerShot, 0.5f, 1.5f)));
+                Effects(Percent(GunStat.FireRate, 0.1f, 0.2f), Flat(GunStat.HeatPerShot, -1f, -0.5f)),
+                Effects(Times(GunStat.Damage, 0.9f, 0.95f)));
 
             RubberGrip = Part("rubber_grip", "고무 손잡이", "꽉 쥐어진다. 더 많이 붙여도 버틴다.", 0.5f, 8,
                 Tags(PartTag.Reliability),
-                Effects(Flat(GunStat.WeightCapacity, 2f, 4f), Flat(GunStat.Inaccuracy, -3f, -1f)),
+                Effects(Flat(GunStat.WeightCapacity, 2.5f, 4f)),
                 None());
 
             // ───────── 폭발·화염 ─────────
@@ -124,7 +125,7 @@ namespace TapedLoaded.Content
             Firecracker = Part("firecracker", "폭죽", "맞은 자리에서 터진다. 피해는 탄 피해에 비례한다.", 0.9f, 15,
                 Tags(PartTag.Explosive),
                 Effects(Explode(0.4f, 0.6f, 1.3f)),
-                Effects(Flat(GunStat.HeatPerShot, 3f, 5f), Flat(GunStat.MalfunctionChance, 0.02f, 0.04f)));
+                Effects(Flat(GunStat.HeatPerShot, 3.5f, 5.5f)));
 
             Balloon = Part("balloon", "풍선", "펑! 넓게 터지지만 약하다. 탄이 둥실둥실 느려진다.", 0.1f, 12,
                 Tags(PartTag.Explosive),
@@ -141,10 +142,10 @@ namespace TapedLoaded.Content
                 Effects(Burn(0.3f, 0.45f, 2f)),
                 Effects(Flat(GunStat.HeatPerShot, 1.5f, 2.5f)));
 
-            ChiliFlakes = Part("chili_flakes", "고춧가루", "맵다. 맞은 놈이 콜록거리며 느려진다. 쏘는 쪽도 눈이 맵다.", 0.2f, 10,
+            ChiliFlakes = Part("chili_flakes", "고춧가루", "맵다. 맞은 놈이 콜록거리며 느려진다. 총도 화끈해진다.", 0.2f, 10,
                 Tags(PartTag.Fire, PartTag.Sticky),
                 Effects(Burn(0.15f, 0.25f, 2.5f), Slow(0.15f, 0.25f, 1f)),
-                Effects(Flat(GunStat.Inaccuracy, 3f, 5f)));
+                Effects(Flat(GunStat.HeatPerShot, 1f, 2f)));
 
             // ───────── 끈적 ─────────
 
@@ -160,9 +161,9 @@ namespace TapedLoaded.Content
 
             // ───────── 묵직·정밀·치명 ─────────
 
-            Magnifier = Part("magnifier", "돋보기", "잘 보고 쏜다. 대신 천천히.", 0.9f, 12,
+            Magnifier = Part("magnifier", "돋보기", "멀리까지 잘 보고 쏜다. 대신 천천히.", 0.9f, 12,
                 Tags(PartTag.Precision, PartTag.Heavy),
-                Effects(Percent(GunStat.Damage, 0.15f, 0.25f), Times(GunStat.Inaccuracy, 0.4f, 0.6f)),
+                Effects(Percent(GunStat.Damage, 0.15f, 0.25f), Percent(GunStat.Range, 0.15f, 0.25f)),
                 Effects(Percent(GunStat.FireRate, -0.18f, -0.12f)));
 
             HexNut = Part("hex_nut", "육각 너트", "탄에 너트를 끼운다. 무겁고 아프다.", 2.4f, 10,
@@ -177,7 +178,7 @@ namespace TapedLoaded.Content
 
             Glasses = Part("glasses", "안경", "할아버지 돋보기안경. 가까운 건 잘 보인다.", 0.2f, 12,
                 Tags(PartTag.Critical, PartTag.Precision),
-                Effects(Flat(GunStat.CritChance, 0.08f, 0.14f), Times(GunStat.Inaccuracy, 0.6f, 0.75f)),
+                Effects(Flat(GunStat.CritChance, 0.1f, 0.16f)),
                 Effects(Times(GunStat.Range, 0.85f, 0.92f)));
 
             Dice = Part("dice", "주사위", "던져 봐야 안다. 대신 평소엔 덜 아프다.", 0.1f, 11,

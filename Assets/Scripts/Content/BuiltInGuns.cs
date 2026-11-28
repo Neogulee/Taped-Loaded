@@ -72,18 +72,21 @@ namespace TapedLoaded.Content
             });
     }
 
-    /// <summary>부품 상태 4단계(R-02, R-03, R-18).</summary>
+    /// <summary>
+    /// 부품 상태 4단계(R-02, R-03, R-18). 나쁜 상태의 손해는 무게 배율과 추가 열기로만 준다.
+    /// 추가 고장·흔들림 칸은 엔진이 지원하지만 지금은 0이다(R-25).
+    /// </summary>
     public static class BuiltInRarities
     {
         public static IReadOnlyList<RarityDefinition> Create() => new[]
         {
             new RarityDefinition("rusty", "녹슨", 0,
                 benefitScale: 0.85f, drawbackScale: 1.4f, weightMultiplier: 1.4f,
-                extraMalfunctionChance: 0.04f, extraHeatPerShot: 1.5f, extraInaccuracy: 3f,
+                extraMalfunctionChance: 0f, extraHeatPerShot: 1.5f, extraInaccuracy: 0f,
                 priceMultiplier: 0.7f, baseDropWeight: 50f, dropWeightPerStage: -4f),
             new RarityDefinition("worn", "낡은", 1,
                 benefitScale: 1.0f, drawbackScale: 1.15f, weightMultiplier: 1.15f,
-                extraMalfunctionChance: 0.02f, extraHeatPerShot: 0.5f, extraInaccuracy: 1f,
+                extraMalfunctionChance: 0f, extraHeatPerShot: 0.5f, extraInaccuracy: 0f,
                 priceMultiplier: 1.0f, baseDropWeight: 32f, dropWeightPerStage: 0f),
             new RarityDefinition("sturdy", "멀쩡한", 2,
                 benefitScale: 1.15f, drawbackScale: 0.85f, weightMultiplier: 1.0f,
