@@ -119,6 +119,21 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
+        public void Crit_DefaultsToDoubleDamage_AndCountsInEstimatedDps()
+        {
+            var gun = new Gun(TestData.Gun(damage: 10f, fireRate: 2f), _rules);
+
+            Assert.AreEqual(GunStatInfo.DefaultCritMultiplier, gun.Build.Stats.CritMultiplier, 1e-5f);
+            Assert.AreEqual(0f, gun.Build.Stats.CritChance, 1e-5f);
+            Assert.AreEqual(20f, gun.Build.EstimatedDps, 1e-4f);
+
+            gun.Attach(TestData.Instance(TestData.Part("dice",
+                benefits: new IPartEffect[] { new StatEffect(StatModifier.Flat(GunStat.CritChance, 0.5f)) })));
+
+            Assert.AreEqual(30f, gun.Build.EstimatedDps, 1e-4f); // 20 × (1 + 0.5 × (2 − 1))
+        }
+
+        [Test]
         public void SamePartCannotBeAttachedTwice()
         {
             var gun = new Gun(TestData.Gun(), _rules);

@@ -5,7 +5,8 @@ using TapedLoaded.Domain.Effects;
 namespace TapedLoaded.Domain.Parts
 {
     /// <summary>
-    /// 부품 종류의 데이터 정의. 실제로 손에 드는 물건은 <see cref="PartInstance"/>다.
+    /// 부품 종류의 데이터 정의(Type Object). 실제로 손에 드는 물건은 <see cref="PartInstance"/>다.
+    /// 효과와 부작용은 줄마다 범위(<see cref="EffectRange"/>)로 적고, 인스턴스를 만들 때 굴린다(R-20).
     /// 효과와 부작용을 나눠 두는 이유: 상태(희귀도)가 둘에 반대 방향으로 작용하기 때문이다.
     /// </summary>
     public sealed class PartDefinition
@@ -17,8 +18,8 @@ namespace TapedLoaded.Domain.Parts
             float baseWeight,
             int basePrice,
             IReadOnlyList<PartTag> tags,
-            IReadOnlyList<IPartEffect> benefits,
-            IReadOnlyList<IPartEffect> drawbacks)
+            IReadOnlyList<EffectRange> benefits,
+            IReadOnlyList<EffectRange> drawbacks)
         {
             if (string.IsNullOrEmpty(id)) throw new ArgumentException("id가 비었습니다.", nameof(id));
             if (baseWeight < 0f) throw new ArgumentOutOfRangeException(nameof(baseWeight));
@@ -30,8 +31,22 @@ namespace TapedLoaded.Domain.Parts
             BaseWeight = baseWeight;
             BasePrice = basePrice;
             Tags = tags ?? Array.Empty<PartTag>();
-            Benefits = benefits ?? Array.Empty<IPartEffect>();
-            Drawbacks = drawbacks ?? Array.Empty<IPartEffect>();
+            Benefits = benefits ?? Array.Empty<EffectRange>();
+            Drawbacks = drawbacks ?? Array.Empty<EffectRange>();
+        }
+
+        /// <summary>범위 없는 효과만 있는 부품. 모든 줄이 고정 효과가 된다.</summary>
+        public PartDefinition(
+            string id,
+            string displayName,
+            string flavorText,
+            float baseWeight,
+            int basePrice,
+            IReadOnlyList<PartTag> tags,
+            IReadOnlyList<IPartEffect> benefits,
+            IReadOnlyList<IPartEffect> drawbacks)
+            : this(id, displayName, flavorText, baseWeight, basePrice, tags, ToFixed(benefits), ToFixed(drawbacks))
+        {
         }
 
         public string Id { get; }
@@ -46,9 +61,9 @@ namespace TapedLoaded.Domain.Parts
 
         public IReadOnlyList<PartTag> Tags { get; }
 
-        public IReadOnlyList<IPartEffect> Benefits { get; }
+        public IReadOnlyList<EffectRange> Benefits { get; }
 
-        public IReadOnlyList<IPartEffect> Drawbacks { get; }
+        public IReadOnlyList<EffectRange> Drawbacks { get; }
 
         public bool HasTag(PartTag tag)
         {
@@ -61,5 +76,14 @@ namespace TapedLoaded.Domain.Parts
         }
 
         public override string ToString() => Id;
+
+        private static IReadOnlyList<EffectRange> ToFixed(IReadOnlyList<IPartEffect> effects)
+        {
+            if (effects == null || effects.Count == 0) return Array.Empty<EffectRange>();
+
+            var ranges = new EffectRange[effects.Count];
+            for (int i = 0; i < ranges.Length; i++) ranges[i] = EffectRange.Fixed(effects[i]);
+            return ranges;
+        }
     }
 }

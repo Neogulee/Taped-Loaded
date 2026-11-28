@@ -37,6 +37,14 @@ namespace TapedLoaded.Domain.Effects
 
         void ApplySlow(ICombatTarget target, float slowFactor, float duration);
 
+        /// <summary>화상(R-21). 이미 타고 있으면 더 센 쪽의 초당 피해와 더 긴 남은 시간을 남긴다.</summary>
+        void ApplyBurn(ICombatTarget target, float damagePerSecond, float duration, int gunIndex);
+
+        /// <summary>
+        /// 밀치기(R-22). direction 쪽으로 distance만큼 짧게 밀려난다. direction이 0이면 플레이어 반대쪽으로 민다.
+        /// </summary>
+        void ApplyKnockback(ICombatTarget target, Vec2 direction, float distance, int gunIndex);
+
         void NotifyExplosion(Vec2 center, float radius, int gunIndex);
 
         void NotifyChainArc(Vec2 from, Vec2 to, int gunIndex);
@@ -47,15 +55,25 @@ namespace TapedLoaded.Domain.Effects
     {
         public readonly ICombatTarget Target;
         public readonly Vec2 Position;
+
+        /// <summary>실제로 들어간 탄 피해. 치명타면 배율이 곱해진 값이다.</summary>
         public readonly float Damage;
+
         public readonly int GunIndex;
 
-        public HitInfo(ICombatTarget target, Vec2 position, float damage, int gunIndex)
+        /// <summary>탄이 날아가던 방향(단위 벡터). 모르면 0.</summary>
+        public readonly Vec2 Direction;
+
+        public readonly bool IsCritical;
+
+        public HitInfo(ICombatTarget target, Vec2 position, float damage, int gunIndex, Vec2 direction = default, bool isCritical = false)
         {
             Target = target;
             Position = position;
             Damage = damage;
             GunIndex = gunIndex;
+            Direction = direction;
+            IsCritical = isCritical;
         }
     }
 }

@@ -50,14 +50,26 @@ namespace TapedLoaded.Domain.Stats
 
         /// <summary>적재 한도. 붙은 부품 무게가 이를 넘으면 연사가 떨어진다.</summary>
         WeightCapacity,
+
+        /// <summary>탄 한 발이 치명타가 될 확률(0~1). 발사할 때 정한다(R-23).</summary>
+        CritChance,
+
+        /// <summary>치명타 피해 배율. 기본 2(= 200%).</summary>
+        CritMultiplier,
     }
 
     public static class GunStatInfo
     {
         /// <summary>GunStat 항목 수. 열거형에 항목을 추가하면 같이 바꿔야 한다(테스트로 검증).</summary>
-        public const int Count = 16;
+        public const int Count = 18;
+
+        /// <summary>치명타 기본 배율. 총 정의에 적지 않아도 이 값에서 시작한다.</summary>
+        public const float DefaultCritMultiplier = 2f;
 
         public static bool IsInteger(GunStat stat) =>
             stat == GunStat.ProjectileCount || stat == GunStat.Pierce || stat == GunStat.Bounce;
+
+        /// <summary>총 정의에 적지 않은 스탯의 기본값. 대부분 0이고 치명 배율만 2다.</summary>
+        public static float DefaultBase(GunStat stat) => stat == GunStat.CritMultiplier ? DefaultCritMultiplier : 0f;
     }
 }

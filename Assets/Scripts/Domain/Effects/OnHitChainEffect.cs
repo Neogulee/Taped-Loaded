@@ -4,7 +4,7 @@ using TapedLoaded.Domain.Common;
 namespace TapedLoaded.Domain.Effects
 {
     /// <summary>적중하면 일정 확률로 가까운 적에게 전기가 튄다.</summary>
-    public sealed class OnHitChainEffect : IPartEffect
+    public sealed class OnHitChainEffect : IRollableEffect
     {
         public OnHitChainEffect(float chance, int jumps, float range, float damageRatio)
         {
@@ -26,6 +26,16 @@ namespace TapedLoaded.Domain.Effects
             new ChainTrigger(MathUtil.Clamp01(Chance * scale), Jumps, Range, DamageRatio * scale);
 
         public void ApplyTo(IBuildSink sink, float scale) => sink.AddHitTrigger(CreateTrigger(scale));
+
+        public IPartEffect Lerp(IPartEffect other, float t)
+        {
+            OnHitChainEffect end = EffectRange.Expect<OnHitChainEffect>(other);
+            return new OnHitChainEffect(
+                MathUtil.Lerp(Chance, end.Chance, t),
+                MathUtil.RoundToInt(MathUtil.Lerp(Jumps, end.Jumps, t)),
+                MathUtil.Lerp(Range, end.Range, t),
+                MathUtil.Lerp(DamageRatio, end.DamageRatio, t));
+        }
     }
 
     public sealed class ChainTrigger : IHitTrigger

@@ -40,8 +40,8 @@ namespace TapedLoaded.Domain.Guns
 
         public bool IsOverloaded => LoadRatio > 1f;
 
-        /// <summary>적중 효과를 뺀 단순 초당 피해 추정치. UI 비교용이다.</summary>
-        public float EstimatedDps => Stats.Damage * Stats.ProjectileCount * Stats.FireRate;
+        /// <summary>적중 효과를 뺀 단순 초당 피해 추정치(치명타는 평균으로 반영). UI 비교용이다.</summary>
+        public float EstimatedDps => Stats.Damage * Stats.ProjectileCount * Stats.FireRate * Stats.ExpectedCritFactor;
 
         /// <summary>계속 쏠 때 초당 열 변화. 양수면 언젠가 과열된다.</summary>
         public float HeatBalancePerSecond => Stats.HeatPerShot * Stats.FireRate - Stats.CoolingRate;

@@ -33,6 +33,8 @@ namespace TapedLoaded.Domain.Stats
                 case GunStat.CoolingRate: return MathUtil.Clamp(value, 1f, 10000f);
                 case GunStat.MalfunctionChance: return MathUtil.Clamp(value, 0f, 0.9f);
                 case GunStat.WeightCapacity: return MathUtil.Clamp(value, 1f, 1000f);
+                case GunStat.CritChance: return MathUtil.Clamp(value, 0f, 1f);
+                case GunStat.CritMultiplier: return MathUtil.Clamp(value, 1f, 20f);
                 default: return value;
             }
         }

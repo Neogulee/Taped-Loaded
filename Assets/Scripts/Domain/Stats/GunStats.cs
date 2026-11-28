@@ -44,6 +44,13 @@ namespace TapedLoaded.Domain.Stats
         public float MalfunctionChance => this[GunStat.MalfunctionChance];
         public float WeightCapacity => this[GunStat.WeightCapacity];
 
+        public float CritChance => this[GunStat.CritChance];
+
+        public float CritMultiplier => this[GunStat.CritMultiplier];
+
+        /// <summary>치명타를 평균 낸 피해 배율. 1 + 확률 × (배율 − 1).</summary>
+        public float ExpectedCritFactor => 1f + CritChance * (CritMultiplier - 1f);
+
         /// <summary>탄이 사거리만큼 날아가는 시간(초).</summary>
         public float ProjectileLifetime => Range / ProjectileSpeed;
     }

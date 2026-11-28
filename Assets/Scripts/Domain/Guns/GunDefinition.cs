@@ -17,6 +17,7 @@ namespace TapedLoaded.Domain.Guns
             Id = id;
             DisplayName = displayName ?? id;
             ColorHex = string.IsNullOrEmpty(colorHex) ? "#FFFFFF" : colorHex;
+            for (int i = 0; i < _baseStats.Length; i++) _baseStats[i] = GunStatInfo.DefaultBase((GunStat)i);
             foreach (KeyValuePair<GunStat, float> pair in baseStats)
             {
                 _baseStats[(int)pair.Key] = pair.Value;
@@ -30,7 +31,7 @@ namespace TapedLoaded.Domain.Guns
         /// <summary>"#RRGGBB" 형식. 엔진 색 타입에 의존하지 않으려고 문자열로 둔다.</summary>
         public string ColorHex { get; }
 
-        /// <summary>정의에 없는 스탯은 0이다. 최종 스탯은 허용 범위로 잘린다.</summary>
+        /// <summary>정의에 없는 스탯은 <see cref="GunStatInfo.DefaultBase"/>(대부분 0)다. 최종 스탯은 허용 범위로 잘린다.</summary>
         public float GetBase(GunStat stat) => _baseStats[(int)stat];
 
         public override string ToString() => Id;

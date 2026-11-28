@@ -3,7 +3,7 @@ using TapedLoaded.Domain.Common;
 namespace TapedLoaded.Domain.Effects
 {
     /// <summary>적중한 적을 잠깐 느리게 만든다.</summary>
-    public sealed class OnHitSlowEffect : IPartEffect
+    public sealed class OnHitSlowEffect : IRollableEffect
     {
         public const float MaxSlow = 0.9f;
 
@@ -22,6 +22,14 @@ namespace TapedLoaded.Domain.Effects
             new SlowTrigger(MathUtil.Clamp(SlowFactor * scale, 0f, MaxSlow), Duration);
 
         public void ApplyTo(IBuildSink sink, float scale) => sink.AddHitTrigger(CreateTrigger(scale));
+
+        public IPartEffect Lerp(IPartEffect other, float t)
+        {
+            OnHitSlowEffect end = EffectRange.Expect<OnHitSlowEffect>(other);
+            return new OnHitSlowEffect(
+                MathUtil.Lerp(SlowFactor, end.SlowFactor, t),
+                MathUtil.Lerp(Duration, end.Duration, t));
+        }
     }
 
     public sealed class SlowTrigger : IHitTrigger

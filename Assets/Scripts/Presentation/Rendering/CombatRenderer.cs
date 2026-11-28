@@ -26,6 +26,8 @@ namespace TapedLoaded.Presentation.Rendering
         private static readonly Color ExplosionColor = new Color(1f, 0.62f, 0.2f, 0.9f);
         private static readonly Color ChainColor = new Color(0.55f, 0.9f, 1f, 1f);
         private static readonly Color KillColor = new Color(1f, 1f, 1f, 0.5f);
+        private static readonly Color BurnTint = new Color(1f, 0.45f, 0.1f);
+        private static readonly Color CriticalColor = new Color(1f, 0.95f, 0.35f, 1f);
 
         private readonly List<TransientEffect> _effects = new List<TransientEffect>(MaxEffects);
         private readonly Dictionary<string, Color> _colors = new Dictionary<string, Color>();
@@ -97,6 +99,9 @@ namespace TapedLoaded.Presentation.Rendering
                         break;
                     case CombatEventType.ChainArc:
                         AddLine(e.Position, e.Position2, ChainColor, 0.12f);
+                        break;
+                    case CombatEventType.CriticalHit:
+                        AddRing(e.Position, 0.9f, CriticalColor, 0.15f);
                         break;
                     case CombatEventType.EnemyKilled:
                         AddRing(e.Position, 0.6f, KillColor, 0.18f);
@@ -172,6 +177,7 @@ namespace TapedLoaded.Presentation.Rendering
 
                 Color color = ColorOf(enemy.Definition.ColorHex);
                 if (enemy.SlowTimer > 0f) color = Color.Lerp(color, SlowTint, 0.4f);
+                if (enemy.IsBurning) color = Color.Lerp(color, BurnTint, 0.35f + 0.25f * Mathf.PingPong(Time.time * 6f, 1f));
                 if (enemy.HitFlashTimer > 0f) color = Color.Lerp(color, Color.white, 0.75f);
                 Place(_enemies.Next(), enemy.Position, enemy.Radius * 2f, color);
             }

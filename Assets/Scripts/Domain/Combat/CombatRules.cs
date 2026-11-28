@@ -61,5 +61,14 @@ namespace TapedLoaded.Domain.Combat
         public float DashSpeedMultiplier { get; set; } = 3.2f;
 
         public float BossSpawnDistance { get; set; } = 9f;
+
+        /// <summary>밀치기가 풀리는 빠르기(초당). 남은 밀림 거리의 1 − e^(−빠르기×시간)만큼씩 움직인다(R-22).</summary>
+        public float KnockbackRate { get; set; } = 14f;
+
+        /// <summary>보스가 받는 밀치기 비율.</summary>
+        public float BossKnockbackTaken { get; set; } = 0.25f;
+
+        /// <summary>한 적에게 쌓일 수 있는 밀림 거리의 최대값. 연사 총으로 끝없이 밀어내지 못하게 한다.</summary>
+        public float MaxKnockbackDistance { get; set; } = 3f;
     }
 }

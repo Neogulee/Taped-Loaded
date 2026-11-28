@@ -69,6 +69,16 @@ namespace TapedLoaded.Presentation.UI
 
         public static string Colored(string text, string hex) => "<color=" + hex + ">" + text + "</color>";
 
+        /// <summary>
+        /// 효과 줄 끝의 범위 표시 " [20~35%]"를 흐리게 칠한다. 굴린 값이 먼저 눈에 들어오게 하려는 것이다.
+        /// </summary>
+        public static string EffectLine(string prefix, string line, string hex)
+        {
+            int bracket = line.LastIndexOf(" [", StringComparison.Ordinal);
+            if (bracket < 0 || !line.EndsWith("]", StringComparison.Ordinal)) return Colored(prefix + line, hex);
+            return Colored(prefix + line.Substring(0, bracket), hex) + Colored(line.Substring(bracket), MutedHex);
+        }
+
         public static string RarityHex(int rank)
         {
             switch (rank)
@@ -90,12 +100,12 @@ namespace TapedLoaded.Presentation.UI
 
             for (int i = 0; i < card.Benefits.Length; i++)
             {
-                GUILayout.Label(Colored("+ " + card.Benefits[i], BenefitHex), styles.Body);
+                GUILayout.Label(EffectLine("+ ", card.Benefits[i], BenefitHex), styles.Body);
             }
 
             for (int i = 0; i < card.Drawbacks.Length; i++)
             {
-                GUILayout.Label(Colored("- " + card.Drawbacks[i], DrawbackHex), styles.Body);
+                GUILayout.Label(EffectLine("- ", card.Drawbacks[i], DrawbackHex), styles.Body);
             }
 
             GUILayout.Label(Colored(card.WeightText, MutedHex), styles.Small);

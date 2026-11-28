@@ -7,10 +7,11 @@ using TapedLoaded.Domain.Guns;
 using TapedLoaded.Domain.Inventory;
 using TapedLoaded.Domain.Parts;
 using TapedLoaded.Domain.Runs;
+using TapedLoaded.Domain.Stats;
 
 namespace TapedLoaded.Tests
 {
-    /// <summary>전투 시뮬레이션(UC-03, R-07~R-09). Unity 없이 고정 간격으로 돌린다.</summary>
+    /// <summary>전투 시뮬레이션(UC-03, R-07~R-09, R-19, R-21~R-23). Unity 없이 고정 간격으로 돌린다.</summary>
     public sealed class CombatWorldTests
     {
         private readonly GunRules _gunRules = new GunRules();
@@ -137,6 +138,68 @@ namespace TapedLoaded.Tests
             world.Step(TestData.Step, new CombatInput(Vec2.Zero));
 
             Assert.AreEqual(CombatOutcome.PlayerDied, world.Outcome);
+        }
+
+        [Test]
+        public void Burn_KeepsDamagingAfterTheHit()
+        {
+            // R-21: 탄 10 + 화상 초당 5(탄 피해의 50%) × 2초 = 20
+            Loadout loadout = TestData.Loadout(_gunRules, TestData.Gun(damage: 10f, fireRate: 0.1f));
+            loadout[0].Attach(TestData.Instance(TestData.Part("lighter", benefits: new IPartEffect[] { new OnHitBurnEffect(0.5f, 2f) })));
+            var world = new CombatWorld(TestData.Setup(loadout), new SplitMix64Random(11));
+            Enemy target = world.SpawnEnemy(TestData.Enemy(health: 100f), new Vec2(5f, 0f));
+
+            Assert.IsTrue(TestData.StepUntil(world, () => target.Health < 100f));
+            Assert.IsTrue(target.IsBurning);
+
+            TestData.StepFor(world, 3f);
+
+            Assert.AreEqual(80f, target.Health, 0.05f);
+            Assert.IsFalse(target.IsBurning);
+        }
+
+        [Test]
+        public void Knockback_PushesEnemyAlongTheShot()
+        {
+            // R-22: 탄이 날아가던 방향으로 정해진 거리만큼 밀려난다.
+            Loadout loadout = TestData.Loadout(_gunRules, TestData.Gun(damage: 1f, fireRate: 0.1f));
+            loadout[0].Attach(TestData.Instance(TestData.Part("hammer", benefits: new IPartEffect[] { new OnHitKnockbackEffect(1f) })));
+            var world = new CombatWorld(TestData.Setup(loadout), new SplitMix64Random(12));
+            var start = new Vec2(5f, 0f);
+            Enemy target = world.SpawnEnemy(TestData.Enemy(health: 100f), start);
+
+            Assert.IsTrue(TestData.StepUntil(world, () => target.Health < 100f));
+            TestData.StepFor(world, 1f);
+
+            Assert.AreEqual(1f, Vec2.Distance(target.Position, start), 1e-2f);
+            Assert.Greater(target.Position.X, start.X + 0.9f);
+        }
+
+        [Test]
+        public void CriticalHit_MultipliesDamage()
+        {
+            // R-23: 치명 확률 100%, 배율 2 + 1 = 3 → 탄 10이 30이 된다.
+            Loadout loadout = TestData.Loadout(_gunRules, TestData.Gun(damage: 10f, fireRate: 0.1f));
+            loadout[0].Attach(TestData.Instance(TestData.Part("razor", benefits: new IPartEffect[]
+            {
+                new StatEffect(StatModifier.Flat(GunStat.CritChance, 1f)),
+                new StatEffect(StatModifier.Flat(GunStat.CritMultiplier, 1f)),
+            })));
+            var world = new CombatWorld(TestData.Setup(loadout), new SplitMix64Random(13));
+            Enemy target = world.SpawnEnemy(TestData.Enemy(health: 100f), new Vec2(5f, 0f));
+
+            bool sawCritical = false;
+            for (int i = 0; i < 120 && target.Health >= 100f; i++)
+            {
+                world.Step(TestData.Step, new CombatInput(Vec2.Zero));
+                foreach (CombatEvent e in world.Events)
+                {
+                    if (e.Type == CombatEventType.CriticalHit) sawCritical = true;
+                }
+            }
+
+            Assert.AreEqual(70f, target.Health, 1e-3f);
+            Assert.IsTrue(sawCritical);
         }
 
         [Test]

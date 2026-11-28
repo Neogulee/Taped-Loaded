@@ -72,6 +72,16 @@ namespace TapedLoaded.Domain.Combat
         /// <summary>맞은 직후 깜빡임 남은 시간. 프레젠테이션용.</summary>
         public float HitFlashTimer { get; internal set; }
 
+        /// <summary>화상 초당 피해(R-21). 타고 있지 않으면 0.</summary>
+        public float BurnDamagePerSecond { get; internal set; }
+
+        public float BurnTimer { get; internal set; }
+
+        public bool IsBurning => BurnTimer > 0f;
+
+        /// <summary>아직 움직이지 않은 밀림 거리(R-22).</summary>
+        public Vec2 KnockbackRemaining { get; internal set; }
+
         internal void Reset(int id, EnemyDefinition definition, Vec2 position, float healthMultiplier, float dashInterval)
         {
             Id = id;
@@ -82,6 +92,9 @@ namespace TapedLoaded.Domain.Combat
             SlowFactor = 0f;
             SlowTimer = 0f;
             HitFlashTimer = 0f;
+            BurnDamagePerSecond = 0f;
+            BurnTimer = 0f;
+            KnockbackRemaining = Vec2.Zero;
             DashCooldown = dashInterval;
             DashRemaining = 0f;
             DashDirection = Vec2.Zero;
@@ -122,6 +135,9 @@ namespace TapedLoaded.Domain.Combat
 
         public bool IsAlive { get; internal set; }
 
+        /// <summary>발사할 때 치명타로 정해진 탄(R-23). 피해에 이미 배율이 곱해져 있다.</summary>
+        public bool IsCritical { get; private set; }
+
         internal void Reset(Vec2 position, Vec2 direction, GunStats stats, int gunIndex)
         {
             Position = position;
@@ -135,8 +151,15 @@ namespace TapedLoaded.Domain.Combat
             Homing = stats.Homing;
             GunIndex = gunIndex;
             IsAlive = true;
+            IsCritical = false;
             _recentCount = 0;
             _recentCursor = 0;
+        }
+
+        internal void MakeCritical(float multiplier)
+        {
+            Damage *= multiplier;
+            IsCritical = true;
         }
 
         /// <summary>같은 적을 연달아 두 번 맞히지 않으려고 최근에 맞힌 적을 기억한다.</summary>

@@ -12,6 +12,9 @@ namespace TapedLoaded.Domain.Combat
         GunOverheated,
         GunJammed,
         JunkCollected,
+
+        /// <summary>치명타가 들어갔다. 같은 자리에 Hit도 함께 기록된다.</summary>
+        CriticalHit,
     }
 
     /// <summary>
