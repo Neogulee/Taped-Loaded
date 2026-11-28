@@ -36,6 +36,7 @@ namespace TapedLoaded.Presentation.Rendering
         private static readonly Color CriticalColor = new Color(1f, 0.95f, 0.35f, 1f);
         private static readonly Color EnemyShotColor = new Color(0.86f, 0.72f, 1f);
         private static readonly Color TelegraphColor = new Color(1f, 0.3f, 0.25f, 0.85f);
+        private static readonly Color WallBounceColor = new Color(1f, 1f, 1f, 0.6f);
 
         private readonly List<TransientEffect> _effects = new List<TransientEffect>(MaxEffects);
         private readonly Dictionary<string, Color> _colors = new Dictionary<string, Color>();
@@ -165,6 +166,9 @@ namespace TapedLoaded.Presentation.Rendering
                         break;
                     case CombatEventType.GunJammed:
                         AddRing(e.Position, 0.8f, JamColor, 0.3f);
+                        break;
+                    case CombatEventType.WallBounce:
+                        AddRing(e.Position, 0.5f, WallBounceColor, 0.12f);
                         break;
                 }
             }
@@ -351,6 +355,9 @@ namespace TapedLoaded.Presentation.Rendering
                 Projectile projectile = projectiles[i];
                 if (!projectile.IsAlive) continue;
                 Color color = ColorOf(mounts[projectile.GunIndex].Gun.Definition.ColorHex);
+
+                // 강해진 탄(R-31)은 크기에 더해 밝게 칠해 한눈에 보이게 한다.
+                if (projectile.IsEmpowered) color = Color.Lerp(color, Color.white, 0.5f);
                 Place(_projectiles.Next(), projectile.Position, projectile.Radius * 2f, color);
             }
 

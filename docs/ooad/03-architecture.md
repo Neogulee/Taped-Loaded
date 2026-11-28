@@ -73,18 +73,20 @@ flowchart LR
 
 화살표는 "왼쪽을 오른쪽이 쓴다"는 뜻이다. 예를 들어 Effects는 Combat을 모르고, Combat이 Effects의 `IHitContext`를 구현한다.
 
+같은 총의 부품 수나 꼬리표를 세는 효과(R-33)는 꼬리표(`PartTag`)를 알아야 해서 Effects가 아니라 Parts에 둔다. 빌드 통로도 `IBuildSink`를 넓힌 `IPartBuildSink`를 Parts에 정의하고 Guns의 `GunBuildCalculator`가 구현한다. 그래서 Effects → Parts 방향이 그대로다.
+
 | 패키지 | 주요 타입 |
 |---|---|
 | Common | `Vec2`, `IRandom`, `SplitMix64Random`, `WeightedPicker`, `MathUtil`, `Guard` |
 | Stats | `GunStat`, `ModifierOp`, `StatModifier`, `StatSheet`, `StatLimits`, `GunStats` |
 | Effects | `IPartEffect`, `IBuildSink`, `IHitTrigger`, `IHitContext`, `ICombatTarget`, `StatEffect`, `OnHit*Effect`, `*Trigger` |
-| Parts | `PartDefinition`, `PartInstance`, `RarityDefinition`, `PartTag`, `PartMinter` |
-| Guns | `GunDefinition`, `Gun`, `GunBuild`, `GunBuildCalculator`, `GunRules`, `IWeightPenaltyCurve` |
+| Parts | `PartDefinition`, `PartInstance`, `RarityDefinition`, `PartTag`, `PartMinter`, `IPartBuildSink`, `PerTagStatEffect`, `LeanBuildEffect` |
+| Guns | `GunDefinition`, `Gun`, `GunBuild`, `GunBuildCalculator`, `GunRules`, `IWeightPenaltyCurve`, `ShotBoostEstimate` |
 | Inventory | `Loadout`, `Bag`, `ToolKit` |
 | Economy | `Wallet`, `EconomyRules` |
 | Rewards | `RewardOffer`, `OfferGenerator`, `OfferRequest`, `LootTable`, `PartSampler`, `RewardRules` |
 | Shops | `Shop`, `ShopItem` |
-| Combat | `CombatWorld`, `GunMount`, `Enemy`, `EnemyShot`, `Projectile`, `Pickup`, `PlayerAvatar`, `CombatEvent`, `ArenaBounds`, `IEnemyBehavior`, `IEnemyContext`, `*Behavior`, `SpawnTable`, `StageGoal`, `CombatRules`, `CombatSetup` |
+| Combat | `CombatWorld`, `GunMount`, `ShotBoost`, `Enemy`, `EnemyShot`, `Projectile`, `Pickup`, `PlayerAvatar`, `CombatEvent`, `ArenaBounds`, `IEnemyBehavior`, `IEnemyContext`, `*Behavior`, `SpawnTable`, `StageGoal`, `CombatRules`, `CombatSetup` |
 | Map | `RoomDefinition`, `StageNode`, `RouteGenerator`, `MapRules` |
 | Catalog | `IContentCatalog` |
 | Runs | `RunSession`, `GameRules`, `RunStatus`, `RunActionResult`, `RunStatistics` |
@@ -128,7 +130,7 @@ flowchart LR
     R -->|스테이지마다 Fork| CR["전투 난수"]
 ```
 
-전투 난수를 따로 떼어 내서(Fork), 전투에서 난수를 몇 번 쓰든 다음 보상·경로 후보는 흔들리지 않는다.
+전투 난수를 따로 떼어 내서(Fork), 전투에서 난수를 몇 번 쓰든 다음 보상·경로 후보는 흔들리지 않는다. 강해지는 탄(R-31)과 벽 튕김(R-32)은 열·발 수·위치로만 정해지고 난수를 쓰지 않으므로, 그런 부품이 없는 판의 결과는 예전과 같다.
 
 ## 6. 성능 전략(NFR-01)
 

@@ -9,21 +9,30 @@ namespace TapedLoaded.Domain.Guns
 {
     /// <summary>
     /// 빌드 계산 절차를 한곳에 모은 순수 객체(Pure Fabrication).
-    /// 1) 기본 스탯을 계산표에 넣고 2) 부품마다 효과를 적용하고 3) 계산한 뒤 4) 무게 페널티를 연사에 곱한다.
+    /// 1) 기본 스탯과 보강(R-34)을 계산표에 넣고 2) 부품마다 효과를 적용하고 3) 계산한 뒤 4) 무게 페널티를 연사에 곱한다.
+    /// 5) 마지막으로 강해지는 탄의 평균 배율(R-31)을 구해 예상 DPS에 넣는다.
+    /// 부품 효과는 같은 총의 부품 수와 꼬리표를 볼 수 있다(R-33). 붙인 순서와 상관없이 총 전체를 센다.
     /// </summary>
     public static class GunBuildCalculator
     {
-        public static GunBuild Calculate(GunDefinition definition, IReadOnlyList<PartInstance> parts, GunRules rules)
+        /// <param name="reinforcements">작업대에서 고철로 보강한 횟수(R-34). 한 번마다 적재 한도가 늘어난다.</param>
+        public static GunBuild Calculate(GunDefinition definition, IReadOnlyList<PartInstance> parts, GunRules rules, int reinforcements = 0)
         {
             if (definition == null) throw new ArgumentNullException(nameof(definition));
             if (parts == null) throw new ArgumentNullException(nameof(parts));
             if (rules == null) throw new ArgumentNullException(nameof(rules));
+            if (reinforcements < 0) throw new ArgumentOutOfRangeException(nameof(reinforcements));
 
-            var sink = new BuildSink();
+            var sink = new BuildSink(parts);
             for (int s = 0; s < GunStatInfo.Count; s++)
             {
                 var stat = (GunStat)s;
                 sink.Sheet.SetBase(stat, definition.GetBase(stat));
+            }
+
+            if (reinforcements > 0)
+            {
+                sink.Sheet.Add(StatModifier.Flat(GunStat.WeightCapacity, reinforcements * rules.ReinforceCapacityPerLevel));
             }
 
             float totalWeight = 0f;
@@ -46,13 +55,32 @@ namespace TapedLoaded.Domain.Guns
             values[(int)GunStat.FireRate] *= overload;
 
             var stats = new GunStats(values);
-            return new GunBuild(stats, sink.Triggers.ToArray(), totalWeight, capacity, overload);
+            return new GunBuild(stats, sink.Triggers.ToArray(), totalWeight, capacity, overload, ShotBoostEstimate.For(stats, rules));
         }
 
-        private sealed class BuildSink : IBuildSink
+        private sealed class BuildSink : IPartBuildSink
         {
             public readonly StatSheet Sheet = new StatSheet();
             public readonly List<IHitTrigger> Triggers = new List<IHitTrigger>();
+            private readonly IReadOnlyList<PartInstance> _parts;
+
+            public BuildSink(IReadOnlyList<PartInstance> parts)
+            {
+                _parts = parts;
+            }
+
+            public int PartCount => _parts.Count;
+
+            public int CountTag(PartTag tag)
+            {
+                int count = 0;
+                for (int i = 0; i < _parts.Count; i++)
+                {
+                    if (_parts[i].HasTag(tag)) count++;
+                }
+
+                return count;
+            }
 
             public void AddModifier(StatModifier modifier) => Sheet.Add(modifier);
 

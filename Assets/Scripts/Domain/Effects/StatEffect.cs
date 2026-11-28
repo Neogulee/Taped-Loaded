@@ -1,5 +1,4 @@
 using System;
-using TapedLoaded.Domain.Common;
 using TapedLoaded.Domain.Stats;
 
 namespace TapedLoaded.Domain.Effects
@@ -22,20 +21,18 @@ namespace TapedLoaded.Domain.Effects
         public void ApplyTo(IBuildSink sink, float scale) => sink.AddModifier(Modifier.Scaled(scale));
 
         /// <summary>
-        /// 같은 스탯·같은 연산끼리만 섞는다. 정수 스탯(관통·튕김·탄 수)의 고정값은 반올림해서
+        /// 같은 스탯·같은 연산끼리만 섞는다. 정수 스탯(관통·튕김·탄 수·벽 튕김)의 고정값은 반올림해서
         /// "관통 +1.6"처럼 보이는 값과 실제 값이 어긋나지 않게 한다.
         /// </summary>
         public IPartEffect Lerp(IPartEffect other, float t)
         {
             StatEffect end = EffectRange.Expect<StatEffect>(other);
-            if (end.Modifier.Stat != Modifier.Stat || end.Modifier.Op != Modifier.Op)
+            if (!Modifier.SameTarget(end.Modifier))
             {
                 throw new ArgumentException($"다른 스탯끼리는 범위를 만들 수 없습니다: {Modifier}, {end.Modifier}", nameof(other));
             }
 
-            float value = MathUtil.Lerp(Modifier.Value, end.Modifier.Value, t);
-            if (Modifier.Op == ModifierOp.Flat && GunStatInfo.IsInteger(Modifier.Stat)) value = MathUtil.RoundToInt(value);
-            return new StatEffect(Modifier.Stat, Modifier.Op, value);
+            return new StatEffect(Modifier.LerpTo(end.Modifier, t));
         }
     }
 }

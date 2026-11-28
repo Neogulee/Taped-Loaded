@@ -66,11 +66,13 @@ namespace TapedLoaded.Tests
             raw[(int)GunStat.ProjectileCount] = 2.6f;
             raw[(int)GunStat.MalfunctionChance] = 5f;
             raw[(int)GunStat.HeatCapacity] = 0f;
+            raw[(int)GunStat.WallBounce] = 2.4f;
 
             var stats = new GunStats(raw);
 
             Assert.AreEqual(30f, stats.FireRate, 1e-4f);
             Assert.AreEqual(3, stats.ProjectileCount);
+            Assert.AreEqual(2, stats.WallBounce);
             Assert.AreEqual(0.9f, stats.MalfunctionChance, 1e-4f);
             Assert.AreEqual(10f, stats.HeatCapacity, 1e-4f);
         }

@@ -37,6 +37,15 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
+        public void ReinforceCost_RisesWithEachReinforcementOfTheSameGun()
+        {
+            // R-34
+            Assert.AreEqual(8, _rules.ReinforceCost(0));
+            Assert.AreEqual(12, _rules.ReinforceCost(1));
+            Assert.AreEqual(16, _rules.ReinforceCost(2));
+        }
+
+        [Test]
         public void SkipReward_GrowsEveryTwoStages()
         {
             Assert.AreEqual(3, _rules.SkipReward(0));

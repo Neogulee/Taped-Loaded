@@ -7,14 +7,16 @@ using TapedLoaded.Domain.Stats;
 namespace TapedLoaded.Content
 {
     /// <summary>
-    /// 기본 부품 36종(흔함 13 · 드묾 13 · 희귀 6 · 전설 4). 수치는 1차 값이다.
+    /// 기본 부품 43종(흔함 15 · 드묾 16 · 희귀 8 · 전설 4). 수치는 1차 값이다.
     /// 희귀도는 부품 종류마다 정해져 있고 수치를 곱하지 않는다(R-26).
     /// 효과 한 줄은 고정값이거나 범위(최소~최대)다. 범위는 부품을 얻을 때 굴린다(R-20).
     /// 카드를 한눈에 읽을 수 있게 부품 하나의 효과·부작용은 합쳐서 3줄까지만 둔다(R-24).
     /// 부작용은 미리보기에 숫자로 잡히는 것(무게·열기·피해·연사 등)으로만 만든다. 고장·흔들림은 엔진에만 남겨 둔다(R-25).
-    /// 정수 스탯(관통·튕김·탄 수)의 범위는 굴린 뒤 반올림된다.
+    /// 정수 스탯(관통·튕김·탄 수·벽 튕김)의 범위는 굴린 뒤 반올림된다.
     /// 무게는 가장 가벼운 부품도 0.5다. 가벼운 부품을 잔뜩 붙여도 공짜면 한 총에 몰빵하는 게 정답이 되기 때문이다.
     /// 적재 5인 총에는 평균적인 부품(무게 1.3쯤)이 4개쯤 편하게 들어간다.
+    /// 숫자만 올리는 부품 말고도 총의 리듬이나 조건을 바꾸는 부품이 있다: 뜨거울수록 세지거나(숯), 과열을 무기로 바꾸거나(압력솥 추),
+    /// 몇 발마다 큰 탄을 쏘거나(태엽), 벽에 튕기거나(타이어), 부품이 적을 때만 켜지거나(고무 패킹), 같은 꼬리표를 모을수록 세진다(멀티탭).
     /// 방 루트 테이블이 부품을 이름으로 참조할 수 있게 속성으로 꺼내 둔다.
     /// </summary>
     public sealed class BuiltInParts
@@ -93,6 +95,13 @@ namespace TapedLoaded.Content
                 Effects(Times(GunStat.Damage, 0.82f, 0.9f)),
                 common);
 
+            // 벽에 닿은 탄이 튕겨 나와 지나온 적도 다시 맞힌다(R-32). 벽을 등지고 싸우거나 관통과 붙이면 좋다.
+            TireScrap = Part("tire_scrap", "고무 타이어 조각", "자전거 타이어를 잘라 붙였다. 탄이 벽에 맞고 통통 튀어나온다.", 1.2f, 9,
+                Tags(PartTag.Bounce),
+                Effects(Flat(GunStat.WallBounce, 2f, 3f), Percent(GunStat.Range, 0.2f, 0.3f)),
+                Effects(Times(GunStat.ProjectileSpeed, 0.85f, 0.92f)),
+                common);
+
             // ───────── 냉각 ─────────
 
             IcePack = Part("ice_pack", "아이스팩", "총열을 식혀 준다. 차가워서 손이 좀 굳는다.", 1.9f, 10,
@@ -127,6 +136,13 @@ namespace TapedLoaded.Content
                 Effects(Flat(GunStat.HeatPerShot, 1f, 2f)),
                 uncommon);
 
+            // 같은 총의 전기 부품(자기 포함)마다 피해가 오른다(R-33). 전기 부품을 한 총에 모을 이유가 된다.
+            PowerStrip = Part("power_strip", "멀티탭", "전기 부품을 꽂을수록 힘이 난다. 문어발은 위험하지만.", 1.1f, 12,
+                Tags(PartTag.Electric),
+                Effects(PerTag(PartTag.Electric, GunStat.Damage, 0.08f, 0.12f)),
+                Effects(Flat(GunStat.HeatPerShot, 1f, 2f)),
+                uncommon);
+
             // ───────── 연사·안정 ─────────
 
             Spring = Part("spring", "스프링", "침대에서 뜯어낸 스프링. 방아쇠가 빨라진다.", 1.0f, 10,
@@ -146,6 +162,20 @@ namespace TapedLoaded.Content
                 Effects(Flat(GunStat.WeightCapacity, 1.5f, 2.5f)),
                 None(),
                 common);
+
+            // 적재를 크게 늘리는 대신 연사를 내준다. 고무 손잡이보다 많이 싣고, 공짜는 아니다.
+            BikeRack = Part("bike_rack", "자전거 짐받이", "짐을 잔뜩 싣는다. 대신 총이 묵직해서 방아쇠가 굼뜨다.", 1.0f, 8,
+                Tags(PartTag.Reliability),
+                Effects(Flat(GunStat.WeightCapacity, 3f, 4f)),
+                Effects(Percent(GunStat.FireRate, -0.12f, -0.08f)),
+                common);
+
+            // 부품을 적게 붙인 총에서만 켜진다(R-33). 자기 포함 3개까지. 네 번째 부품을 붙이면 꺼진다.
+            RubberGasket = Part("rubber_gasket", "고무 패킹", "틈을 꽉 막아 준다. 단출하게 붙여야 제 성능이 난다.", 0.5f, 11,
+                Tags(PartTag.Rapid),
+                Effects(IfAtMost(3, GunStat.FireRate, 0.3f, 0.4f)),
+                None(),
+                uncommon);
 
             // ───────── 폭발·화염 ─────────
 
@@ -177,6 +207,22 @@ namespace TapedLoaded.Content
                 Tags(PartTag.Fire, PartTag.Sticky),
                 Effects(Burn(0.2f, 0.3f, 2.5f), Slow(0.2f, 0.3f, 1f)),
                 Effects(Flat(GunStat.HeatPerShot, 1f, 2f)),
+                rare);
+
+            // ───────── 열기: 열과 과열을 힘으로 바꾼다(R-31) ─────────
+
+            // 쏘기 직전 열 비율만큼 피해가 붙는다. 식은 총에서는 거의 안 붙는다. 열을 올리는 부품과 같이 쓴다.
+            Charcoal = Part("charcoal", "숯 덩어리", "고기 굽고 남은 숯. 총이 달아오를수록 탄도 벌겋게 달아 아프다.", 1.0f, 14,
+                Tags(PartTag.Heat),
+                Effects(Flat(GunStat.HeatDamageBonus, 0.7f, 0.9f)),
+                Effects(Flat(GunStat.HeatPerShot, 3f, 4f)),
+                rare);
+
+            // 과열이 풀린 뒤 몇 발이 세고 크게 나간다. 과열되지 않는 총에는 쓸모가 없다.
+            PressureWeight = Part("pressure_weight", "압력솥 추", "칙칙칙… 김이 빠지고 나면 몇 발이 묵직하게 나간다.", 1.3f, 14,
+                Tags(PartTag.Heat, PartTag.Heavy),
+                Effects(Flat(GunStat.OverheatBurstBonus, 1.5f, 2f)),
+                Effects(Flat(GunStat.HeatPerShot, 2f, 3f)),
                 rare);
 
             // ───────── 끈적 ─────────
@@ -226,6 +272,13 @@ namespace TapedLoaded.Content
                 Effects(Times(GunStat.Damage, 0.85f, 0.92f)),
                 common);
 
+            // 몇 발(규칙: 4발)마다 한 발이 크고 세다(R-31). 평균으로는 피해 +30~40%, 연사를 조금 내준다.
+            WindUpKey = Part("wind_up_key", "태엽 장치", "드르륵 감았다가 네 번째에 탁 풀린다. 그 한 발이 크고 아프다.", 1.0f, 12,
+                Tags(PartTag.Heavy),
+                Effects(Flat(GunStat.BigShotBonus, 1.2f, 1.6f)),
+                Effects(Percent(GunStat.FireRate, -0.12f, -0.08f)),
+                uncommon);
+
             // ───────── 밀치기 ─────────
 
             Plunger = Part("plunger", "뚫어뻥", "탄 끝에 뚫어뻥을 끼웠다. 맞은 놈이 뻥 하고 밀려난다. 무겁다.", 1.9f, 14,
@@ -270,13 +323,14 @@ namespace TapedLoaded.Content
             {
                 Toothpick, SewingNeedle, FridgeMagnet, Compass, Straw,
                 CrossPipe, ShowerHead, Fork,
-                RubberBand, PingPongBall,
+                RubberBand, PingPongBall, TireScrap,
                 IcePack, FrozenPeas, PcFan,
-                Battery, CopperWire,
-                Spring, OilCan, RubberGrip,
+                Battery, CopperWire, PowerStrip,
+                Spring, OilCan, RubberGrip, BikeRack, RubberGasket,
                 Firecracker, Balloon, ButaneCan, Lighter, ChiliFlakes,
+                Charcoal, PressureWeight,
                 DuctTape, ChewingGum,
-                Magnifier, HexNut, RazorBlade, Glasses, Dice,
+                Magnifier, HexNut, RazorBlade, Glasses, Dice, WindUpKey,
                 Plunger, HairDryer,
                 PowerDrill, CarBattery, FireExtinguisher, BlenderBlade,
             };
@@ -302,6 +356,8 @@ namespace TapedLoaded.Content
 
         public PartDefinition PingPongBall { get; }
 
+        public PartDefinition TireScrap { get; }
+
         public PartDefinition IcePack { get; }
 
         public PartDefinition FrozenPeas { get; }
@@ -312,11 +368,17 @@ namespace TapedLoaded.Content
 
         public PartDefinition CopperWire { get; }
 
+        public PartDefinition PowerStrip { get; }
+
         public PartDefinition Spring { get; }
 
         public PartDefinition OilCan { get; }
 
         public PartDefinition RubberGrip { get; }
+
+        public PartDefinition BikeRack { get; }
+
+        public PartDefinition RubberGasket { get; }
 
         public PartDefinition Firecracker { get; }
 
@@ -327,6 +389,10 @@ namespace TapedLoaded.Content
         public PartDefinition Lighter { get; }
 
         public PartDefinition ChiliFlakes { get; }
+
+        public PartDefinition Charcoal { get; }
+
+        public PartDefinition PressureWeight { get; }
 
         public PartDefinition DuctTape { get; }
 
@@ -341,6 +407,8 @@ namespace TapedLoaded.Content
         public PartDefinition Glasses { get; }
 
         public PartDefinition Dice { get; }
+
+        public PartDefinition WindUpKey { get; }
 
         public PartDefinition Plunger { get; }
 
@@ -405,6 +473,16 @@ namespace TapedLoaded.Content
 
         private static EffectRange Knockback(float min, float max) =>
             Between(new OnHitKnockbackEffect(min), new OnHitKnockbackEffect(max));
+
+        // ───────── 같은 총의 부품을 보는 효과(R-33) ─────────
+
+        /// <summary>같은 총의 꼬리표 부품(자기 포함) 하나마다 퍼센트만큼.</summary>
+        private static EffectRange PerTag(PartTag tag, GunStat stat, float min, float max) =>
+            Between(new PerTagStatEffect(tag, StatModifier.Percent(stat, min)), new PerTagStatEffect(tag, StatModifier.Percent(stat, max)));
+
+        /// <summary>같은 총의 부품이 maxParts개(자기 포함) 이하일 때만 퍼센트만큼.</summary>
+        private static EffectRange IfAtMost(int maxParts, GunStat stat, float min, float max) =>
+            Between(new LeanBuildEffect(maxParts, StatModifier.Percent(stat, min)), new LeanBuildEffect(maxParts, StatModifier.Percent(stat, max)));
 
         private static EffectRange Fixed(IPartEffect effect) => EffectRange.Fixed(effect);
 

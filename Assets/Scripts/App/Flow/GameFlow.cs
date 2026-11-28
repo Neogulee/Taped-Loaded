@@ -76,7 +76,7 @@ namespace TapedLoaded.App.Flow
             Rules = rules ?? throw new ArgumentNullException(nameof(rules));
             Views = views ?? throw new ArgumentNullException(nameof(views));
             Input = input ?? throw new ArgumentNullException(nameof(input));
-            Models = new ScreenModelFactory();
+            Models = new ScreenModelFactory(rules.Guns);
             _seeds = new SplitMix64Random(masterSeed);
         }
 

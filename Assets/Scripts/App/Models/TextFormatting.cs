@@ -72,6 +72,10 @@ namespace TapedLoaded.App.Models
                 case GunStat.WeightCapacity: return "적재 한도";
                 case GunStat.CritChance: return "치명 확률";
                 case GunStat.CritMultiplier: return "치명 피해";
+                case GunStat.HeatDamageBonus: return "열 가득일 때 피해";
+                case GunStat.OverheatBurstBonus: return "과열 뒤 탄 피해";
+                case GunStat.BigShotBonus: return "큰 탄 피해";
+                case GunStat.WallBounce: return "벽 튕김";
                 default: return stat.ToString();
             }
         }
@@ -96,6 +100,7 @@ namespace TapedLoaded.App.Models
                 case PartTag.Fire: return "화염";
                 case PartTag.Knockback: return "밀치기";
                 case PartTag.Critical: return "치명";
+                case PartTag.Heat: return "열기";
                 default: return tag.ToString();
             }
         }
@@ -131,10 +136,22 @@ namespace TapedLoaded.App.Models
         private readonly Dictionary<Type, Func<IPartEffect, IPartEffect, float, string>> _rangeDescribers =
             new Dictionary<Type, Func<IPartEffect, IPartEffect, float, string>>();
 
-        public PartTextFormatter()
+        /// <param name="rules">"다음 3발", "4발마다"처럼 규칙 수치가 들어가는 문구에 쓴다. 없으면 기본 규칙.</param>
+        public PartTextFormatter(GunRules rules = null)
         {
+            Rules = rules ?? new GunRules();
+
             Register<StatEffect>(
-                (effect, scale) => DescribeModifier(effect.Modifier.Scaled(scale)),
+                (effect, scale) => DescribeStat(effect.Modifier.Scaled(scale)),
+                (min, max, scale) => DescribeModifierRange(min.Modifier.Scaled(scale), max.Modifier.Scaled(scale)));
+
+            // R-33: 같은 총의 부품을 보는 효과. 자기 자신도 센다.
+            Register<PerTagStatEffect>(
+                (effect, scale) => $"이 총의 {UiText.TagName(effect.Tag)} 부품 하나마다 {DescribeModifier(effect.For(1, scale))} (자기 포함)",
+                (min, max, scale) => DescribeModifierRange(min.For(1, scale), max.For(1, scale)));
+
+            Register<LeanBuildEffect>(
+                (effect, scale) => $"이 총의 부품이 {effect.MaxParts}개 이하일 때 {DescribeModifier(effect.Modifier.Scaled(scale))} (자기 포함)",
                 (min, max, scale) => DescribeModifierRange(min.Modifier.Scaled(scale), max.Modifier.Scaled(scale)));
 
             Register<OnHitExplosionEffect>(
@@ -175,6 +192,9 @@ namespace TapedLoaded.App.Models
                 (effect, scale) => $"적중 시 밀치기 {TextUtil.Num(effect.CreateTrigger(scale).Distance, "0.0#")}칸",
                 (min, max, scale) => NumberRange(min.CreateTrigger(scale).Distance, max.CreateTrigger(scale).Distance, "0.0#", "칸"));
         }
+
+        /// <summary>문구에 쓰는 총 규칙(과열 뒤 탄 수, 큰 탄 간격).</summary>
+        public GunRules Rules { get; }
 
         /// <param name="describer">효과 한 줄 설명</param>
         /// <param name="rangeDescriber">범위 표시(대괄호 안). 없으면 범위를 보여 주지 않는다.</param>
@@ -223,6 +243,29 @@ namespace TapedLoaded.App.Models
             string text = Describe(rolled, scale);
             string rangeText = DescribeRange(range, scale);
             return rangeText.Length > 0 ? $"{text} [{rangeText}]" : text;
+        }
+
+        /// <summary>
+        /// 스탯 효과 한 줄. 강해지는 탄(R-31)은 규칙이 문장에 들어가야 뜻이 통해서 따로 쓴다.
+        /// 예) "뜨거울수록 피해 증가: 열 가득일 때 +80%", "과열이 풀리면 다음 3발이 크게: 피해 +175%", "4발마다 큰 탄: 피해 +140%"
+        /// </summary>
+        public string DescribeStat(StatModifier modifier)
+        {
+            if (modifier.Op == ModifierOp.Flat && modifier.Value > 0f)
+            {
+                string percent = "+" + TextUtil.Num(modifier.Value * 100f, "0") + "%";
+                switch (modifier.Stat)
+                {
+                    case GunStat.HeatDamageBonus:
+                        return "뜨거울수록 피해 증가: 열 가득일 때 " + percent;
+                    case GunStat.OverheatBurstBonus:
+                        return $"과열이 풀리면 다음 {Rules.OverheatBurstShots}발이 크게: 피해 " + percent;
+                    case GunStat.BigShotBonus:
+                        return $"{Rules.BigShotInterval}발마다 큰 탄: 피해 " + percent;
+                }
+            }
+
+            return DescribeModifier(modifier);
         }
 
         public static string DescribeModifier(StatModifier modifier)
@@ -315,6 +358,9 @@ namespace TapedLoaded.App.Models
                 case GunStat.CritChance:
                     return TextUtil.Num(value * 100f, "0.#");
                 case GunStat.CritMultiplier:
+                case GunStat.HeatDamageBonus:
+                case GunStat.OverheatBurstBonus:
+                case GunStat.BigShotBonus:
                     return TextUtil.Num(value * 100f, "0");
                 case GunStat.PatternSpread:
                 case GunStat.Inaccuracy:
@@ -323,6 +369,7 @@ namespace TapedLoaded.App.Models
                 case GunStat.ProjectileCount:
                 case GunStat.Pierce:
                 case GunStat.Bounce:
+                case GunStat.WallBounce:
                     return TextUtil.Num(value, "0");
                 default:
                     return TextUtil.Num(value, "0.##");
@@ -337,6 +384,9 @@ namespace TapedLoaded.App.Models
                 case GunStat.CritChance:
                     return "%p";
                 case GunStat.CritMultiplier:
+                case GunStat.HeatDamageBonus:
+                case GunStat.OverheatBurstBonus:
+                case GunStat.BigShotBonus:
                     return "%";
                 case GunStat.PatternSpread:
                 case GunStat.Inaccuracy:
@@ -363,6 +413,9 @@ namespace TapedLoaded.App.Models
     {
         /// <summary>과열까지 이보다 오래 걸리면 "과열 없음"으로 본다(초).</summary>
         private const float NeverOverheatSeconds = 999.5f;
+
+        /// <summary>강해지는 탄의 평균 배율이 이보다 크면 "평균 +N%"로, 아니면 안 붙는 이유를 쓴다(+0.5% 미만은 0%로 보인다).</summary>
+        private const float BoostShownAbove = 1.005f;
 
         private readonly PartTextFormatter _parts;
         private readonly Dictionary<Type, string> _triggerNames = new Dictionary<Type, string>();
@@ -398,7 +451,7 @@ namespace TapedLoaded.App.Models
             var lines = new List<string>
             {
                 $"피해 {TextUtil.Num(stats.Damage, "0.#")} × {stats.ProjectileCount}발 · 연사 {TextUtil.Num(stats.FireRate, "0.##")}/초",
-                $"사거리 {TextUtil.Num(stats.Range, "0.#")} · 관통 {stats.Pierce} · 튕김 {stats.Bounce}",
+                RangeLine(stats),
                 ProjectileLine(stats),
             };
 
@@ -407,8 +460,12 @@ namespace TapedLoaded.App.Models
                 lines.Add($"치명타 확률 {TextUtil.Percent(stats.CritChance)} · 피해 {TextUtil.Num(stats.CritMultiplier * 100f, "0")}%");
             }
 
+            AddBoostLines(build, lines);
+
             string triggers = DescribeTriggers(build.HitTriggers);
             if (triggers.Length > 0) lines.Add("적중 효과: " + triggers);
+
+            AddConditionLines(gun, lines);
 
             if (stats.MalfunctionChance > 0f)
             {
@@ -480,8 +537,87 @@ namespace TapedLoaded.App.Models
                 HeatWarning = Overheats(after),
                 LoadText = load,
                 Overloaded = after.IsOverloaded,
-                ExtraText = DescribeExtras(before, after),
+                ExtraText = DescribeExtras(gun, part, before, after),
             };
+        }
+
+        /// <summary>"사거리 10 · 관통 1 · 튕김 0", 벽 튕김이 있으면 "· 벽 튕김 2"까지(R-32).</summary>
+        private static string RangeLine(GunStats stats)
+        {
+            string line = $"사거리 {TextUtil.Num(stats.Range, "0.#")} · 관통 {stats.Pierce} · 튕김 {stats.Bounce}";
+            if (stats.WallBounce > 0) line += $" · 벽 튕김 {stats.WallBounce}";
+            return line;
+        }
+
+        /// <summary>
+        /// 강해지는 탄(R-31) 한 줄씩. 최대치와 DPS에 들어간 평균을 같이 쓴다.
+        /// 식은 총이라 안 붙는 경우는 이유를 적는다. 그래야 DPS가 그대로인 까닭이 보인다.
+        /// </summary>
+        private void AddBoostLines(GunBuild build, List<string> lines)
+        {
+            GunStats stats = build.Stats;
+            ShotBoostEstimate boosts = build.ShotBoosts;
+            GunRules rules = _parts.Rules;
+
+            if (stats.HeatDamageBonus > 0f)
+            {
+                string line = "뜨거울수록 피해: 열 가득 +" + TextUtil.Percent(stats.HeatDamageBonus);
+                lines.Add(line + (boosts.Heat > BoostShownAbove ? " · 평균 +" + TextUtil.Percent(boosts.Heat - 1f) : " · 식은 총이라 거의 안 붙음"));
+            }
+
+            if (stats.OverheatBurstBonus > 0f)
+            {
+                string line = $"과열 풀린 뒤 {rules.OverheatBurstShots}발 피해 +" + TextUtil.Percent(stats.OverheatBurstBonus);
+                lines.Add(line + (boosts.Burst > BoostShownAbove
+                    ? " · 평균 +" + TextUtil.Percent(boosts.Burst - 1f)
+                    : $" · {TextUtil.Num(rules.HeatEstimateSeconds, "0")}초 안에 과열 안 됨"));
+            }
+
+            if (stats.BigShotBonus > 0f)
+            {
+                lines.Add($"{rules.BigShotInterval}발마다 큰 탄: 피해 +{TextUtil.Percent(stats.BigShotBonus)} · 평균 +{TextUtil.Percent(boosts.BigShot - 1f)}");
+            }
+        }
+
+        /// <summary>
+        /// 같은 총의 부품을 보는 효과(R-33)가 지금 어떤지. 꼬리표 효과는 센 수와 결과를, 부품 수 조건은 꺼졌을 때만 적는다.
+        /// </summary>
+        private static void AddConditionLines(Gun gun, List<string> lines)
+        {
+            int partCount = gun.Parts.Count;
+            for (int i = 0; i < partCount; i++)
+            {
+                PartInstance part = gun.Parts[i];
+                AddConditionLines(gun, part, part.Benefits, partCount, lines);
+                AddConditionLines(gun, part, part.Drawbacks, partCount, lines);
+            }
+        }
+
+        private static void AddConditionLines(Gun gun, PartInstance part, IReadOnlyList<IPartEffect> effects, int partCount, List<string> lines)
+        {
+            for (int e = 0; e < effects.Count; e++)
+            {
+                if (effects[e] is LeanBuildEffect lean && !lean.IsActive(partCount))
+                {
+                    lines.Add($"{part.DisplayName} 꺼짐: 부품 {partCount}개 (켜지려면 {lean.MaxParts}개 이하)");
+                }
+                else if (effects[e] is PerTagStatEffect perTag)
+                {
+                    int count = CountTag(gun.Parts, perTag.Tag);
+                    lines.Add($"{part.DisplayName}: {UiText.TagName(perTag.Tag)} 부품 {count}개 → {PartTextFormatter.DescribeModifier(perTag.For(count))}");
+                }
+            }
+        }
+
+        private static int CountTag(IReadOnlyList<PartInstance> parts, PartTag tag)
+        {
+            int count = 0;
+            for (int i = 0; i < parts.Count; i++)
+            {
+                if (parts[i].HasTag(tag)) count++;
+            }
+
+            return count;
         }
 
         /// <summary>"탄속 24 · 탄 크기 0.16", 유도가 있으면 "· 유도 90°/초"까지.</summary>
@@ -520,12 +656,14 @@ namespace TapedLoaded.App.Models
         }
 
         /// <summary>
-        /// DPS·열·적재 말고 바뀌는 것. 부품 하나는 3줄까지라(R-24) 많아야 세 개다.
+        /// DPS·열·적재 말고 바뀌는 것. 부품 하나는 3줄까지라(R-24) 보통 세 개를 넘지 않는다. 넘으면 앞의 셋만 보인다.
         /// 부작용(탄속·탄 크기 감소 등)도 여기서 보여야 미리보기에 안 보이는 손해가 없다(R-25).
+        /// 부품 수 조건(R-33)이 꺼지는 건 DPS가 왜 떨어지는지 알려 줘야 해서 맨 앞에 둔다.
         /// </summary>
-        private string DescribeExtras(GunBuild before, GunBuild after)
+        private string DescribeExtras(Gun gun, PartInstance part, GunBuild before, GunBuild after)
         {
-            var notes = new List<string>(3);
+            var notes = new List<string>(4);
+            AddSwitchOffNotes(gun, part, notes);
 
             // 미리보기는 새 부품을 맨 뒤에 붙여 계산하므로(Gun.PreviewWith) 늘어난 적중 효과는 목록 끝에 있다.
             for (int i = before.HitTriggers.Count; i < after.HitTriggers.Count; i++)
@@ -535,6 +673,27 @@ namespace TapedLoaded.App.Models
 
             GunStats a = before.Stats;
             GunStats b = after.Stats;
+            // 열에 따른 강화는 DPS가 그대로일 수 있다. 그때는 이유를 붙여서 "왜 0%지?"가 없게 한다.
+            if (Changed(a.HeatDamageBonus, b.HeatDamageBonus, 0.0001f))
+            {
+                string note = $"열 가득 피해 +{TextUtil.Percent(a.HeatDamageBonus)} → +{TextUtil.Percent(b.HeatDamageBonus)}";
+                if (b.HeatDamageBonus > 0f && after.ShotBoosts.Heat <= BoostShownAbove) note += " (식은 총이라 0)";
+                notes.Add(note);
+            }
+
+            if (Changed(a.OverheatBurstBonus, b.OverheatBurstBonus, 0.0001f))
+            {
+                string note = $"과열 뒤 탄 +{TextUtil.Percent(a.OverheatBurstBonus)} → +{TextUtil.Percent(b.OverheatBurstBonus)}";
+                if (b.OverheatBurstBonus > 0f && after.ShotBoosts.Burst <= BoostShownAbove) note += " (과열 안 돼서 0)";
+                notes.Add(note);
+            }
+
+            if (Changed(a.BigShotBonus, b.BigShotBonus, 0.0001f))
+            {
+                notes.Add($"큰 탄 +{TextUtil.Percent(a.BigShotBonus)} → +{TextUtil.Percent(b.BigShotBonus)}");
+            }
+
+            if (b.WallBounce != a.WallBounce) notes.Add($"벽 튕김 {a.WallBounce} → {b.WallBounce}");
             if (Math.Abs(b.CritChance - a.CritChance) > 0.0001f) notes.Add($"치명 {TextUtil.Percent(a.CritChance)} → {TextUtil.Percent(b.CritChance)}");
             if (Math.Abs(b.CritMultiplier - a.CritMultiplier) > 0.0001f)
             {
@@ -560,6 +719,43 @@ namespace TapedLoaded.App.Models
         }
 
         private static bool Changed(float before, float after, float epsilon) => Math.Abs(after - before) > epsilon;
+
+        /// <summary>
+        /// 부품을 하나 더 붙이면 꺼지는 부품 수 조건(R-33). 이미 붙은 부품이 꺼지면 "고무 패킹 꺼짐",
+        /// 새 부품 자신이 처음부터 꺼진 채라면 "고무 패킹 안 켜짐 (부품 4개)".
+        /// </summary>
+        private static void AddSwitchOffNotes(Gun gun, PartInstance part, List<string> notes)
+        {
+            int countBefore = gun.Parts.Count;
+            int countAfter = countBefore + 1;
+            for (int i = 0; i < gun.Parts.Count; i++)
+            {
+                PartInstance attached = gun.Parts[i];
+                if (TurnsOff(attached, countBefore, countAfter)) notes.Add($"{attached.DisplayName} 꺼짐");
+            }
+
+            if (HasInactiveLean(part, countAfter)) notes.Add($"{part.DisplayName} 안 켜짐 (부품 {countAfter}개)");
+        }
+
+        private static bool TurnsOff(PartInstance part, int countBefore, int countAfter)
+        {
+            for (int i = 0; i < part.Benefits.Count; i++)
+            {
+                if (part.Benefits[i] is LeanBuildEffect lean && lean.IsActive(countBefore) && !lean.IsActive(countAfter)) return true;
+            }
+
+            return false;
+        }
+
+        private static bool HasInactiveLean(PartInstance part, int partCount)
+        {
+            for (int i = 0; i < part.Benefits.Count; i++)
+            {
+                if (part.Benefits[i] is LeanBuildEffect lean && !lean.IsActive(partCount)) return true;
+            }
+
+            return false;
+        }
 
         /// <summary>계속 쏘면 언젠가 과열되는지. 아주 오래 걸리면(1000초 가까이) 과열 안 되는 것으로 본다.</summary>
         private static bool Overheats(GunBuild build) => build.SecondsToOverheat < NeverOverheatSeconds;

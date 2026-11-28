@@ -253,7 +253,7 @@ namespace TapedLoaded.Domain.Combat
 
                 Vec2 aim = (target.Position - origin).Normalized;
                 if (aim.SqrMagnitude < 0.5f) aim = Player.Facing;
-                FireVolley(mount.Index, origin, aim, stats);
+                FireVolley(mount.Index, origin, aim, stats, mount.NextShotBoost(_gunRules));
 
                 FireResult result = mount.RegisterShot(_gunRules, _random);
                 if (result.Overheated) _events.Add(CombatEvent.At(CombatEventType.GunOverheated, origin, 0f, g));
@@ -279,8 +279,8 @@ namespace TapedLoaded.Domain.Combat
             return best;
         }
 
-        /// <summary>R-07: n발을 퍼짐 각도 안에 균등 배치하고 흔들림을 더한다.</summary>
-        private void FireVolley(int gunIndex, Vec2 origin, Vec2 aim, GunStats stats)
+        /// <summary>R-07: n발을 퍼짐 각도 안에 균등 배치하고 흔들림을 더한다. 강화(R-31)는 한 번에 나가는 모든 발에 같이 붙는다.</summary>
+        private void FireVolley(int gunIndex, Vec2 origin, Vec2 aim, GunStats stats, ShotBoost boost)
         {
             int count = stats.ProjectileCount;
             float spread = count > 1
@@ -296,6 +296,10 @@ namespace TapedLoaded.Domain.Combat
 
                 Projectile projectile = _projectilePool.Count > 0 ? _projectilePool.Pop() : new Projectile();
                 projectile.Reset(origin, direction, stats, gunIndex);
+                if (boost.DamageMultiplier != 1f || boost.Empowered)
+                {
+                    projectile.Boost(boost.DamageMultiplier, boost.Empowered, _gunRules.EmpoweredShotRadiusMultiplier);
+                }
 
                 // R-23: 치명타는 쏠 때 정한다. 확률이 0이면 난수를 쓰지 않는다(기존 판의 결정성 유지).
                 if (stats.CritChance > 0f && _random.NextFloat() < stats.CritChance) projectile.MakeCritical(stats.CritMultiplier);
@@ -330,16 +334,64 @@ namespace TapedLoaded.Domain.Combat
                 {
                     projectile.Position += projectile.Direction * stepLength;
 
-                    // 벽을 넘은 탄은 사라진다(R-29).
+                    // 벽을 넘은 탄은 사라진다(R-29). 벽 튕김이 남았으면 튕겨 나온다(R-32).
                     if (!Arena.Contains(projectile.Position))
                     {
-                        projectile.IsAlive = false;
-                        break;
+                        if (projectile.WallBounceLeft <= 0)
+                        {
+                            projectile.IsAlive = false;
+                            break;
+                        }
+
+                        BounceOffWall(projectile);
                     }
 
                     ResolveCollisions(projectile);
                 }
             }
+        }
+
+        /// <summary>
+        /// R-32: 벽을 넘은 만큼 안으로 접어 넣고, 넘은 축의 방향을 뒤집는다. 모서리면 두 축을 다 뒤집어도 한 번으로 센다.
+        /// 맞힌 적 기억을 지워서 돌아오는 길에 같은 적을 다시 맞힐 수 있다.
+        /// </summary>
+        private void BounceOffWall(Projectile projectile)
+        {
+            float halfWidth = Arena.HalfWidth;
+            float halfHeight = Arena.HalfHeight;
+            float x = projectile.Position.X;
+            float y = projectile.Position.Y;
+            float dx = projectile.Direction.X;
+            float dy = projectile.Direction.Y;
+
+            if (x > halfWidth)
+            {
+                x = 2f * halfWidth - x;
+                dx = -MathUtil.Abs(dx);
+            }
+            else if (x < -halfWidth)
+            {
+                x = -2f * halfWidth - x;
+                dx = MathUtil.Abs(dx);
+            }
+
+            if (y > halfHeight)
+            {
+                y = 2f * halfHeight - y;
+                dy = -MathUtil.Abs(dy);
+            }
+            else if (y < -halfHeight)
+            {
+                y = -2f * halfHeight - y;
+                dy = MathUtil.Abs(dy);
+            }
+
+            Vec2 wallPoint = Arena.Clamp(projectile.Position);
+            projectile.Position = Arena.Clamp(new Vec2(x, y));
+            projectile.Direction = new Vec2(dx, dy);
+            projectile.WallBounceLeft--;
+            projectile.ForgetHits();
+            _events.Add(CombatEvent.At(CombatEventType.WallBounce, wallPoint, 0f, projectile.GunIndex));
         }
 
         private void Steer(Projectile projectile, float deltaTime)

@@ -1,3 +1,5 @@
+using TapedLoaded.Domain.Common;
+
 namespace TapedLoaded.Domain.Stats
 {
     /// <summary>스탯 하나를 바꾸는 값 객체.</summary>
@@ -36,6 +38,20 @@ namespace TapedLoaded.Domain.Stats
             }
 
             return new StatModifier(Stat, Op, Value * scale);
+        }
+
+        /// <summary>같은 스탯·같은 연산인지. 범위(R-20)의 양 끝은 이래야 섞을 수 있다.</summary>
+        public bool SameTarget(StatModifier other) => other.Stat == Stat && other.Op == Op;
+
+        /// <summary>
+        /// 두 수정치 사잇값. 대상이 다르면 섞을 수 없다(호출하는 쪽이 <see cref="SameTarget"/>으로 먼저 확인한다).
+        /// 정수 스탯(관통·튕김·탄 수·벽 튕김)의 고정값은 반올림해서 "관통 +1.6"처럼 보이는 값과 실제 값이 어긋나지 않게 한다.
+        /// </summary>
+        public StatModifier LerpTo(StatModifier end, float t)
+        {
+            float value = MathUtil.Lerp(Value, end.Value, t);
+            if (Op == ModifierOp.Flat && GunStatInfo.IsInteger(Stat)) value = MathUtil.RoundToInt(value);
+            return new StatModifier(Stat, Op, value);
         }
 
         public override string ToString() => $"{Stat} {Op} {Value}";

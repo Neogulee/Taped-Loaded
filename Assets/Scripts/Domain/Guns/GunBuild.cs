@@ -16,15 +16,17 @@ namespace TapedLoaded.Domain.Guns
             IReadOnlyList<IHitTrigger> hitTriggers,
             float totalWeight,
             float weightCapacity,
-            float overloadMultiplier)
+            float overloadMultiplier,
+            ShotBoostEstimate shotBoosts)
         {
             Stats = stats ?? throw new ArgumentNullException(nameof(stats));
             HitTriggers = hitTriggers ?? Array.Empty<IHitTrigger>();
             TotalWeight = totalWeight;
             WeightCapacity = weightCapacity;
             OverloadMultiplier = overloadMultiplier;
+            ShotBoosts = shotBoosts;
 
-            DamageEstimate estimate = EstimateDamage(Stats, HitTriggers);
+            DamageEstimate estimate = EstimateDamage(Stats, HitTriggers, shotBoosts.Total);
             EstimatedDps = estimate.Total;
             BulletDps = estimate.BulletDps;
         }
@@ -44,8 +46,12 @@ namespace TapedLoaded.Domain.Guns
 
         public bool IsOverloaded => LoadRatio > 1f;
 
+        /// <summary>강해지는 탄(뜨거울수록 피해, 과열 뒤 탄, 큰 탄)의 평균 배율(R-31). 예상 DPS에 이미 들어 있다.</summary>
+        public ShotBoostEstimate ShotBoosts { get; }
+
         /// <summary>
         /// 예상 DPS: 한 마리를 계속 쏠 때의 초당 피해(R-28). 치명타는 기대값으로(R-23), 폭발·화상은 그 한 마리가 받는 몫만 넣는다.
+        /// 강해지는 탄은 평균 배율로 넣는다(R-31, <see cref="ShotBoostEstimate"/>).
         /// 관통·튕김·연쇄처럼 여러 마리에게 가는 피해와 과열로 쉬는 시간은 넣지 않는다. 화면이 따로 보여 준다.
         /// </summary>
         public float EstimatedDps { get; }
@@ -66,9 +72,9 @@ namespace TapedLoaded.Domain.Guns
             }
         }
 
-        private static DamageEstimate EstimateDamage(GunStats stats, IReadOnlyList<IHitTrigger> triggers)
+        private static DamageEstimate EstimateDamage(GunStats stats, IReadOnlyList<IHitTrigger> triggers, float shotBoost)
         {
-            var estimate = new DamageEstimate(stats.Damage * stats.ExpectedCritFactor, stats.ProjectileCount, stats.FireRate);
+            var estimate = new DamageEstimate(stats.Damage * stats.ExpectedCritFactor * shotBoost, stats.ProjectileCount, stats.FireRate);
             for (int i = 0; i < triggers.Count; i++)
             {
                 if (triggers[i] is IDamageEstimating damaging) damaging.Estimate(estimate);

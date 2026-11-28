@@ -3,7 +3,7 @@ using TapedLoaded.Domain.Parts;
 
 namespace TapedLoaded.Domain.Economy
 {
-    /// <summary>고철 경제 규칙(R-12~R-16). 가격 공식을 한곳에 모아 둔다.</summary>
+    /// <summary>고철 경제 규칙(R-12~R-16, R-34). 가격 공식을 한곳에 모아 둔다.</summary>
     public sealed class EconomyRules
     {
         public int StartingScrap { get; set; } = 5;
@@ -23,6 +23,12 @@ namespace TapedLoaded.Domain.Economy
 
         public int ScrewdriverPriceStep { get; set; } = 6;
 
+        /// <summary>총 한 자루의 첫 보강 값(R-34).</summary>
+        public int ReinforceBaseCost { get; set; } = 8;
+
+        /// <summary>같은 총을 보강할 때마다 오르는 값. 한 총에만 몰아 키우면 비싸진다.</summary>
+        public int ReinforceCostStep { get; set; } = 4;
+
         public int StageClearBaseScrap { get; set; } = 5;
 
         public int StageClearScrapPerStage { get; set; } = 1;
@@ -41,6 +47,10 @@ namespace TapedLoaded.Domain.Economy
         /// <summary>R-15</summary>
         public int ScrewdriverPrice(int purchasedSoFar) =>
             ScrewdriverBasePrice + ScrewdriverPriceStep * MathUtil.Max(0, purchasedSoFar);
+
+        /// <summary>R-34: 이 총을 이미 몇 번 보강했는지에 따라 오른다. 8 → 12 → 16 …</summary>
+        public int ReinforceCost(int reinforcedSoFar) =>
+            ReinforceBaseCost + ReinforceCostStep * MathUtil.Max(0, reinforcedSoFar);
 
         /// <summary>R-16</summary>
         public int StageClearReward(int stageIndex) =>

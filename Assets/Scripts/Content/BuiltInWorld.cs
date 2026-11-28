@@ -68,7 +68,7 @@ namespace TapedLoaded.Content
     {
         public static IReadOnlyList<RoomDefinition> CreateCombatRooms(BuiltInParts parts, BuiltInEnemies enemies) => new[]
         {
-            new RoomDefinition("kitchen", "부엌", "이쑤시개·라이터·포크·고춧가루가 잘 나와요.", RoomKind.Combat,
+            new RoomDefinition("kitchen", "부엌", "라이터·고춧가루·숯 덩어리·압력솥 추가 잘 나와요.", RoomKind.Combat,
                 Loot(
                     new LootEntry(parts.Toothpick, 1f),
                     new LootEntry(parts.FridgeMagnet, 1f),
@@ -79,6 +79,8 @@ namespace TapedLoaded.Content
                     new LootEntry(parts.FrozenPeas, 0.8f),
                     new LootEntry(parts.IcePack, 0.4f),
                     new LootEntry(parts.DuctTape, 0.3f),
+                    new LootEntry(parts.Charcoal, 1f),
+                    new LootEntry(parts.PressureWeight, 1f),
                     new LootEntry(parts.BlenderBlade, 0.5f)),
                 Spawns(0.9f, 1, 3,
                     new SpawnEntry(enemies.MiniCleaner, 5f),
@@ -86,7 +88,7 @@ namespace TapedLoaded.Content
                     new SpawnEntry(enemies.SecurityBot, 1f)),
                 floorColorHex: "#3D2B22"),
 
-            new RoomDefinition("bathroom", "욕실", "샤워기 헤드·헤어드라이어·면도날·뚫어뻥이 잘 나와요.", RoomKind.Combat,
+            new RoomDefinition("bathroom", "욕실", "샤워기 헤드·헤어드라이어·면도날·고무 패킹이 잘 나와요.", RoomKind.Combat,
                 Loot(
                     new LootEntry(parts.ShowerHead, 1f),
                     new LootEntry(parts.RubberBand, 1f),
@@ -96,6 +98,7 @@ namespace TapedLoaded.Content
                     new LootEntry(parts.IcePack, 0.8f),
                     new LootEntry(parts.ChewingGum, 0.5f),
                     new LootEntry(parts.OilCan, 0.4f),
+                    new LootEntry(parts.RubberGasket, 1f),
                     new LootEntry(parts.Plunger, 1f)),
                 Spawns(0.85f, 1, 3,
                     new SpawnEntry(enemies.Drone, 4f),
@@ -103,7 +106,7 @@ namespace TapedLoaded.Content
                     new SpawnEntry(enemies.SecurityBot, 1.5f)),
                 floorColorHex: "#203238"),
 
-            new RoomDefinition("garage", "차고", "건전지·구리선·부탄가스·스프링이 잘 나와요.", RoomKind.Combat,
+            new RoomDefinition("garage", "차고", "건전지·멀티탭·고무 타이어 조각·자전거 짐받이가 잘 나와요.", RoomKind.Combat,
                 Loot(
                     new LootEntry(parts.Battery, 1f),
                     new LootEntry(parts.CopperWire, 1f),
@@ -113,6 +116,9 @@ namespace TapedLoaded.Content
                     new LootEntry(parts.OilCan, 1f),
                     new LootEntry(parts.HexNut, 0.8f),
                     new LootEntry(parts.RubberGrip, 0.6f),
+                    new LootEntry(parts.PowerStrip, 1f),
+                    new LootEntry(parts.TireScrap, 1f),
+                    new LootEntry(parts.BikeRack, 1f),
                     new LootEntry(parts.PowerDrill, 0.5f),
                     new LootEntry(parts.CarBattery, 0.5f)),
                 Spawns(1.0f, 1, 3,
@@ -121,7 +127,7 @@ namespace TapedLoaded.Content
                     new SpawnEntry(enemies.MiniCleaner, 2f)),
                 floorColorHex: "#2C2D2F"),
 
-            new RoomDefinition("storage", "창고", "폭죽·풍선·주사위·컴퓨터 쿨러가 잘 나와요.", RoomKind.Combat,
+            new RoomDefinition("storage", "창고", "폭죽·풍선·주사위·태엽 장치가 잘 나와요.", RoomKind.Combat,
                 Loot(
                     new LootEntry(parts.Firecracker, 1f),
                     new LootEntry(parts.Balloon, 1f),
@@ -134,7 +140,9 @@ namespace TapedLoaded.Content
                     new LootEntry(parts.PcFan, 0.8f),
                     new LootEntry(parts.FireExtinguisher, 0.5f),
                     new LootEntry(parts.ChewingGum, 0.5f),
-                    new LootEntry(parts.RubberGrip, 0.5f)),
+                    new LootEntry(parts.RubberGrip, 0.5f),
+                    new LootEntry(parts.WindUpKey, 1f),
+                    new LootEntry(parts.BikeRack, 0.5f)),
                 Spawns(1.0f, 1, 3,
                     new SpawnEntry(enemies.SecurityBot, 2f),
                     new SpawnEntry(enemies.BallBot, 2f),

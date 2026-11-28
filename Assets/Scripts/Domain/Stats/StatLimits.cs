@@ -35,6 +35,10 @@ namespace TapedLoaded.Domain.Stats
                 case GunStat.WeightCapacity: return MathUtil.Clamp(value, 1f, 1000f);
                 case GunStat.CritChance: return MathUtil.Clamp(value, 0f, 1f);
                 case GunStat.CritMultiplier: return MathUtil.Clamp(value, 1f, 20f);
+                case GunStat.HeatDamageBonus: return MathUtil.Clamp(value, 0f, 10f);
+                case GunStat.OverheatBurstBonus: return MathUtil.Clamp(value, 0f, 20f);
+                case GunStat.BigShotBonus: return MathUtil.Clamp(value, 0f, 20f);
+                case GunStat.WallBounce: return MathUtil.Clamp(value, 0f, 20f);
                 default: return value;
             }
         }

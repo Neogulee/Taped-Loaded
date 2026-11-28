@@ -105,6 +105,28 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
+        public void Workbench_Reinforce_SpendsScrap_AndRaisesTheNextCostOfThatGun()
+        {
+            // UC-07, R-34
+            GameFlow flow = NewFlow(new TestCatalog());
+            _views.StageSelect.Listener.OnChooseRoute(0);
+            TickUntil(flow, () => flow.CurrentState is WorkbenchState);
+            int scrap = _views.Workbench.Model.Scrap;
+            Assert.AreEqual(8, _views.Workbench.Model.Reinforce[0].Cost);
+            Assert.AreEqual(string.Empty, _views.Workbench.Model.Reinforce[0].LevelText);
+
+            _views.Workbench.Listener.OnReinforce(0);
+
+            WorkbenchViewModel model = _views.Workbench.Model;
+            Assert.AreEqual(scrap - 8, model.Scrap);
+            Assert.AreEqual(12, model.Reinforce[0].Cost);
+            Assert.AreEqual("보강 1회", model.Reinforce[0].LevelText);
+            Assert.AreEqual(8, model.Reinforce[1].Cost);
+            StringAssert.EndsWith("/ 6.0", model.Guns[0].LoadText);
+            Assert.IsNull(model.Message);
+        }
+
+        [Test]
         public void PlayerDeath_ShowsDefeat()
         {
             GameFlow flow = NewFlow(new TestCatalog());

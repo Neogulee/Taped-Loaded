@@ -48,6 +48,14 @@ namespace TapedLoaded.Domain.Stats
 
         public float CritMultiplier => this[GunStat.CritMultiplier];
 
+        public float HeatDamageBonus => this[GunStat.HeatDamageBonus];
+
+        public float OverheatBurstBonus => this[GunStat.OverheatBurstBonus];
+
+        public float BigShotBonus => this[GunStat.BigShotBonus];
+
+        public int WallBounce => MathUtil.RoundToInt(this[GunStat.WallBounce]);
+
         /// <summary>치명타를 평균 낸 피해 배율. 1 + 확률 × (배율 − 1).</summary>
         public float ExpectedCritFactor => 1f + CritChance * (CritMultiplier - 1f);
 

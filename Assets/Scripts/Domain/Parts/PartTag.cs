@@ -1,6 +1,6 @@
 namespace TapedLoaded.Domain.Parts
 {
-    /// <summary>부품 성격을 나타내는 꼬리표. 시너지 판정과 UI 배지에 쓴다.</summary>
+    /// <summary>부품 성격을 나타내는 꼬리표. UI 배지와 꼬리표를 세는 효과(R-33)에 쓴다.</summary>
     public enum PartTag
     {
         /// <summary>탄이 갈라지거나 산탄이 된다.</summary>
@@ -15,7 +15,7 @@ namespace TapedLoaded.Domain.Parts
         /// <summary>적을 따라간다.</summary>
         Homing,
 
-        /// <summary>다른 적에게 튕긴다.</summary>
+        /// <summary>다른 적이나 벽에 튕긴다.</summary>
         Bounce,
 
         /// <summary>전기가 튄다.</summary>
@@ -50,5 +50,8 @@ namespace TapedLoaded.Domain.Parts
 
         /// <summary>치명타를 노린다.</summary>
         Critical,
+
+        /// <summary>뜨거울수록, 과열될수록 세진다.</summary>
+        Heat,
     }
 }

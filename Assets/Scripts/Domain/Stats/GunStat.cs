@@ -56,18 +56,33 @@ namespace TapedLoaded.Domain.Stats
 
         /// <summary>치명타 피해 배율. 기본 2(= 200%).</summary>
         CritMultiplier,
+
+        /// <summary>
+        /// 열이 가득 찼을 때 더해지는 피해 비율(R-31). 쏘는 순간의 열 비율만큼 들어간다.
+        /// 0.8이면 열 절반일 때 피해 +40%, 열 가득일 때 +80%.
+        /// </summary>
+        HeatDamageBonus,
+
+        /// <summary>과열이 풀린 뒤 몇 발(<c>GunRules.OverheatBurstShots</c>)의 피해에 더해지는 비율(R-31). 2면 피해 +200%.</summary>
+        OverheatBurstBonus,
+
+        /// <summary>몇 발(<c>GunRules.BigShotInterval</c>)마다 한 번 나가는 큰 탄의 피해에 더해지는 비율(R-31).</summary>
+        BigShotBonus,
+
+        /// <summary>벽에 닿은 탄이 튕겨 나오는 횟수(R-32). 적에게 튕기는 <see cref="Bounce"/>와 따로 센다.</summary>
+        WallBounce,
     }
 
     public static class GunStatInfo
     {
         /// <summary>GunStat 항목 수. 열거형에 항목을 추가하면 같이 바꿔야 한다(테스트로 검증).</summary>
-        public const int Count = 18;
+        public const int Count = 22;
 
         /// <summary>치명타 기본 배율. 총 정의에 적지 않아도 이 값에서 시작한다.</summary>
         public const float DefaultCritMultiplier = 2f;
 
         public static bool IsInteger(GunStat stat) =>
-            stat == GunStat.ProjectileCount || stat == GunStat.Pierce || stat == GunStat.Bounce;
+            stat == GunStat.ProjectileCount || stat == GunStat.Pierce || stat == GunStat.Bounce || stat == GunStat.WallBounce;
 
         /// <summary>총 정의에 적지 않은 스탯의 기본값. 대부분 0이고 치명 배율만 2다.</summary>
         public static float DefaultBase(GunStat stat) => stat == GunStat.CritMultiplier ? DefaultCritMultiplier : 0f;

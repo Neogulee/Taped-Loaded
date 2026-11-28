@@ -18,8 +18,25 @@ namespace TapedLoaded.Domain.Combat
         }
     }
 
+    /// <summary>이번 발을 얼마나 세게 쏘는지(R-31). 탄을 만들 때 피해에 곱하고, 강해진 탄은 크게 만든다.</summary>
+    public readonly struct ShotBoost
+    {
+        public static readonly ShotBoost None = new ShotBoost(1f, false);
+
+        public readonly float DamageMultiplier;
+
+        /// <summary>과열 뒤 탄이나 큰 탄. 크게 그리고 크게 맞힌다.</summary>
+        public readonly bool Empowered;
+
+        public ShotBoost(float damageMultiplier, bool empowered)
+        {
+            DamageMultiplier = damageMultiplier;
+            Empowered = empowered;
+        }
+    }
+
     /// <summary>
-    /// 전투 중 총 한 자루의 사격 상태: 쿨다운, 열기, 과열, 고장(R-05, R-06).
+    /// 전투 중 총 한 자루의 사격 상태: 쿨다운, 열기, 과열, 고장(R-05, R-06), 강해지는 탄(R-31).
     /// 부품이 바뀌어 빌드가 새로 나와도 열기는 그대로 이어진다.
     /// </summary>
     public sealed class GunMount
@@ -53,6 +70,12 @@ namespace TapedLoaded.Domain.Combat
 
         public float Cooldown { get; private set; }
 
+        /// <summary>이 전투에서 쏜 횟수(한 번에 여러 발이 나가도 한 번). 큰 탄 차례를 셀 때 쓴다.</summary>
+        public int ShotsFired { get; private set; }
+
+        /// <summary>남은 과열 뒤 탄 수. 과열 뒤 탄 피해가 있는 총이 과열에서 풀릴 때 채워진다.</summary>
+        public int BurstShotsLeft { get; private set; }
+
         public float HeatRatio => Heat / Build.Stats.HeatCapacity;
 
         public bool CanFire => !IsOverheated && !IsJammed && Cooldown <= 0f;
@@ -78,6 +101,7 @@ namespace TapedLoaded.Domain.Combat
             if (IsOverheated && Heat <= stats.HeatCapacity * rules.OverheatRecoverRatio)
             {
                 IsOverheated = false;
+                if (stats.OverheatBurstBonus > 0f) BurstShotsLeft = MathUtil.Max(0, rules.OverheatBurstShots);
             }
 
             if (JamTimer > 0f) JamTimer = MathUtil.Max(0f, JamTimer - deltaTime);
@@ -86,11 +110,44 @@ namespace TapedLoaded.Domain.Combat
             if (Cooldown > 0f) Cooldown -= deltaTime;
         }
 
+        /// <summary>
+        /// 지금 쏘면 얼마나 센지(R-31). 쏘기 전에 묻는다. 상태는 바꾸지 않는다.
+        /// 뜨거울수록 피해는 쏘기 직전 열 비율만큼, 과열 뒤 탄과 큰 탄은 각자 곱한다.
+        /// </summary>
+        public ShotBoost NextShotBoost(GunRules rules)
+        {
+            GunStats stats = Build.Stats;
+            float multiplier = 1f;
+            bool empowered = false;
+
+            if (stats.HeatDamageBonus > 0f) multiplier *= 1f + stats.HeatDamageBonus * MathUtil.Clamp01(HeatRatio);
+
+            if (stats.OverheatBurstBonus > 0f && BurstShotsLeft > 0)
+            {
+                multiplier *= 1f + stats.OverheatBurstBonus;
+                empowered = true;
+            }
+
+            if (stats.BigShotBonus > 0f && IsBigShotNext(rules))
+            {
+                multiplier *= 1f + stats.BigShotBonus;
+                empowered = true;
+            }
+
+            return multiplier == 1f && !empowered ? ShotBoost.None : new ShotBoost(multiplier, empowered);
+        }
+
+        /// <summary>다음 발이 큰 탄 차례인지. 4발 간격이면 4번째, 8번째….</summary>
+        public bool IsBigShotNext(GunRules rules) =>
+            rules.BigShotInterval > 0 && (ShotsFired + 1) % rules.BigShotInterval == 0;
+
         /// <summary>한 번 쐈다고 기록하고 열기·고장 결과를 돌려준다. 탄 생성은 전투 세계가 한다.</summary>
         public FireResult RegisterShot(GunRules rules, IRandom random)
         {
             GunStats stats = Build.Stats;
             Cooldown += 1f / stats.FireRate;
+            ShotsFired++;
+            if (BurstShotsLeft > 0) BurstShotsLeft--;
 
             Heat += stats.HeatPerShot;
             bool overheated = false;

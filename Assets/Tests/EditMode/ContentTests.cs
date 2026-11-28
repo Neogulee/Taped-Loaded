@@ -94,6 +94,17 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
+        public void EveryPart_IsFavoredBySomeCombatRoom()
+        {
+            // 방 고르기가 빌드 선택이 되려면(규칙 11) 어떤 부품이든 노릴 수 있는 방이 하나는 있어야 한다.
+            foreach (PartDefinition part in _catalog.Parts)
+            {
+                bool favored = _catalog.CombatRooms.Any(room => room.Loot.WeightOf(part) > 0f);
+                Assert.IsTrue(favored, $"{part.Id}가 어느 방 루트 테이블에도 없다");
+            }
+        }
+
+        [Test]
         public void ShopAndBossRooms_AreWellFormed()
         {
             Assert.AreEqual(RoomKind.Shop, _catalog.ShopRoom.Kind);

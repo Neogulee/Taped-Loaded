@@ -167,6 +167,28 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
+        public void Reinforce_RaisesCapacity_AndCostsMoreOnTheSameGunOnly()
+        {
+            // R-34: 고철로 적재 한도 +1. 같은 총은 8 → 12 → 16, 다른 총은 다시 8부터.
+            RunSession run = NewRun(30);
+            float capacity = run.Loadout[0].Build.WeightCapacity;
+
+            Assert.AreEqual(RunActionResult.Success, run.TryReinforce(0));
+            Assert.AreEqual(22, run.Wallet.Scrap);
+            Assert.AreEqual(1, run.Loadout[0].Reinforcements);
+            Assert.AreEqual(capacity + 1f, run.Loadout[0].Build.WeightCapacity, 1e-4f);
+            Assert.AreEqual(12, run.ReinforceCostOf(0));
+            Assert.AreEqual(8, run.ReinforceCostOf(1));
+
+            Assert.AreEqual(RunActionResult.Success, run.TryReinforce(0));
+            Assert.AreEqual(10, run.Wallet.Scrap);
+            Assert.AreEqual(RunActionResult.NotEnoughScrap, run.TryReinforce(0));
+            Assert.AreEqual(2, run.Loadout[0].Reinforcements, "돈이 모자라면 그대로");
+            Assert.AreEqual(10, run.Wallet.Scrap);
+            Assert.AreEqual(RunActionResult.InvalidSelection, run.TryReinforce(3));
+        }
+
+        [Test]
         public void ScrewdriverPrice_RisesWithEachPurchase()
         {
             RunSession run = NewRun(100);

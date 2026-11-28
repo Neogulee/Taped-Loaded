@@ -9,6 +9,7 @@ using TapedLoaded.Domain.Parts;
 using TapedLoaded.Domain.Rewards;
 using TapedLoaded.Domain.Runs;
 using TapedLoaded.Domain.Shops;
+using TapedLoaded.Domain.Stats;
 
 namespace TapedLoaded.App.Models
 {
@@ -23,6 +24,12 @@ namespace TapedLoaded.App.Models
 
         public ScreenModelFactory()
             : this(new PartTextFormatter())
+        {
+        }
+
+        /// <param name="gunRules">런이 쓰는 총 규칙. "다음 3발", "4발마다" 같은 문구가 실제 규칙을 따르게 한다.</param>
+        public ScreenModelFactory(GunRules gunRules)
+            : this(new PartTextFormatter(gunRules))
         {
         }
 
@@ -127,6 +134,7 @@ namespace TapedLoaded.App.Models
         {
             Header = header ?? string.Empty,
             Guns = CreateGunCards(run),
+            Reinforce = CreateReinforceOptions(run),
             Bag = CreateBagCards(run),
             Scrap = run.Wallet.Scrap,
             Screwdrivers = run.Tools.Screwdrivers,
@@ -134,6 +142,27 @@ namespace TapedLoaded.App.Models
             TotalStages = run.TotalStages,
             Message = message,
         };
+
+        /// <summary>R-34: 총마다 "적재 한도 +1 (고철 N)" 버튼.</summary>
+        public ReinforceOptionViewModel[] CreateReinforceOptions(RunSession run)
+        {
+            float perLevel = run.Rules.Guns.ReinforceCapacityPerLevel;
+            var options = new ReinforceOptionViewModel[Loadout.GunCount];
+            for (int g = 0; g < options.Length; g++)
+            {
+                int cost = run.ReinforceCostOf(g);
+                int level = run.Loadout[g].Reinforcements;
+                options[g] = new ReinforceOptionViewModel
+                {
+                    Label = $"적재 한도 +{TextUtil.Num(perLevel, "0.#")} (고철 {cost})",
+                    LevelText = level > 0 ? $"보강 {level}회" : string.Empty,
+                    Cost = cost,
+                    Affordable = run.Wallet.CanAfford(cost),
+                };
+            }
+
+            return options;
+        }
 
         public ShopViewModel CreateShop(RunSession run, Shop shop, string message)
         {
@@ -172,6 +201,29 @@ namespace TapedLoaded.App.Models
             Screwdrivers = run.Tools.Screwdrivers,
         };
 
+        /// <summary>R-31: 지금 붙는 열 피해, 남은 과열 뒤 탄, 다음 큰 탄까지 남은 발 수.</summary>
+        private static string BoostStatus(GunMount mount, GunRules rules)
+        {
+            GunStats stats = mount.Build.Stats;
+            if (stats.HeatDamageBonus <= 0f && stats.BigShotBonus <= 0f && mount.BurstShotsLeft <= 0) return string.Empty;
+
+            var parts = new List<string>(3);
+            if (stats.HeatDamageBonus > 0f)
+            {
+                parts.Add("열 피해 +" + TextUtil.Percent(stats.HeatDamageBonus * MathUtil.Clamp01(mount.HeatRatio)));
+            }
+
+            if (mount.BurstShotsLeft > 0) parts.Add($"강화 탄 {mount.BurstShotsLeft}발");
+
+            if (stats.BigShotBonus > 0f && rules.BigShotInterval > 0)
+            {
+                int left = rules.BigShotInterval - mount.ShotsFired % rules.BigShotInterval;
+                parts.Add(left <= 1 ? "다음 발 큰 탄" : $"큰 탄까지 {left}발");
+            }
+
+            return string.Join(" · ", parts);
+        }
+
         public HudViewModel CreateHud(RunSession run, CombatWorld world)
         {
             var guns = new GunHudViewModel[world.Guns.Count];
@@ -188,6 +240,7 @@ namespace TapedLoaded.App.Models
                     JamChance = mount.CurrentJamChance(world.GunRules),
                     Overloaded = mount.Build.IsOverloaded,
                     Dps = mount.Build.EstimatedDps,
+                    BoostText = BoostStatus(mount, world.GunRules),
                 };
             }
 

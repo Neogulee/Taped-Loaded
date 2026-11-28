@@ -162,6 +162,9 @@ namespace TapedLoaded.Domain.Combat
 
         public int BounceLeft { get; internal set; }
 
+        /// <summary>남은 벽 튕김 횟수(R-32).</summary>
+        public int WallBounceLeft { get; internal set; }
+
         public float Homing { get; private set; }
 
         public int GunIndex { get; private set; }
@@ -170,6 +173,9 @@ namespace TapedLoaded.Domain.Combat
 
         /// <summary>발사할 때 치명타로 정해진 탄(R-23). 피해에 이미 배율이 곱해져 있다.</summary>
         public bool IsCritical { get; private set; }
+
+        /// <summary>과열 뒤 탄이나 큰 탄(R-31). 피해와 크기에 이미 배율이 곱해져 있다.</summary>
+        public bool IsEmpowered { get; private set; }
 
         internal void Reset(Vec2 position, Vec2 direction, GunStats stats, int gunIndex)
         {
@@ -181,18 +187,35 @@ namespace TapedLoaded.Domain.Combat
             Lifetime = stats.ProjectileLifetime;
             PierceLeft = stats.Pierce;
             BounceLeft = stats.Bounce;
+            WallBounceLeft = stats.WallBounce;
             Homing = stats.Homing;
             GunIndex = gunIndex;
             IsAlive = true;
             IsCritical = false;
-            _recentCount = 0;
-            _recentCursor = 0;
+            IsEmpowered = false;
+            ForgetHits();
         }
 
         internal void MakeCritical(float multiplier)
         {
             Damage *= multiplier;
             IsCritical = true;
+        }
+
+        /// <summary>R-31: 이번 발의 강화를 곱한다. 강해진 탄은 크기도 키운다.</summary>
+        internal void Boost(float damageMultiplier, bool empowered, float empoweredRadiusMultiplier)
+        {
+            Damage *= damageMultiplier;
+            if (!empowered) return;
+            Radius *= empoweredRadiusMultiplier;
+            IsEmpowered = true;
+        }
+
+        /// <summary>맞힌 적 기억을 지운다. 벽에 튕긴 탄은 지나온 적을 다시 맞힐 수 있다(R-32).</summary>
+        internal void ForgetHits()
+        {
+            _recentCount = 0;
+            _recentCursor = 0;
         }
 
         /// <summary>같은 적을 연달아 두 번 맞히지 않으려고 최근에 맞힌 적을 기억한다.</summary>

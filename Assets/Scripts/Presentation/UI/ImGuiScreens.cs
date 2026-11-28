@@ -168,6 +168,7 @@ namespace TapedLoaded.Presentation.UI
             if (gun.Overheated) return ImGuiDraw.Colored("과열! 식는 중", ImGuiDraw.DrawbackHex);
 
             string text = "열 " + Mathf.RoundToInt(gun.HeatRatio * 100f) + "%";
+            if (!string.IsNullOrEmpty(gun.BoostText)) text += " · " + ImGuiDraw.Colored(gun.BoostText, ImGuiDraw.BenefitHex);
             if (gun.JamChance >= 0.01f) text += " · 고장 위험 " + Mathf.RoundToInt(gun.JamChance * 100f) + "%";
             if (gun.Overloaded) text += " · " + ImGuiDraw.Colored("과적", ImGuiDraw.DrawbackHex);
             return text;
@@ -467,6 +468,22 @@ namespace TapedLoaded.Presentation.UI
                     }
 
                     GUILayout.EndHorizontal();
+                }
+
+                // R-34: 고철로 적재 한도를 늘린다. 같은 총을 보강할수록 비싸진다.
+                if (gunIndex < m.Reinforce.Length)
+                {
+                    ReinforceOptionViewModel reinforce = m.Reinforce[gunIndex];
+                    GUILayout.Space(6f);
+                    if (!string.IsNullOrEmpty(reinforce.LevelText))
+                    {
+                        GUILayout.Label(ImGuiDraw.Colored(reinforce.LevelText, ImGuiDraw.MutedHex), styles.Small);
+                    }
+
+                    if (Button(reinforce.Label, styles.Button, reinforce.Affordable, GUILayout.Height(28f)))
+                    {
+                        Defer(() => listener.OnReinforce(gunIndex));
+                    }
                 }
 
                 GUILayout.EndVertical();

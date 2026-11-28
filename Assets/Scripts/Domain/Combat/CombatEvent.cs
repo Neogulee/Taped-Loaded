@@ -18,6 +18,9 @@ namespace TapedLoaded.Domain.Combat
 
         /// <summary>적이 탄을 쐈다(R-30). 효과음용.</summary>
         EnemyShot,
+
+        /// <summary>플레이어 탄이 벽에 튕겼다(R-32).</summary>
+        WallBounce,
     }
 
     /// <summary>

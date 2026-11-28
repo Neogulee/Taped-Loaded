@@ -309,6 +309,23 @@ namespace TapedLoaded.Domain.Runs
             return RunActionResult.Success;
         }
 
+        /// <summary>이 총을 한 번 더 보강하는 값(R-34).</summary>
+        public int ReinforceCostOf(int gunIndex)
+        {
+            if (!Loadout.IsValidIndex(gunIndex)) throw new ArgumentOutOfRangeException(nameof(gunIndex));
+            return Rules.Economy.ReinforceCost(Loadout[gunIndex].Reinforcements);
+        }
+
+        /// <summary>R-34: 고철을 내고 총의 적재 한도를 늘린다. 값은 같은 총을 보강할수록 오른다.</summary>
+        public RunActionResult TryReinforce(int gunIndex)
+        {
+            if (!Loadout.IsValidIndex(gunIndex)) return RunActionResult.InvalidSelection;
+            if (!Wallet.TrySpend(ReinforceCostOf(gunIndex))) return RunActionResult.NotEnoughScrap;
+
+            Loadout[gunIndex].Reinforce();
+            return RunActionResult.Success;
+        }
+
         // ───────────────────────── 상점(UC-06) ─────────────────────────
 
         public int ScrewdriverPrice => Rules.Economy.ScrewdriverPrice(Tools.ScrewdriversPurchased);

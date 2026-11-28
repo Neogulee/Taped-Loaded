@@ -54,7 +54,10 @@ namespace TapedLoaded.App.Models
         /// <summary>예) "DPS 38". 이름 옆에 크게 쓴다(R-28).</summary>
         public string DpsText { get; set; } = string.Empty;
 
-        /// <summary>피해·연사, 사거리·관통·튕김, 탄속·탄 크기, 치명타, 적중 효과. 열과 적재는 따로 둔다.</summary>
+        /// <summary>
+        /// 피해·연사, 사거리·관통·튕김(·벽 튕김), 탄속·탄 크기, 치명타, 강해지는 탄, 적중 효과, 부품 조건.
+        /// 열과 적재는 따로 둔다.
+        /// </summary>
         public string[] StatLines { get; set; } = Array.Empty<string>();
 
         /// <summary>예) "열: 계속 쏘면 28초 뒤 과열"</summary>
@@ -154,11 +157,28 @@ namespace TapedLoaded.App.Models
         public string Message { get; set; }
     }
 
+    /// <summary>작업대의 총 보강 버튼 하나(R-34).</summary>
+    public sealed class ReinforceOptionViewModel
+    {
+        /// <summary>예) "적재 한도 +1 (고철 8)"</summary>
+        public string Label { get; set; } = string.Empty;
+
+        /// <summary>예) "보강 2회". 아직 안 했으면 빈 문자열.</summary>
+        public string LevelText { get; set; } = string.Empty;
+
+        public int Cost { get; set; }
+
+        public bool Affordable { get; set; }
+    }
+
     public sealed class WorkbenchViewModel
     {
         public string Header { get; set; } = string.Empty;
 
         public GunCardViewModel[] Guns { get; set; } = Array.Empty<GunCardViewModel>();
+
+        /// <summary>총마다 보강 버튼. 순서는 <see cref="Guns"/>와 같다.</summary>
+        public ReinforceOptionViewModel[] Reinforce { get; set; } = Array.Empty<ReinforceOptionViewModel>();
 
         public PartCardViewModel[] Bag { get; set; } = Array.Empty<PartCardViewModel>();
 
@@ -220,6 +240,9 @@ namespace TapedLoaded.App.Models
 
         /// <summary>예상 DPS(R-28). 전투 중에도 총 성능을 한눈에 보게 한다. 자세한 건 총 정보(Tab).</summary>
         public float Dps { get; set; }
+
+        /// <summary>강해지는 탄(R-31) 상태. 예) "열 피해 +45%", "강화 탄 3발", "큰 탄까지 2발". 없으면 빈 문자열.</summary>
+        public string BoostText { get; set; } = string.Empty;
     }
 
     public sealed class HudViewModel

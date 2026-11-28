@@ -192,6 +192,22 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
+        public void Reinforce_AddsCapacity_AndCountsInPreviews()
+        {
+            // R-34: 보강 한 번에 적재 +1. 빌드가 새로 계산되고, 미리보기도 보강을 따른다.
+            var gun = new Gun(TestData.Gun(weightCapacity: 5f), _rules);
+            PartInstance heavy = TestData.Instance(TestData.Part("heavy", weight: 6f));
+            Assert.IsTrue(gun.PreviewWith(heavy).IsOverloaded);
+            int version = gun.Version;
+
+            gun.Reinforce();
+
+            Assert.AreNotEqual(version, gun.Version);
+            Assert.AreEqual(6f, gun.Build.WeightCapacity, 1e-4f);
+            Assert.IsFalse(gun.PreviewWith(heavy).IsOverloaded);
+        }
+
+        [Test]
         public void SamePartCannotBeAttachedTwice()
         {
             var gun = new Gun(TestData.Gun(), _rules);

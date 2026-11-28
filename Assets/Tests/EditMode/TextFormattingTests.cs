@@ -1,3 +1,4 @@
+using System;
 using NUnit.Framework;
 using TapedLoaded.App.Models;
 using TapedLoaded.Domain.Economy;
@@ -8,7 +9,7 @@ using TapedLoaded.Domain.Stats;
 
 namespace TapedLoaded.Tests
 {
-    /// <summary>부품 카드와 붙이기 미리보기 문구(R-20, R-24).</summary>
+    /// <summary>부품 카드와 붙이기 미리보기 문구(R-20, R-24, R-31~R-33).</summary>
     public sealed class TextFormattingTests
     {
         private readonly PartTextFormatter _formatter = new PartTextFormatter();
@@ -143,6 +144,106 @@ namespace TapedLoaded.Tests
         {
             Assert.AreEqual("적중 시 화상: 초당 탄 피해의 30% (2초)", _formatter.Describe(new OnHitBurnEffect(0.3f, 2f), 1f));
             Assert.AreEqual("적중 시 밀치기 0.8칸", _formatter.Describe(new OnHitKnockbackEffect(0.8f), 1f));
+        }
+
+        [Test]
+        public void SpecialShotStats_NameTheRuleTheyFollow()
+        {
+            // R-31: "다음 3발", "4발마다"의 숫자는 총 규칙에서 온다.
+            var formatter = new PartTextFormatter(new GunRules { OverheatBurstShots = 2, BigShotInterval = 5 });
+
+            Assert.AreEqual("뜨거울수록 피해 증가: 열 가득일 때 +80%",
+                formatter.Describe(new StatEffect(StatModifier.Flat(GunStat.HeatDamageBonus, 0.8f)), 1f));
+            Assert.AreEqual("과열이 풀리면 다음 2발이 크게: 피해 +175%",
+                formatter.Describe(new StatEffect(StatModifier.Flat(GunStat.OverheatBurstBonus, 1.75f)), 1f));
+            Assert.AreEqual("5발마다 큰 탄: 피해 +140%",
+                formatter.Describe(new StatEffect(StatModifier.Flat(GunStat.BigShotBonus, 1.4f)), 1f));
+            Assert.AreEqual("벽 튕김 +2", formatter.Describe(new StatEffect(StatModifier.Flat(GunStat.WallBounce, 2f)), 1f));
+
+            var range = new EffectRange(
+                new StatEffect(StatModifier.Flat(GunStat.HeatDamageBonus, 0.7f)),
+                new StatEffect(StatModifier.Flat(GunStat.HeatDamageBonus, 0.9f)));
+            Assert.AreEqual("70~90%", formatter.DescribeRange(range, 1f));
+        }
+
+        [Test]
+        public void PartAwareEffects_HaveReadableText()
+        {
+            // R-33
+            Assert.AreEqual("이 총의 전기 부품 하나마다 피해 +10% (자기 포함)",
+                _formatter.Describe(new PerTagStatEffect(PartTag.Electric, StatModifier.Percent(GunStat.Damage, 0.1f)), 1f));
+            Assert.AreEqual("이 총의 부품이 3개 이하일 때 연사 +35% (자기 포함)",
+                _formatter.Describe(new LeanBuildEffect(3, StatModifier.Percent(GunStat.FireRate, 0.35f)), 1f));
+
+            var range = new EffectRange(
+                new LeanBuildEffect(3, StatModifier.Percent(GunStat.FireRate, 0.3f)),
+                new LeanBuildEffect(3, StatModifier.Percent(GunStat.FireRate, 0.4f)));
+            Assert.AreEqual("30~40%", _formatter.DescribeRange(range, 1f));
+        }
+
+        [Test]
+        public void GunCard_ExplainsSpecialShots_AndWhyTheyDoNothingOnACoolGun()
+        {
+            var guns = new GunTextFormatter(_formatter);
+            var cool = new Gun(TestData.Gun(damage: 10f, fireRate: 2f, heatPerShot: 9f, cooling: 20f), new GunRules());
+            cool.Attach(TestData.Instance(TestData.Part("hot", benefits: new IPartEffect[]
+            {
+                new StatEffect(StatModifier.Flat(GunStat.HeatDamageBonus, 0.8f)),
+                new StatEffect(StatModifier.Flat(GunStat.OverheatBurstBonus, 2f)),
+                new StatEffect(StatModifier.Flat(GunStat.WallBounce, 2f)),
+            })));
+
+            string[] lines = guns.CreateCard(cool, 0, new EconomyRules()).StatLines;
+            CollectionAssert.Contains(lines, "사거리 20 · 관통 0 · 튕김 0 · 벽 튕김 2");
+            CollectionAssert.Contains(lines, "뜨거울수록 피해: 열 가득 +80% · 식은 총이라 거의 안 붙음");
+            CollectionAssert.Contains(lines, "과열 풀린 뒤 3발 피해 +200% · 30초 안에 과열 안 됨");
+
+            var fresh = new Gun(TestData.Gun(damage: 10f, fireRate: 2f, heatPerShot: 9f, cooling: 20f), new GunRules());
+            PartInstance weight = TestData.Instance(TestData.Part("weight", benefits: new IPartEffect[] { new StatEffect(StatModifier.Flat(GunStat.OverheatBurstBonus, 2f)) }), 2);
+            GunPreviewViewModel unchanged = guns.CreatePreview(fresh, 0, weight);
+            Assert.AreEqual("DPS 20 → 20", unchanged.DpsText);
+            Assert.AreEqual("과열 뒤 탄 +0% → +200% (과열 안 돼서 0)", unchanged.ExtraText, "DPS가 그대로인 이유를 적는다");
+
+            var windUp = new Gun(TestData.Gun(damage: 10f, fireRate: 1f), new GunRules());
+            // 4발마다 +160% → 평균 +40%
+            PartInstance key = TestData.Instance(TestData.Part("key", benefits: new IPartEffect[] { new StatEffect(StatModifier.Flat(GunStat.BigShotBonus, 1.6f)) }));
+            GunPreviewViewModel preview = guns.CreatePreview(windUp, 0, key);
+            Assert.AreEqual("DPS 10 → 14 (+40%)", preview.DpsText);
+            Assert.AreEqual("큰 탄 +0% → +160%", preview.ExtraText);
+
+            windUp.Attach(key);
+            CollectionAssert.Contains(guns.CreateCard(windUp, 0, new EconomyRules()).StatLines, "4발마다 큰 탄: 피해 +160% · 평균 +40%");
+        }
+
+        [Test]
+        public void GunCard_ShowsPartConditions_AndPreviewWarnsWhenOneSwitchesOff()
+        {
+            // R-33: 꼬리표 효과는 센 수와 결과를, 부품 수 조건은 꺼졌을 때 그 이유를 보여 준다.
+            var guns = new GunTextFormatter(_formatter);
+            var gun = new Gun(TestData.Gun(damage: 10f, fireRate: 1f), new GunRules());
+            gun.Attach(TestData.Instance(TestData.Part("멀티탭", tags: new[] { PartTag.Electric },
+                benefits: new IPartEffect[] { new PerTagStatEffect(PartTag.Electric, StatModifier.Percent(GunStat.Damage, 0.1f)) }), 1));
+            gun.Attach(TestData.Instance(TestData.Part("건전지", tags: new[] { PartTag.Electric }), 2));
+            gun.Attach(TestData.Instance(TestData.Part("고무 패킹",
+                benefits: new IPartEffect[] { new LeanBuildEffect(3, StatModifier.Percent(GunStat.FireRate, 0.4f)) }), 3));
+
+            GunCardViewModel card = guns.CreateCard(gun, 0, new EconomyRules());
+            CollectionAssert.Contains(card.StatLines, "멀티탭: 전기 부품 2개 → 피해 +20%");
+            Assert.IsFalse(Array.Exists(card.StatLines, line => line.Contains("꺼짐")), "자기 포함 3개까지는 켜져 있다");
+
+            PartInstance fourth = TestData.Instance(TestData.Part("넷째"), 4);
+            GunPreviewViewModel preview = guns.CreatePreview(gun, 0, fourth);
+            StringAssert.StartsWith("고무 패킹 꺼짐", preview.ExtraText);
+            Assert.AreEqual(-1, preview.DpsTrend);
+
+            gun.Attach(fourth);
+            CollectionAssert.Contains(guns.CreateCard(gun, 0, new EconomyRules()).StatLines, "고무 패킹 꺼짐: 부품 4개 (켜지려면 3개 이하)");
+
+            var crowded = new Gun(TestData.Gun(), new GunRules());
+            for (int i = 0; i < 3; i++) crowded.Attach(TestData.Instance(TestData.Part("p" + i), 10 + i));
+            PartInstance gasket = TestData.Instance(TestData.Part("고무 패킹",
+                benefits: new IPartEffect[] { new LeanBuildEffect(3, StatModifier.Percent(GunStat.FireRate, 0.4f)) }), 20);
+            Assert.AreEqual("고무 패킹 안 켜짐 (부품 4개)", guns.CreatePreview(crowded, 0, gasket).ExtraText);
         }
     }
 }
