@@ -107,8 +107,26 @@ namespace TapedLoaded.App.Flow
 
         public void Tick(float deltaTime)
         {
+            if (Input.WasGunInfoPressed()) ToggleGunInfo();
+
             IGameState state = CurrentState;
             if (state != null) state.Tick(deltaTime);
+        }
+
+        /// <summary>
+        /// UC-10: 총 정보를 열거나 닫는다. 런이 진행 중이면 어느 화면 위에든 얹을 수 있고,
+        /// 떠 있는 동안 아래 상태는 Tick을 받지 않으므로 전투도 멈춘다.
+        /// </summary>
+        public void ToggleGunInfo()
+        {
+            if (CurrentState is GunInfoState)
+            {
+                PopState();
+                return;
+            }
+
+            if (Run == null || Run.Status != RunStatus.InProgress || CurrentState == null) return;
+            PushState(new GunInfoState(this));
         }
 
         /// <summary>쌓인 상태를 모두 빼고 새 상태 하나로 바꾼다.</summary>

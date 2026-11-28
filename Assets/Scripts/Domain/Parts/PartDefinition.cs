@@ -7,7 +7,7 @@ namespace TapedLoaded.Domain.Parts
     /// <summary>
     /// 부품 종류의 데이터 정의(Type Object). 실제로 손에 드는 물건은 <see cref="PartInstance"/>다.
     /// 효과와 부작용은 줄마다 범위(<see cref="EffectRange"/>)로 적고, 인스턴스를 만들 때 굴린다(R-20).
-    /// 효과와 부작용을 나눠 두는 이유: 상태(희귀도)가 둘에 반대 방향으로 작용하기 때문이다.
+    /// 희귀도는 부품 종류마다 하나로 정해져 있다(R-26).
     /// </summary>
     public sealed class PartDefinition
     {
@@ -19,7 +19,8 @@ namespace TapedLoaded.Domain.Parts
             int basePrice,
             IReadOnlyList<PartTag> tags,
             IReadOnlyList<EffectRange> benefits,
-            IReadOnlyList<EffectRange> drawbacks)
+            IReadOnlyList<EffectRange> drawbacks,
+            RarityDefinition rarity = null)
         {
             if (string.IsNullOrEmpty(id)) throw new ArgumentException("id가 비었습니다.", nameof(id));
             if (baseWeight < 0f) throw new ArgumentOutOfRangeException(nameof(baseWeight));
@@ -33,6 +34,7 @@ namespace TapedLoaded.Domain.Parts
             Tags = tags ?? Array.Empty<PartTag>();
             Benefits = benefits ?? Array.Empty<EffectRange>();
             Drawbacks = drawbacks ?? Array.Empty<EffectRange>();
+            Rarity = rarity ?? RarityDefinition.Default;
         }
 
         /// <summary>범위 없는 효과만 있는 부품. 모든 줄이 고정 효과가 된다.</summary>
@@ -44,8 +46,9 @@ namespace TapedLoaded.Domain.Parts
             int basePrice,
             IReadOnlyList<PartTag> tags,
             IReadOnlyList<IPartEffect> benefits,
-            IReadOnlyList<IPartEffect> drawbacks)
-            : this(id, displayName, flavorText, baseWeight, basePrice, tags, ToFixed(benefits), ToFixed(drawbacks))
+            IReadOnlyList<IPartEffect> drawbacks,
+            RarityDefinition rarity = null)
+            : this(id, displayName, flavorText, baseWeight, basePrice, tags, ToFixed(benefits), ToFixed(drawbacks), rarity)
         {
         }
 
@@ -64,6 +67,8 @@ namespace TapedLoaded.Domain.Parts
         public IReadOnlyList<EffectRange> Benefits { get; }
 
         public IReadOnlyList<EffectRange> Drawbacks { get; }
+
+        public RarityDefinition Rarity { get; }
 
         public bool HasTag(PartTag tag)
         {

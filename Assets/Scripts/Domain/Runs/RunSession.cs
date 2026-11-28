@@ -265,7 +265,6 @@ namespace TapedLoaded.Domain.Runs
         {
             Pool = Catalog.Parts,
             RoomTable = CurrentNode != null ? CurrentNode.Room.Loot : LootTable.Empty,
-            Rarities = Catalog.Rarities,
             Synergies = Catalog.Synergies,
             Loadout = Loadout,
             StageIndex = StageIndex,
@@ -320,17 +319,17 @@ namespace TapedLoaded.Domain.Runs
         {
             EnsureInProgress();
 
+            // 상점은 방 편향 없이, 희귀도는 2스테이지 뒤의 분포로 뽑는다(R-18).
             IReadOnlyList<PartDefinition> pool = Catalog.Parts;
+            int rarityStage = StageIndex + Rules.Economy.ShopRarityStageBonus;
             var weights = new List<float>(pool.Count);
-            for (int i = 0; i < pool.Count; i++) weights.Add(Rules.Rewards.BaseWeight);
+            for (int i = 0; i < pool.Count; i++) weights.Add(_offers.WeightOf(pool[i], LootTable.Empty, rarityStage));
 
             List<PartDefinition> picks = PartSampler.DrawDistinct(pool, weights, Rules.Economy.ShopPartCount, _random);
             var items = new List<ShopItem>(picks.Count);
-            int rarityStage = StageIndex + Rules.Economy.ShopRarityStageBonus;
             for (int i = 0; i < picks.Count; i++)
             {
-                RarityDefinition rarity = RarityRoller.Roll(Catalog.Rarities, rarityStage, _random);
-                PartInstance part = _minter.Mint(picks[i], rarity, _random);
+                PartInstance part = _minter.Mint(picks[i], _random);
                 items.Add(new ShopItem(part, Rules.Economy.PriceOf(part)));
             }
 

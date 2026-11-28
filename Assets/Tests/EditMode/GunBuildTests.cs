@@ -32,49 +32,37 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
-        public void BadCondition_WeakensBenefit_AndWorsensDrawback()
+        public void Rarity_DoesNotScaleEffects()
         {
-            var rusty = new RarityDefinition("rusty", "녹슨", 0, 0.85f, 1.4f, 1f, 0f, 0f, 0f, 1f, 1f, 0f);
+            // R-26: 희귀도는 부품 종류의 등급일 뿐이라 굴린 값을 곱하지 않는다.
+            RarityDefinition legendary = TestData.Rarity("legendary", 3, price: 2.6f);
             var gun = new Gun(TestData.Gun(damage: 10f, fireRate: 1f), _rules);
             PartDefinition part = TestData.Part("p",
                 benefits: new IPartEffect[] { new StatEffect(StatModifier.Percent(GunStat.Damage, 0.5f)) },
-                drawbacks: new IPartEffect[] { new StatEffect(StatModifier.Multiply(GunStat.FireRate, 0.8f)) });
+                drawbacks: new IPartEffect[] { new StatEffect(StatModifier.Multiply(GunStat.FireRate, 0.8f)) },
+                rarity: legendary);
 
-            gun.Attach(TestData.Instance(part, rusty));
+            gun.Attach(TestData.Instance(part));
             GunStats stats = gun.Build.Stats;
 
-            Assert.AreEqual(10f * 1.425f, stats.Damage, 1e-4f);  // +50% × 0.85
-            Assert.AreEqual(0.72f, stats.FireRate, 1e-4f);        // 1 − 0.2 × 1.4
+            Assert.AreSame(legendary, gun.Parts[0].Rarity);
+            Assert.AreEqual(15f, stats.Damage, 1e-4f);
+            Assert.AreEqual(0.8f, stats.FireRate, 1e-4f);
         }
 
         [Test]
-        public void ConditionExtras_AddMalfunctionHeatAndInaccuracy()
+        public void Explosion_BecomesHitTrigger()
         {
-            var rusty = new RarityDefinition("rusty", "녹슨", 0, 1f, 1f, 1f, 0.04f, 1.5f, 3f, 1f, 1f, 0f);
-            var gun = new Gun(TestData.Gun(heatPerShot: 5f, inaccuracy: 2f), _rules);
-
-            gun.Attach(TestData.Instance(TestData.Part("plain"), rusty));
-            GunStats stats = gun.Build.Stats;
-
-            Assert.AreEqual(0.04f, stats.MalfunctionChance, 1e-4f);
-            Assert.AreEqual(6.5f, stats.HeatPerShot, 1e-4f);
-            Assert.AreEqual(5f, stats.Inaccuracy, 1e-4f);
-        }
-
-        [Test]
-        public void Explosion_BecomesHitTrigger_WithConditionScaling()
-        {
-            var mint = new RarityDefinition("mint", "새", 3, 1.2f, 1f, 1f, 0f, 0f, 0f, 1f, 1f, 0f);
             var gun = new Gun(TestData.Gun(), _rules);
             PartDefinition firecracker = TestData.Part("firecracker",
                 benefits: new IPartEffect[] { new OnHitExplosionEffect(0.5f, 1.2f) });
 
-            gun.Attach(TestData.Instance(firecracker, mint));
+            gun.Attach(TestData.Instance(firecracker));
 
             Assert.AreEqual(1, gun.Build.HitTriggers.Count);
             var trigger = (ExplosionTrigger)gun.Build.HitTriggers[0];
-            Assert.AreEqual(0.6f, trigger.DamageRatio, 1e-4f);
-            Assert.AreEqual(1.2f * 1.1f, trigger.Radius, 1e-4f);
+            Assert.AreEqual(0.5f, trigger.DamageRatio, 1e-4f);
+            Assert.AreEqual(1.2f, trigger.Radius, 1e-4f);
         }
 
         [Test]

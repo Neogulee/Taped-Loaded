@@ -57,10 +57,10 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
-        public void Price_FollowsConditionMultiplier()
+        public void Price_FollowsRarityMultiplier()
         {
-            var mint = new RarityDefinition("mint", "새", 3, 1f, 1f, 1f, 0f, 0f, 0f, 2.2f, 1f, 0f);
-            PartInstance part = TestData.Instance(TestData.Part("a", price: 10), mint);
+            RarityDefinition legendary = TestData.Rarity("legendary", 3, price: 2.2f);
+            PartInstance part = TestData.Instance(TestData.Part("a", price: 10, rarity: legendary));
 
             Assert.AreEqual(22, _rules.PriceOf(part));
         }

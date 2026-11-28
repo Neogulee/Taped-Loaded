@@ -13,9 +13,14 @@ namespace TapedLoaded.Tests
     public sealed class GameFlowTests
     {
         private FakeViews _views;
+        private FakeInput _input;
 
         [SetUp]
-        public void SetUp() => _views = new FakeViews();
+        public void SetUp()
+        {
+            _views = new FakeViews();
+            _input = new FakeInput();
+        }
 
         [Test]
         public void StartNewRun_ShowsStageSelect()
@@ -39,6 +44,7 @@ namespace TapedLoaded.Tests
             Assert.IsFalse(_views.StageSelect.Visible);
             Assert.IsNotNull(_views.Combat.World);
             Assert.IsTrue(_views.Hud.Visible);
+            Assert.AreEqual(20f, _views.Hud.Model.Guns[0].Dps, 1e-3f, "HUD에 총마다 예상 DPS가 보인다(피해 10 × 연사 2)");
         }
 
         [Test]
@@ -110,6 +116,60 @@ namespace TapedLoaded.Tests
             Assert.IsTrue(_views.Result.Visible);
             Assert.IsFalse(_views.Result.Model.Victory);
             Assert.IsNull(_views.Combat.World, "전투 화면이 해제됐다");
+
+            _input.PressGunInfo();
+            flow.Tick(0.05f);
+            Assert.IsInstanceOf<ResultState>(flow.CurrentState, "끝난 런에서는 총 정보가 뜨지 않는다");
+        }
+
+        [Test]
+        public void GunInfo_PausesCombat_AndClosesWithTheSameKey()
+        {
+            GameFlow flow = NewFlow(new TestCatalog());
+            _views.StageSelect.Listener.OnChooseRoute(0);
+            var combat = (CombatState)flow.CurrentState;
+            flow.Tick(0.05f);
+            float elapsed = combat.World.Elapsed;
+
+            _input.PressGunInfo();
+            flow.Tick(0.05f);
+
+            Assert.IsInstanceOf<GunInfoState>(flow.CurrentState);
+            Assert.IsTrue(_views.GunInfo.Visible);
+            Assert.AreEqual(3, _views.GunInfo.Model.Guns.Length);
+            Assert.AreEqual(1, _views.GunInfo.Model.StageNumber);
+
+            for (int i = 0; i < 5; i++) flow.Tick(0.05f);
+            Assert.AreEqual(elapsed, combat.World.Elapsed, "총 정보를 보는 동안 전투가 멈춘다");
+
+            _input.PressGunInfo();
+            flow.Tick(0.05f);
+
+            Assert.AreSame(combat, flow.CurrentState);
+            Assert.IsFalse(_views.GunInfo.Visible);
+            Assert.Greater(combat.World.Elapsed, elapsed, "닫으면 전투가 다시 흐른다");
+        }
+
+        [Test]
+        public void GunInfo_OpensOverReward_AndReturnsToIt()
+        {
+            GameFlow flow = NewFlow(new TestCatalog());
+            _views.StageSelect.Listener.OnChooseRoute(0);
+            flow.Run.AddJunk(8);
+            flow.Tick(0.016f);
+            Assert.IsInstanceOf<RewardState>(flow.CurrentState);
+
+            _input.PressGunInfo();
+            flow.Tick(0.016f);
+
+            Assert.IsInstanceOf<GunInfoState>(flow.CurrentState);
+            Assert.AreEqual(3, flow.StateDepth);
+
+            _views.GunInfo.Listener.OnClose();
+
+            Assert.IsInstanceOf<RewardState>(flow.CurrentState);
+            Assert.IsTrue(_views.Reward.Visible, "보상 화면은 그대로 남아 있다");
+            Assert.IsFalse(_views.GunInfo.Visible);
         }
 
         [Test]
@@ -151,7 +211,7 @@ namespace TapedLoaded.Tests
 
         private GameFlow NewFlow(TestCatalog catalog, GameRules rules = null)
         {
-            var flow = new GameFlow(catalog, rules ?? TestData.RichRules(), _views.ToGameViews(), new FakeInput(), 1234);
+            var flow = new GameFlow(catalog, rules ?? TestData.RichRules(), _views.ToGameViews(), _input, 1234);
             flow.StartNewRun(77);
             return flow;
         }
@@ -174,15 +234,28 @@ namespace TapedLoaded.Tests
         public readonly FakeWorkbenchView Workbench = new FakeWorkbenchView();
         public readonly FakeShopView Shop = new FakeShopView();
         public readonly FakeResultView Result = new FakeResultView();
+        public readonly FakeGunInfoView GunInfo = new FakeGunInfoView();
 
-        public GameViews ToGameViews() => new GameViews(StageSelect, Combat, Hud, Reward, Workbench, Shop, Result);
+        public GameViews ToGameViews() => new GameViews(StageSelect, Combat, Hud, Reward, Workbench, Shop, Result, GunInfo);
     }
 
     internal sealed class FakeInput : IInputSource
     {
+        private bool _gunInfoPressed;
+
         public Vec2 Move { get; set; }
 
         public Vec2 ReadMove() => Move;
+
+        /// <summary>다음 Tick에서 총 정보 키를 한 번 누른 것으로 친다.</summary>
+        public void PressGunInfo() => _gunInfoPressed = true;
+
+        public bool WasGunInfoPressed()
+        {
+            bool pressed = _gunInfoPressed;
+            _gunInfoPressed = false;
+            return pressed;
+        }
     }
 
     internal sealed class FakeStageSelectView : IStageSelectView
@@ -292,6 +365,24 @@ namespace TapedLoaded.Tests
         public IResultListener Listener { get; private set; }
 
         public void Show(ResultViewModel model, IResultListener listener)
+        {
+            Model = model;
+            Listener = listener;
+            Visible = true;
+        }
+
+        public void Hide() => Visible = false;
+    }
+
+    internal sealed class FakeGunInfoView : IGunInfoView
+    {
+        public bool Visible { get; private set; }
+
+        public GunInfoViewModel Model { get; private set; }
+
+        public IGunInfoListener Listener { get; private set; }
+
+        public void Show(GunInfoViewModel model, IGunInfoListener listener)
         {
             Model = model;
             Listener = listener;

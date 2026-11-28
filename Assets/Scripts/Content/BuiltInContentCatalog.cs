@@ -15,12 +15,13 @@ namespace TapedLoaded.Content
     {
         public BuiltInContentCatalog()
         {
-            var parts = new BuiltInParts();
+            var rarities = new BuiltInRarities();
+            var parts = new BuiltInParts(rarities);
             var enemies = new BuiltInEnemies();
 
             StartingGuns = BuiltInGuns.CreateStartingGuns();
             Parts = parts.All;
-            Rarities = BuiltInRarities.Create();
+            Rarities = rarities.All;
             CombatRooms = BuiltInRooms.CreateCombatRooms(parts, enemies);
             ShopRoom = BuiltInRooms.CreateShop();
             BossRoom = BuiltInRooms.CreateBossRoom(enemies);

@@ -124,6 +124,7 @@ namespace TapedLoaded.Presentation.UI
             ImGuiDraw.Bar(new Rect(22f, 68f, 310f, 8f), m.GoalProgress, GoalColor, BarBack);
             GUI.Label(new Rect(22f, 78f, 310f, 20f), m.GoalText, styles.Small);
             GUI.Label(new Rect(22f, 102f, 310f, 20f), $"고철 {m.Scrap} · 처치 {m.Kills}", styles.Small);
+            GUI.Label(new Rect(22f, 102f, 310f, 20f), ImGuiDraw.Colored("Tab 총 정보", ImGuiDraw.MutedHex), styles.SmallRight);
 
             // 위 가운데: 잡동사니 게이지와 보스 체력
             const float gaugeWidth = 420f;
@@ -154,6 +155,7 @@ namespace TapedLoaded.Presentation.UI
                 var card = new Rect(left + i * (cardWidth + gap), top, cardWidth, cardHeight);
                 ImGuiDraw.Fill(card, PanelColor);
                 GUI.Label(new Rect(card.x + 8f, card.y + 4f, cardWidth - 16f, 20f), ImGuiDraw.Colored(gun.Name, gun.ColorHex), styles.Body);
+                GUI.Label(new Rect(card.x + 8f, card.y + 6f, cardWidth - 16f, 18f), ImGuiDraw.Colored("DPS " + Mathf.RoundToInt(gun.Dps), ImGuiDraw.MutedHex), styles.SmallRight);
                 ImGuiDraw.Bar(new Rect(card.x + 8f, card.y + 28f, cardWidth - 16f, 10f), gun.HeatRatio, gun.Overheated ? OverheatColor : HeatColor, BarBack);
                 GUI.Label(new Rect(card.x + 8f, card.y + 40f, cardWidth - 16f, 20f), StatusText(gun), styles.Small);
             }
@@ -365,6 +367,13 @@ namespace TapedLoaded.Presentation.UI
             if (GUI.Button(new Rect(right - buttonWidth, y, buttonWidth, ActionHeight), $"건너뛰기 (고철 +{m.SkipValue})", styles.BigButton))
             {
                 Defer(() => listener.OnSkip());
+            }
+
+            float hintLeft = left + buttonWidth + Gap;
+            float hintWidth = right - buttonWidth * 2f - Gap * 2f - hintLeft;
+            if (hintWidth > 80f)
+            {
+                GUI.Label(new Rect(hintLeft, y, hintWidth, ActionHeight), ImGuiDraw.Colored("Tab: 총 3자루 전체 성능 보기", ImGuiDraw.MutedHex), styles.SmallCenter);
             }
         }
 
@@ -593,6 +602,100 @@ namespace TapedLoaded.Presentation.UI
 
             GUILayout.EndScrollView();
             GUILayout.EndArea();
+        }
+    }
+
+    /// <summary>
+    /// UC-10 총 정보. 총 3자루를 세 칸으로 나눠 전체 스탯과 붙은 부품(굴린 값)을 보여 준다.
+    /// 칸마다 따로 스크롤된다. 부품 수에 제한이 없어서 한 칸이 길어질 수 있기 때문이다.
+    /// </summary>
+    public sealed class GunInfoScreen : ImGuiScreen, IGunInfoView
+    {
+        private const float Margin = 24f;
+        private const float Gap = 16f;
+        private const float MaxContentWidth = 1360f;
+        private const float ColumnPadding = 12f;
+        private const float ActionHeight = 40f;
+        private static readonly Color ColumnColor = new Color(0.12f, 0.115f, 0.105f, 0.97f);
+
+        private GunInfoViewModel _model;
+        private IGunInfoListener _listener;
+        private Vector2[] _scrolls = Array.Empty<Vector2>();
+
+        public GunInfoScreen(ImGuiScreenHost host)
+            : base(host)
+        {
+        }
+
+        public void Show(GunInfoViewModel model, IGunInfoListener listener)
+        {
+            _model = model;
+            _listener = listener;
+            IsVisible = true;
+            _scrolls = new Vector2[model != null ? model.Guns.Length : 0];
+        }
+
+        public void Hide()
+        {
+            IsVisible = false;
+            _model = null;
+            _listener = null;
+        }
+
+        public override void Draw(Rect area, ImGuiStyles styles)
+        {
+            GunInfoViewModel m = _model;
+            IGunInfoListener listener = _listener;
+            if (m == null || listener == null) return;
+
+            float width = Mathf.Min(area.width - Margin * 2f, MaxContentWidth);
+            float left = (area.width - width) * 0.5f;
+            float y = 18f;
+
+            GUI.Label(new Rect(left, y, width * 0.6f, 36f), "총 정보", styles.Title);
+            string info = $"스테이지 {m.StageNumber}/{m.TotalStages} · 고철 {m.Scrap} · 드라이버 {m.Screwdrivers}";
+            GUI.Label(new Rect(left + width * 0.6f, y + 10f, width * 0.4f, 24f), info, styles.BodyRight);
+            y += 40f;
+            GUI.Label(new Rect(left, y, width, 20f), ImGuiDraw.Colored("보는 동안 게임은 멈춰요. 부품 값은 실제로 굴려진 값이에요.", ImGuiDraw.MutedHex), styles.Small);
+            y += 26f;
+
+            float bottom = area.height - Margin - ActionHeight - Gap;
+            int count = m.Guns.Length;
+            if (_scrolls.Length != count) _scrolls = new Vector2[count];
+            float columnWidth = count > 0 ? (width - Gap * (count - 1)) / count : width;
+            for (int i = 0; i < count; i++)
+            {
+                var column = new Rect(left + i * (columnWidth + Gap), y, columnWidth, Mathf.Max(80f, bottom - y));
+                ImGuiDraw.Fill(column, ColumnColor);
+                ImGuiDraw.Outline(column, ImGuiDraw.Hex(m.Guns[i].ColorHex), 1f);
+                _scrolls[i] = DrawGun(Inset(column, ColumnPadding), m.Guns[i], _scrolls[i], styles);
+            }
+
+            const float closeWidth = 240f;
+            var close = new Rect((area.width - closeWidth) * 0.5f, area.height - Margin - ActionHeight, closeWidth, ActionHeight);
+            if (GUI.Button(close, "닫기 (Tab)", styles.BigButton)) Defer(() => listener.OnClose());
+        }
+
+        private static Vector2 DrawGun(Rect rect, GunCardViewModel gun, Vector2 scroll, ImGuiStyles styles)
+        {
+            GUILayout.BeginArea(rect);
+            // 가로 스크롤 막대는 숨긴다. 줄바꿈 라벨이라 가로로 넘칠 일이 없다.
+            scroll = GUILayout.BeginScrollView(scroll, false, false, GUIStyle.none, GUI.skin.verticalScrollbar);
+
+            ImGuiDraw.GunSummary(gun, styles);
+            GUILayout.Space(10f);
+            GUILayout.Label(ImGuiDraw.Colored($"붙은 부품 {gun.Parts.Length}개", ImGuiDraw.MutedHex), styles.Body);
+            if (gun.Parts.Length == 0) GUILayout.Label(ImGuiDraw.Colored("아직 없음", ImGuiDraw.MutedHex), styles.Small);
+
+            for (int p = 0; p < gun.Parts.Length; p++)
+            {
+                GUILayout.Space(6f);
+                ImGuiDraw.PartCardBody(gun.Parts[p], styles, false);
+            }
+
+            GUILayout.EndScrollView();
+            GUILayout.EndArea();
+            return scroll;
         }
     }
 

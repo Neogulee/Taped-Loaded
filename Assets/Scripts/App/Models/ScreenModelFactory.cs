@@ -165,6 +165,15 @@ namespace TapedLoaded.App.Models
             };
         }
 
+        public GunInfoViewModel CreateGunInfo(RunSession run) => new GunInfoViewModel
+        {
+            Guns = CreateGunCards(run),
+            StageNumber = MathUtil.Min(run.StageIndex + 1, run.TotalStages),
+            TotalStages = run.TotalStages,
+            Scrap = run.Wallet.Scrap,
+            Screwdrivers = run.Tools.Screwdrivers,
+        };
+
         public HudViewModel CreateHud(RunSession run, CombatWorld world)
         {
             var guns = new GunHudViewModel[world.Guns.Count];
@@ -180,6 +189,7 @@ namespace TapedLoaded.App.Models
                     Jammed = mount.IsJammed,
                     JamChance = mount.CurrentJamChance(world.GunRules),
                     Overloaded = mount.Build.IsOverloaded,
+                    Dps = mount.Build.EstimatedDps,
                 };
             }
 

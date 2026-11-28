@@ -82,7 +82,7 @@ flowchart LR
 | Guns | `GunDefinition`, `Gun`, `GunBuild`, `GunBuildCalculator`, `GunRules`, `IWeightPenaltyCurve` |
 | Inventory | `Loadout`, `Bag`, `ToolKit` |
 | Economy | `Wallet`, `EconomyRules` |
-| Rewards | `RewardOffer`, `OfferGenerator`, `OfferRequest`, `LootTable`, `SynergyRule`, `SynergyFinder`, `PartSampler`, `RarityRoller`, `RewardRules` |
+| Rewards | `RewardOffer`, `OfferGenerator`, `OfferRequest`, `LootTable`, `SynergyRule`, `SynergyFinder`, `PartSampler`, `RewardRules` |
 | Shops | `Shop`, `ShopItem` |
 | Combat | `CombatWorld`, `GunMount`, `Enemy`, `Projectile`, `Pickup`, `PlayerAvatar`, `CombatEvent`, `SpawnTable`, `StageGoal`, `CombatRules`, `CombatSetup` |
 | Map | `RoomDefinition`, `StageNode`, `RouteGenerator`, `MapRules` |
@@ -104,6 +104,7 @@ sequenceDiagram
     B->>H: FlushPendingActions()
     Note over H: 지난 프레임 OnGUI에서 눌린 버튼을 여기서 실행
     B->>F: Tick(deltaTime)
+    Note over F: 먼저 총 정보 키(Tab/I)를 보고 총 정보를 얹거나 뺀다(R-27)
     F->>C: Tick(deltaTime)
     loop 누적 시간이 1/60초 이상인 동안
         C->>W: Step(1/60, 입력)

@@ -250,16 +250,17 @@ namespace TapedLoaded.App.Models
             PartDefinition definition = part.Definition;
             RarityDefinition rarity = part.Rarity;
 
+            // 희귀도는 수치를 곱하지 않으므로(R-26) 굴린 값을 그대로 쓴다.
             var lines = new EffectLineViewModel[part.Benefits.Count + part.Drawbacks.Count];
             int n = 0;
             for (int i = 0; i < part.Benefits.Count; i++)
             {
-                lines[n++] = Line(part.Benefits[i], definition.Benefits[i], rarity.BenefitScale, false);
+                lines[n++] = Line(part.Benefits[i], definition.Benefits[i], 1f, false);
             }
 
             for (int i = 0; i < part.Drawbacks.Count; i++)
             {
-                lines[n++] = Line(part.Drawbacks[i], definition.Drawbacks[i], rarity.DrawbackScale, true);
+                lines[n++] = Line(part.Drawbacks[i], definition.Drawbacks[i], 1f, true);
             }
 
             var tags = new string[definition.Tags.Count];
@@ -269,33 +270,15 @@ namespace TapedLoaded.App.Models
             {
                 InstanceId = part.InstanceId,
                 Title = part.DisplayName,
-                RarityName = rarity.Prefix,
+                RarityName = rarity.DisplayName,
                 RarityRank = rarity.Rank,
                 Flavor = definition.FlavorText,
                 Lines = lines,
-                ConditionLine = DescribeCondition(rarity),
                 WeightText = "무게 " + TextUtil.Num(part.Weight, "0.0"),
                 Tags = tags,
                 SynergyHint = synergyHint,
                 SellValue = sellValue,
             };
-        }
-
-        /// <summary>
-        /// 상태 추가 부작용(R-03)을 한 줄로. 상태마다 늘 같아서 줄을 따로 쓰면 카드마다 반복만 된다.
-        /// 예) "녹슨 상태: 고장 +4%p · 열기 +1.5 · 흔들림 +3°". 추가 부작용이 없으면 빈 문자열.
-        /// </summary>
-        public static string DescribeCondition(RarityDefinition rarity)
-        {
-            if (rarity == null || !rarity.HasExtraDrawbacks) return string.Empty;
-
-            var parts = new List<string>(3);
-            if (rarity.ExtraMalfunctionChance != 0f) parts.Add("고장 " + FormatFlat(GunStat.MalfunctionChance, rarity.ExtraMalfunctionChance));
-            if (rarity.ExtraHeatPerShot != 0f) parts.Add("열기 " + FormatFlat(GunStat.HeatPerShot, rarity.ExtraHeatPerShot));
-            if (rarity.ExtraInaccuracy != 0f) parts.Add("흔들림 " + FormatFlat(GunStat.Inaccuracy, rarity.ExtraInaccuracy));
-
-            string name = string.IsNullOrEmpty(rarity.Prefix) ? "상태" : rarity.Prefix + " 상태";
-            return name + ": " + string.Join(" · ", parts);
         }
 
         private EffectLineViewModel Line(IPartEffect rolled, EffectRange range, float scale, bool isDrawback) => new EffectLineViewModel
@@ -383,6 +366,7 @@ namespace TapedLoaded.App.Models
                 $"피해 {TextUtil.Num(stats.Damage, "0.#")} × {stats.ProjectileCount}발 · 연사 {TextUtil.Num(stats.FireRate, "0.##")}/초",
                 dps,
                 $"사거리 {TextUtil.Num(stats.Range, "0.#")} · 관통 {stats.Pierce} · 튕김 {stats.Bounce}",
+                ProjectileLine(stats),
                 HeatLine(build),
             };
 
@@ -415,6 +399,14 @@ namespace TapedLoaded.App.Models
                 HeatWarning = build.HeatBalancePerSecond > 0f,
                 Parts = parts,
             };
+        }
+
+        /// <summary>"탄속 24 · 탄 크기 0.16", 유도가 있으면 "· 유도 90°/초"까지.</summary>
+        private static string ProjectileLine(GunStats stats)
+        {
+            string line = $"탄속 {TextUtil.Num(stats.ProjectileSpeed, "0.#")} · 탄 크기 {TextUtil.Num(stats.ProjectileRadius, "0.##")}";
+            if (stats.Homing >= 0.5f) line += $" · 유도 {TextUtil.Num(stats.Homing, "0")}°/초";
+            return line;
         }
 
         /// <summary>

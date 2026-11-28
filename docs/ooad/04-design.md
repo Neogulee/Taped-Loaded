@@ -54,6 +54,7 @@ classDiagram
         +IReadOnlyList~EffectRange~ Drawbacks
         +float BaseWeight
         +int BasePrice
+        +RarityDefinition Rarity
     }
     class EffectRange {
         +IPartEffect Min
@@ -67,11 +68,11 @@ classDiagram
         +Lerp(IPartEffect other, float t) IPartEffect
     }
     class RarityDefinition {
-        +string Prefix
-        +float BenefitScale
-        +float DrawbackScale
-        +float WeightMultiplier
-        +float ExtraMalfunctionChance
+        +string Id
+        +string DisplayName
+        +int Rank
+        +float PriceMultiplier
+        +DropWeightAt(int stage) float
     }
     class IPartEffect {
         <<interface>>
@@ -101,7 +102,7 @@ classDiagram
     GunBuildCalculator --> GunBuild : 생성
     GunBuild *-- GunStats
     PartInstance --> PartDefinition
-    PartInstance --> RarityDefinition
+    PartDefinition --> RarityDefinition
     PartDefinition *-- EffectRange : 줄마다 범위
     PartInstance o-- IPartEffect : 굴린 효과
     EffectRange --> IPartEffect : 양 끝
@@ -121,12 +122,13 @@ classDiagram
 
 - **빌드는 값처럼 다룬다.** `GunBuild`는 만들어진 뒤 바뀌지 않는다. 부품이 바뀌면 `Gun`이 빌드를 버리고(`Version` 증가) 필요할 때 새로 계산한다. 전투 쪽은 `Version`만 보고 새 빌드를 받는다.
 - **효과는 빌드 내부를 모른다.** 효과는 `IBuildSink`에 "이 수정치를 더해 줘", "이 적중 효과를 달아 줘"라고만 말한다. 그래서 새 효과 종류를 추가해도 `Gun`과 `GunBuildCalculator`는 그대로다(OCP).
-- **효과와 부작용을 나눠 둔다.** 상태(희귀도)가 둘에 반대로 작용하기 때문이다. 같은 `StatEffect`라도 효과 목록에 있으면 `BenefitScale`, 부작용 목록에 있으면 `DrawbackScale`로 커진다.
-- **배수형 수정치의 크기 조절**은 `StatModifier.Scaled`가 맡는다. "1에서 벗어난 정도"를 키우므로 ×0.6 부작용이 녹슨 상태에서 ×0.44가 된다(R-02).
+- **효과와 부작용을 나눠 둔다.** 카드는 둘을 초록 줄과 빨간 줄로 나눠 보여 주고(R-24), 미리보기는 부작용을 하나도 빠뜨리지 않아야 한다(R-25). 같은 `StatEffect`라도 어느 목록에 있느냐로 뜻이 갈린다.
+- **희귀도는 종류에 붙는다(R-26).** `RarityDefinition`은 `PartDefinition`이 가지고, `PartInstance.Rarity`는 그 값을 넘겨줄 뿐이다. 희귀도는 빌드 계산에 들어가지 않으므로 `GunBuildCalculator`와 효과들은 희귀도를 모른다. 희귀도를 쓰는 곳은 뽑기(`OfferGenerator.WeightOf`), 가격(`EconomyRules.PriceOf`), 화면 색뿐이다. 예전의 부품 상태(녹슨~새)는 같은 부품을 위아래로만 줄 세워서 고민이 없었고, 같은 부품끼리의 차이는 이미 범위 굴림이 맡고 있어서 없앴다.
+- **배수형 수정치의 크기 조절**은 `StatModifier.Scaled`가 맡는다. "1에서 벗어난 정도"를 키우므로 ×0.6을 1.4배 하면 ×0.44가 된다. 지금 콘텐츠는 배율 1만 쓰지만(R-02 없앰) 강화 같은 규칙을 위해 `IPartEffect.ApplyTo(sink, scale)`의 배율과 함께 남겨 둔다.
 - **범위는 정의에, 굴린 값은 인스턴스에(Type Object).** `PartDefinition`은 줄마다 `EffectRange`(최소·최대)를 갖고, `PartInstance`는 만들어질 때 한 번 굴린 실제 효과를 갖는다(R-20). 빌드 계산은 인스턴스의 굴린 효과만 보므로 `GunBuildCalculator`는 범위를 모른다.
 - **사잇값은 효과가 스스로 만든다.** 효과마다 숫자 구성이 달라서(폭발은 비율·반경, 연쇄는 확률·횟수…) 범위 쪽에서 일반적으로 섞을 수 없다. 그래서 각 효과가 `IRollableEffect.Lerp`로 같은 종류의 다른 효과와 섞는 법을 안다(Information Expert). 다른 스탯끼리 섞는 실수는 `EffectRange`를 만들 때 바로 예외가 난다.
 - **고정 효과는 난수를 쓰지 않는다.** 범위 없는 줄은 굴리지 않으므로, 콘텐츠에 범위를 추가하지 않는 한 기존 시드의 결과가 바뀌지 않는다(NFR-02).
-- **범위 표시는 App이 한다.** 카드의 "피해 +27% [20~35%]"는 `PartTextFormatter`가 효과 종류별로 등록한 범위 설명기로 만든다. 상태 배율을 곱한 뒤의 범위를 보여 준다.
+- **범위 표시는 App이 한다.** 카드의 "피해 +27% [20~35%]"는 `PartTextFormatter`가 효과 종류별로 등록한 범위 설명기로 만든다. 굴린 값과 정의의 범위를 그대로 보여 준다.
 
 ## 2. 전투
 
@@ -300,9 +302,15 @@ classDiagram
         +ScreenModelFactory Models
         +StartNewRun()
         +Tick(float)
+        +ToggleGunInfo()
         +ChangeState(IGameState)
         +PushState(IGameState)
         +PopState()
+    }
+    class IInputSource {
+        <<interface>>
+        +ReadMove() Vec2
+        +WasGunInfoPressed() bool
     }
     class IGameState {
         <<interface>>
@@ -321,6 +329,16 @@ classDiagram
     class WorkbenchState
     class ShopState
     class ResultState
+    class GunInfoState
+    class IGunInfoView {
+        <<interface>>
+        +Show(GunInfoViewModel, IGunInfoListener)
+        +Hide()
+    }
+    class IGunInfoListener {
+        <<interface>>
+        +OnClose()
+    }
     class GameViews
     class IRewardView {
         <<interface>>
@@ -345,9 +363,13 @@ classDiagram
     GameStateBase <|-- WorkbenchState
     GameStateBase <|-- ShopState
     GameStateBase <|-- ResultState
+    GameStateBase <|-- GunInfoState
     RewardState ..|> IRewardListener
+    GunInfoState ..|> IGunInfoListener
     GameFlow --> GameViews
+    GameFlow --> IInputSource
     GameViews --> IRewardView
+    GameViews --> IGunInfoView
     GameFlow --> ScreenModelFactory
     ScreenModelFactory --> PartTextFormatter
 ```
@@ -356,6 +378,7 @@ classDiagram
 - **화면별로 인터페이스를 나눈다(ISP).** 보상 뷰는 보상 화면에 필요한 것만 안다.
 - **미리보기는 도메인이 계산하고, 문구는 App이 만든다.** `Gun.PreviewWith(part)`는 총을 바꾸지 않고 "붙였다고 가정한 빌드"를 돌려준다(Information Expert, 부작용 없음). `GunTextFormatter.CreatePreview`가 전후를 비교해 "DPS 25 → 31 (+24%)" 같은 문구로 만든다. 보상 화면은 이 미리보기를 붙이기 버튼에 그대로 담아서, 숫자를 보고 바로 누르게 한다.
 - **고른 카드는 뷰의 상태다.** 카드를 고르는 건 결정이 아니라 둘러보기라서 리스너로 알리지 않는다. 결정(어느 총에 붙임·가방·리롤·건너뛰기)만 `IRewardListener`로 간다.
+- **총 정보는 아무 상태 위에나 얹는다(R-27).** 키 입력은 `GameFlow.Tick`이 상태보다 먼저 확인해서 `GunInfoState`를 넣거나 뺀다. 그래서 전투·보상·작업대·상점·방 고르기가 각자 키를 처리할 필요가 없다. 떠 있는 동안 아래 상태는 `Tick`을 받지 않으므로 전투를 멈추는 코드도 따로 없다. 총 정보는 런을 읽기만 한다.
 - **문구는 App에서 만든다.** 도메인에는 화면 문구가 없다(부품 이름 같은 콘텐츠 데이터만 있다). 효과 설명은 `PartTextFormatter`가 효과 타입별 설명기를 등록받아 만든다. 새 효과는 `Register`로 설명기만 추가하면 된다.
 
 ## 5. 화면 상태 기계
@@ -378,6 +401,16 @@ stateDiagram-v2
 ```
 
 보상은 전투를 끝내지 않고 위에 얹힌다. 그래서 상태를 스택으로 관리한다(푸시다운 오토마타). 아래에 깔린 전투는 `Tick`을 받지 않으므로 자동으로 멈추고, 보상이 빠지면 `OnUncovered`에서 바뀐 빌드를 다시 받는다.
+
+총 정보(UC-10, R-27)도 같은 방식으로 얹힌다. 다만 특정 상태에서만이 아니라 런이 진행 중인 **모든** 상태 위에 얹힌다.
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    state "맨 위 상태(방 고르기·전투·보상·작업대·상점)" as Top
+    Top --> GunInfo : Tab / I (Push)
+    GunInfo --> Top : Tab / I / 닫기 (Pop)
+```
 
 ## 6. 주요 상호작용
 
@@ -476,18 +509,20 @@ sequenceDiagram
 sequenceDiagram
     participant R as RunSession
     participant G as OfferGenerator
-    participant RR as RarityRoller
+    participant D as PartDefinition
     participant M as PartMinter
     participant P as PartInstance
     participant E as EffectRange
     participant L as IRollableEffect
     R->>G: Generate(request, minter, random)
-    G->>G: 방 편향으로 부품 종류 3개 뽑기(R-11)
+    loop 풀의 부품 종류마다
+        G->>D: Rarity.DropWeightAt(스테이지)
+        Note over G: 가중치 = (기본 + 방 편향) × 희귀도 가중치(R-11, R-18)
+    end
+    G->>G: 서로 다른 종류 3개 뽑기, 시너지 보장
     loop 후보마다
-        G->>RR: Roll(상태들, 스테이지, random)
-        RR-->>G: 상태
-        G->>M: Mint(종류, 상태, random)
-        M->>P: new PartInstance(번호, 종류, 상태, random)
+        G->>M: Mint(종류, random)
+        M->>P: new PartInstance(번호, 종류, random)
         loop 효과·부작용 줄마다
             P->>E: Roll(random)
             alt 범위 있음
@@ -576,17 +611,19 @@ sequenceDiagram
 | UC-07 작업대, R-14 | `WorkbenchState`, `RunSession.Try*` | `RunSessionTests.Detach_*`, `ScrapFromBag_*`, `AttachFromBag_*` |
 | UC-08 클리어, R-16 | `CombatState.Finish`, `RunSession.CompleteCurrentStage` | `GameFlowTests.ClearingStage_*`, `RunSessionTests.CompleteCombatStage_*` |
 | UC-09 런 끝 | `ResultState` | `GameFlowTests.PlayerDeath_ShowsDefeat`, `ClearingBossStage_*` |
-| R-01~R-03 스탯·상태 | `StatSheet`, `StatModifier`, `PartInstance` | `StatsTests`, `GunBuildTests` |
+| UC-10 총 정보, R-27 | `GameFlow.ToggleGunInfo`, `GunInfoState`, `ScreenModelFactory.CreateGunInfo`, `GunInfoScreen`, `UnityInputSource.WasGunInfoPressed` | `GameFlowTests.GunInfo_*`, `PlayerDeath_ShowsDefeat` |
+| R-01 스탯 | `StatSheet`, `StatModifier`, `PartInstance` | `StatsTests`, `GunBuildTests` |
 | R-04 무게 | `QuadraticOverloadPenalty` | `GunBuildTests.Weight_*` |
 | R-05, R-06 열기·고장 | `GunMount`, `GunRules` | `GunMountTests` |
-| R-25 보이는 부작용만 | `BuiltInParts`, `BuiltInRarities`(고장·흔들림 0) | `ContentTests.Content_KeepsMalfunctionAndInaccuracyOff` |
+| R-25 보이는 부작용만 | `BuiltInParts`(고장·흔들림 0) | `ContentTests.Content_KeepsMalfunctionAndInaccuracyOff` |
 | R-13 건너뛰기 | `EconomyRules.SkipReward`, `RunSession.SkipReward` | `EconomyTests.SkipReward_*`, `RunSessionTests.SkipReward_PaysScrap` |
-| R-18 상태 드롭 | `RarityDefinition.DropWeightAt`, `RarityRoller` | `OfferGeneratorTests.RarityRoll_*` |
+| R-18 희귀도 드롭 | `RarityDefinition.DropWeightAt`, `OfferGenerator.WeightOf`, `RunSession.OpenShop` | `OfferGeneratorTests.RarityWeight_*`, `ContentTests.Rarities_AreFourTiers_*` |
 | R-19 난이도 | `CombatWorld`(체력 배율), `WaveDirector`(등장 속도) | `CombatWorldTests.LaterStages_SpawnTougherEnemies` |
 | R-20 효과 굴림 | `EffectRange`, `IRollableEffect`, `PartInstance`, `PartMinter`, `PartTextFormatter.DescribeLine` | `EffectRangeTests`, `TextFormattingTests`, `ContentTests.EveryRange_*`, `EveryPart_BuildsAValidGun_*` |
 | R-21 화상 | `OnHitBurnEffect`, `BurnTrigger`, `CombatWorld.TickBurn` | `CombatWorldTests.Burn_KeepsDamagingAfterTheHit` |
 | R-22 밀치기 | `OnHitKnockbackEffect`, `KnockbackTrigger`, `CombatWorld.TakeKnockbackStep` | `CombatWorldTests.Knockback_PushesEnemyAlongTheShot` |
 | R-23 치명타 | `GunStat.CritChance/CritMultiplier`, `Projectile.MakeCritical`, `GunStats.ExpectedCritFactor` | `CombatWorldTests.CriticalHit_MultipliesDamage`, `GunBuildTests.Crit_*` |
-| R-24 카드 분량, 붙이기 미리보기 | `PartTextFormatter.DescribeCondition`, `Gun.PreviewWith`, `GunTextFormatter.CreatePreview`, `RewardScreen` | `ContentTests.EveryPart_HasAtMostThreeEffectLines`, `TextFormattingTests.ConditionExtras_*`, `GunPreview_*`, `GunBuildTests.PreviewWith_*` |
+| R-24 카드 분량, 붙이기 미리보기 | `PartTextFormatter.CreateCard`, `Gun.PreviewWith`, `GunTextFormatter.CreatePreview`, `RewardScreen` | `ContentTests.EveryPart_HasAtMostThreeEffectLines`, `TextFormattingTests.RangedLine_*`, `GunPreview_*`, `GunBuildTests.PreviewWith_*` |
+| R-26 부품별 희귀도, R-14 가격 | `PartDefinition.Rarity`, `BuiltInRarities`, `EconomyRules.PriceOf` | `GunBuildTests.Rarity_DoesNotScaleEffects`, `EffectRangeTests.RolledValue_IsAppliedAsIs`, `EconomyTests.Price_FollowsRarityMultiplier`, `ContentTests.EveryPart_HasACatalogRarity_*` |
 | NFR-02 결정성 | `SplitMix64Random`, `RunSession` | `RunSessionTests.SameSeed_ProducesSameRouteAndOffers` |
 | NFR-03 테스트 가능성 | 순수 C# 계층 전체 | Unity 없이 도는 EditMode 테스트 전체 |

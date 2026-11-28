@@ -11,10 +11,10 @@ namespace TapedLoaded.Domain.Parts
     {
         private int _nextId = 1;
 
-        public PartInstance Mint(PartDefinition definition, RarityDefinition rarity, IRandom random)
+        public PartInstance Mint(PartDefinition definition, IRandom random)
         {
             if (random == null) throw new ArgumentNullException(nameof(random));
-            return new PartInstance(_nextId++, definition, rarity, random);
+            return new PartInstance(_nextId++, definition, random);
         }
     }
 }

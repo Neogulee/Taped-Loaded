@@ -13,8 +13,6 @@ namespace TapedLoaded.Domain.Rewards
 
         public LootTable RoomTable { get; set; } = LootTable.Empty;
 
-        public IReadOnlyList<RarityDefinition> Rarities { get; set; }
-
         public IReadOnlyList<SynergyRule> Synergies { get; set; } = Array.Empty<SynergyRule>();
 
         public Loadout Loadout { get; set; }
@@ -26,8 +24,8 @@ namespace TapedLoaded.Domain.Rewards
 
     /// <summary>
     /// 보상 후보 생성기(R-11).
-    /// 1) 방 편향 가중치로 서로 다른 부품을 뽑고 2) 시너지 나는 게 없으면 확률적으로 하나를 바꾸고
-    /// 3) 상태를 굴리고 4) 효과 범위를 굴린다(R-20).
+    /// 1) 방 편향 × 희귀도 가중치로 서로 다른 부품을 뽑고(R-18) 2) 시너지 나는 게 없으면 확률적으로 하나를 바꾸고
+    /// 3) 효과 범위를 굴린다(R-20).
     /// </summary>
     public sealed class OfferGenerator
     {
@@ -51,20 +49,26 @@ namespace TapedLoaded.Domain.Rewards
             var weights = new List<float>(pool.Count);
             for (int i = 0; i < pool.Count; i++)
             {
-                weights.Add(_rules.BaseWeight + _rules.RoomBias * room.WeightOf(pool[i]));
+                weights.Add(WeightOf(pool[i], room, request.StageIndex));
             }
 
             List<PartDefinition> chosen = PartSampler.DrawDistinct(pool, weights, request.OptionCount, random);
             TryGuaranteeSynergy(request, pool, weights, chosen, random);
 
             var result = new List<PartInstance>(chosen.Count);
-            for (int i = 0; i < chosen.Count; i++)
-            {
-                RarityDefinition rarity = RarityRoller.Roll(request.Rarities, request.StageIndex, random);
-                result.Add(minter.Mint(chosen[i], rarity, random));
-            }
-
+            for (int i = 0; i < chosen.Count; i++) result.Add(minter.Mint(chosen[i], random));
             return result;
+        }
+
+        /// <summary>
+        /// 부품 하나의 뽑힐 가중치 = (기본 + 방 편향 × 방 루트 가중치) × 희귀도 가중치(R-11, R-18).
+        /// 상점도 같은 식을 방 편향 없이 쓴다.
+        /// </summary>
+        public float WeightOf(PartDefinition part, LootTable room, int stageIndex)
+        {
+            if (part == null) throw new ArgumentNullException(nameof(part));
+            float roomWeight = room != null ? room.WeightOf(part) : 0f;
+            return (_rules.BaseWeight + _rules.RoomBias * roomWeight) * part.Rarity.DropWeightAt(stageIndex);
         }
 
         private void TryGuaranteeSynergy(

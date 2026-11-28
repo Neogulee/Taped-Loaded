@@ -52,7 +52,8 @@ namespace TapedLoaded.Presentation
                 _ui.Reward,
                 _ui.Workbench,
                 _ui.Shop,
-                _ui.Result);
+                _ui.Result,
+                _ui.GunInfo);
 
             _flow = new GameFlow(
                 new BuiltInContentCatalog(),

@@ -9,7 +9,7 @@ using TapedLoaded.Domain.Rewards;
 
 namespace TapedLoaded.Tests
 {
-    /// <summary>R-11: 보상 후보 생성. R-18: 부품 상태 추첨.</summary>
+    /// <summary>R-11: 보상 후보 생성. R-18: 희귀도 가중치.</summary>
     public sealed class OfferGeneratorTests
     {
         private TestCatalog _catalog;
@@ -91,29 +91,38 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
-        public void RarityRoll_ShiftsTowardBetterCondition_InLaterStages()
+        public void RarityWeight_ShiftsTowardRarerParts_InLaterStages()
         {
-            // R-18: 드롭 가중치 = 기본 + 스테이지 × 성장값, 음수면 0
-            var rusty = new RarityDefinition("rusty", "녹슨", 0, 1f, 1f, 1f, 0f, 0f, 0f, 1f, 10f, -3f);
-            var mint = new RarityDefinition("mint", "새", 1, 1f, 1f, 1f, 0f, 0f, 0f, 1f, 0f, 2f);
-            var rarities = new[] { rusty, mint };
+            // R-18: 희귀도 가중치 = 기본 + 스테이지 × 성장값, 음수면 0. 희귀도는 부품 종류에 붙어 있다(R-26).
+            RarityDefinition early = TestData.Rarity("early", 0, baseWeight: 10f, weightPerStage: -3f);
+            RarityDefinition late = TestData.Rarity("late", 1, baseWeight: 0f, weightPerStage: 2f);
+            PartDefinition common = TestData.Part("common", rarity: early);
+            PartDefinition legendary = TestData.Part("legendary", rarity: late);
+            var generator = new OfferGenerator(new RewardRules { SynergyGuaranteeChance = 0f });
+            var minter = new PartMinter();
             var random = new SplitMix64Random(19);
 
-            Assert.AreEqual(4f, rusty.DropWeightAt(2), 1e-4f);
-            Assert.AreEqual(0f, rusty.DropWeightAt(4), 1e-4f); // 10 − 12는 0으로
+            Assert.AreEqual(4f, early.DropWeightAt(2), 1e-4f);
+            Assert.AreEqual(0f, early.DropWeightAt(4), 1e-4f); // 10 − 12는 0으로
 
             for (int i = 0; i < 20; i++)
             {
-                Assert.AreSame(rusty, RarityRoller.Roll(rarities, 0, random));
-                Assert.AreSame(mint, RarityRoller.Roll(rarities, 4, random));
+                Assert.AreSame(common, generator.Generate(OneOf(0, common, legendary), minter, random)[0].Definition);
+                Assert.AreSame(legendary, generator.Generate(OneOf(4, common, legendary), minter, random)[0].Definition);
             }
         }
+
+        private static OfferRequest OneOf(int stageIndex, params PartDefinition[] pool) => new OfferRequest
+        {
+            Pool = pool,
+            StageIndex = stageIndex,
+            OptionCount = 1,
+        };
 
         private OfferRequest Request(LootTable room) => new OfferRequest
         {
             Pool = _catalog.Parts,
             RoomTable = room,
-            Rarities = _catalog.Rarities,
             Synergies = _catalog.Synergies,
             Loadout = _loadout,
             StageIndex = 0,

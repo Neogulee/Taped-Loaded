@@ -24,9 +24,10 @@ namespace TapedLoaded.Tests
                 new[]
                 {
                     new EffectRange(new StatEffect(GunStat.Damage, ModifierOp.Multiply, 0.55f), new StatEffect(GunStat.Damage, ModifierOp.Multiply, 0.65f)),
-                });
+                },
+                TestData.Rarity("희귀", 2));
 
-            PartCardViewModel card = _formatter.CreateCard(new PartInstance(1, part, TestData.NeutralRarity()), 3, null);
+            PartCardViewModel card = _formatter.CreateCard(new PartInstance(1, part), 3, null);
 
             Assert.AreEqual(3, card.Lines.Length);
             Assert.AreEqual("피해 +30%", card.Lines[0].Text);
@@ -36,19 +37,11 @@ namespace TapedLoaded.Tests
             Assert.IsTrue(card.Lines[2].IsDrawback);
             Assert.AreEqual("피해 ×0.6", card.Lines[2].Text);
             Assert.AreEqual("×0.55~0.65", card.Lines[2].Range);
-            Assert.AreEqual(string.Empty, card.ConditionLine);
+            Assert.AreEqual("희귀", card.RarityName);
+            Assert.AreEqual(2, card.RarityRank);
 
             var range = new EffectRange(new StatEffect(GunStat.Damage, ModifierOp.Percent, 0.2f), new StatEffect(GunStat.Damage, ModifierOp.Percent, 0.4f));
             Assert.AreEqual("피해 +30% [20~40%]", _formatter.DescribeLine(range.Roll(0.5f), range, 1f));
-        }
-
-        [Test]
-        public void ConditionExtras_AreSummarizedInOneLine()
-        {
-            var rusty = new RarityDefinition("rusty", "녹슨", 0, 0.85f, 1.4f, 1.4f, 0.04f, 1.5f, 3f, 0.7f, 50f, -4f);
-
-            Assert.AreEqual("녹슨 상태: 고장 +4%p · 열기 +1.5 · 흔들림 +3°", PartTextFormatter.DescribeCondition(rusty));
-            Assert.AreEqual(string.Empty, PartTextFormatter.DescribeCondition(TestData.NeutralRarity()));
         }
 
         [Test]
@@ -72,12 +65,13 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
-        public void Range_IsShownAfterConditionScaling()
+        public void Range_FollowsEffectScale()
         {
-            var rusty = new RarityDefinition("rusty", "녹슨", 0, 0.5f, 1f, 1f, 0f, 0f, 0f, 1f, 1f, 0f);
+            // 지금 콘텐츠는 배율 1만 쓰지만, 배율 기능은 나중 규칙(강화 등)을 위해 엔진에 남아 있다.
             var range = new EffectRange(new OnHitBurnEffect(0.2f, 2f), new OnHitBurnEffect(0.4f, 2f));
 
-            Assert.AreEqual("10~20%", _formatter.DescribeRange(range, rusty.BenefitScale));
+            Assert.AreEqual("20~40%", _formatter.DescribeRange(range, 1f));
+            Assert.AreEqual("10~20%", _formatter.DescribeRange(range, 0.5f));
         }
 
         [Test]

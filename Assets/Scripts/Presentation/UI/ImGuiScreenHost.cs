@@ -37,6 +37,8 @@ namespace TapedLoaded.Presentation.UI
 
         public ResultScreen Result { get; private set; }
 
+        public GunInfoScreen GunInfo { get; private set; }
+
         public void Configure(Font font, float scale)
         {
             _font = font;
@@ -49,9 +51,12 @@ namespace TapedLoaded.Presentation.UI
             Workbench = new WorkbenchScreen(this);
             Shop = new ShopScreen(this);
             Result = new ResultScreen(this);
+            GunInfo = new GunInfoScreen(this);
 
             // 그리는 우선순위. 동시에 둘 이상 보이면 앞의 것만 그린다.
+            // 총 정보는 다른 화면 위에 잠깐 얹는 것이라 맨 앞이다.
             _modals.Clear();
+            _modals.Add(GunInfo);
             _modals.Add(Result);
             _modals.Add(Reward);
             _modals.Add(Shop);

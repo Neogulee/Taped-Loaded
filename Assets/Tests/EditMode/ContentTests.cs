@@ -75,12 +75,6 @@ namespace TapedLoaded.Tests
                     }
                 }
             }
-
-            foreach (RarityDefinition rarity in _catalog.Rarities)
-            {
-                Assert.AreEqual(0f, rarity.ExtraMalfunctionChance, rarity.Id);
-                Assert.AreEqual(0f, rarity.ExtraInaccuracy, rarity.Id);
-            }
         }
 
         [Test]
@@ -109,12 +103,40 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
-        public void Rarities_AreOrderedFromWorstToBest()
+        public void Rarities_AreFourTiers_FromCommonToLegendary()
         {
-            int[] ranks = _catalog.Rarities.Select(r => r.Rank).ToArray();
-            CollectionAssert.IsOrdered(ranks);
-            Assert.Less(_catalog.Rarities[0].BenefitScale, _catalog.Rarities[ranks.Length - 1].BenefitScale);
-            Assert.Greater(_catalog.Rarities[0].DrawbackScale, _catalog.Rarities[ranks.Length - 1].DrawbackScale);
+            // R-26: 흔함·드묾·희귀·전설. 위로 갈수록 비싸고, 스테이지가 오를수록 흔함은 덜, 전설은 더 나온다.
+            IReadOnlyList<RarityDefinition> rarities = _catalog.Rarities;
+            Assert.AreEqual(4, rarities.Count);
+            for (int i = 1; i < rarities.Count; i++)
+            {
+                Assert.Greater(rarities[i].Rank, rarities[i - 1].Rank, rarities[i].Id);
+                Assert.Greater(rarities[i].PriceMultiplier, rarities[i - 1].PriceMultiplier, rarities[i].Id);
+                Assert.Less(rarities[i].DropWeightAt(0), rarities[i - 1].DropWeightAt(0), rarities[i].Id);
+            }
+
+            RarityDefinition common = rarities[0];
+            RarityDefinition legendary = rarities[rarities.Count - 1];
+            const int lastStage = 9; // 마지막 스테이지 + 상점 보너스보다 넉넉하게
+            Assert.Less(common.DropWeightAt(lastStage), common.DropWeightAt(0));
+            Assert.Greater(common.DropWeightAt(lastStage), 0f, "후반에도 흔한 부품은 나와야 한다");
+            Assert.Greater(legendary.DropWeightAt(lastStage), legendary.DropWeightAt(0));
+        }
+
+        [Test]
+        public void EveryPart_HasACatalogRarity_AndEveryTierHasParts()
+        {
+            var used = new HashSet<RarityDefinition>();
+            foreach (PartDefinition part in _catalog.Parts)
+            {
+                CollectionAssert.Contains(_catalog.Rarities.ToList(), part.Rarity, part.Id);
+                used.Add(part.Rarity);
+            }
+
+            foreach (RarityDefinition rarity in _catalog.Rarities)
+            {
+                Assert.IsTrue(used.Contains(rarity), $"{rarity.Id} 희귀도 부품이 없다");
+            }
         }
 
         [Test]
@@ -159,14 +181,11 @@ namespace TapedLoaded.Tests
             var random = new SplitMix64Random(31);
             foreach (PartDefinition part in _catalog.Parts)
             {
-                foreach (RarityDefinition rarity in _catalog.Rarities)
+                foreach (GunDefinition definition in _catalog.StartingGuns)
                 {
-                    foreach (GunDefinition definition in _catalog.StartingGuns)
-                    {
-                        var gun = new Gun(definition, rules);
-                        gun.Attach(minter.Mint(part, rarity, random));
-                        Assert.Greater(gun.Build.EstimatedDps, 0f, $"{part.Id} / {rarity.Id} / {definition.Id}");
-                    }
+                    var gun = new Gun(definition, rules);
+                    gun.Attach(minter.Mint(part, random));
+                    Assert.Greater(gun.Build.EstimatedDps, 0f, $"{part.Id} / {definition.Id}");
                 }
             }
         }

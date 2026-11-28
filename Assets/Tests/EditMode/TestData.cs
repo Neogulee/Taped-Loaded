@@ -21,9 +21,14 @@ namespace TapedLoaded.Tests
     {
         public const float Step = 1f / 60f;
 
-        /// <summary>모든 배율이 1이고 추가 부작용이 없는 상태.</summary>
-        public static RarityDefinition NeutralRarity(string id = "neutral") =>
-            new RarityDefinition(id, string.Empty, 0, 1f, 1f, 1f, 0f, 0f, 0f, 1f, 1f, 0f);
+        /// <summary>시험용 희귀도. 기본값은 가격 배율 1, 드롭 가중치 1, 스테이지에 따른 변화 없음. 이름은 id와 같다.</summary>
+        public static RarityDefinition Rarity(
+            string id = "test_rarity",
+            int rank = 0,
+            float price = 1f,
+            float baseWeight = 1f,
+            float weightPerStage = 0f) =>
+            new RarityDefinition(id, id, rank, price, baseWeight, weightPerStage);
 
         public static GunDefinition Gun(
             string id = "test_gun",
@@ -69,11 +74,12 @@ namespace TapedLoaded.Tests
             int price = 10,
             PartTag[] tags = null,
             IPartEffect[] benefits = null,
-            IPartEffect[] drawbacks = null) =>
-            new PartDefinition(id, id, string.Empty, weight, price, tags, benefits, drawbacks);
+            IPartEffect[] drawbacks = null,
+            RarityDefinition rarity = null) =>
+            new PartDefinition(id, id, string.Empty, weight, price, tags, benefits, drawbacks, rarity);
 
-        public static PartInstance Instance(PartDefinition definition, RarityDefinition rarity = null, int id = 1) =>
-            new PartInstance(id, definition, rarity ?? NeutralRarity());
+        /// <summary>범위가 있으면 가운데 값으로 만든다.</summary>
+        public static PartInstance Instance(PartDefinition definition, int id = 1) => new PartInstance(id, definition);
 
         public static EnemyDefinition Enemy(
             float health = 100f,
@@ -160,7 +166,7 @@ namespace TapedLoaded.Tests
             var shooter = TestData.Gun("shooter", damage: 10f, fireRate: 2f, range: 20f, speed: 30f);
             StartingGuns = new[] { shooter, shooter, shooter };
             Parts = new[] { PartA, PartB, PartC, PartD, PartE, PartF };
-            Rarities = new[] { TestData.NeutralRarity() };
+            Rarities = new[] { RarityDefinition.Default };
             Synergies = new[] { new SynergyRule("split_explosive", PartTag.Split, PartTag.Explosive) };
 
             CombatRooms = withCombatRooms

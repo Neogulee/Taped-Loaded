@@ -22,21 +22,19 @@ namespace TapedLoaded.App.Models
     {
         public int InstanceId { get; set; }
 
-        /// <summary>예) "녹슨 스프링"</summary>
+        /// <summary>예) "스프링"</summary>
         public string Title { get; set; } = string.Empty;
 
+        /// <summary>예) "희귀". 희귀도를 지정하지 않은 부품이면 빈 문자열.</summary>
         public string RarityName { get; set; } = string.Empty;
 
-        /// <summary>0이 가장 나쁜 상태. 뷰가 색을 고를 때 쓴다.</summary>
+        /// <summary>0이 가장 흔하다. 뷰가 색을 고를 때 쓴다.</summary>
         public int RarityRank { get; set; }
 
         public string Flavor { get; set; } = string.Empty;
 
         /// <summary>효과 줄 다음에 부작용 줄. 부품 하나에 3줄까지다(R-24).</summary>
         public EffectLineViewModel[] Lines { get; set; } = Array.Empty<EffectLineViewModel>();
-
-        /// <summary>상태 때문에 붙는 추가 부작용을 한 줄로. 예) "녹슨 상태: 고장 +4%p · 열기 +1.5 · 흔들림 +3°". 없으면 빈 문자열.</summary>
-        public string ConditionLine { get; set; } = string.Empty;
 
         public string WeightText { get; set; } = string.Empty;
 
@@ -215,6 +213,9 @@ namespace TapedLoaded.App.Models
         public float JamChance { get; set; }
 
         public bool Overloaded { get; set; }
+
+        /// <summary>예상 DPS(치명타 기대값 포함). 전투 중에도 총 성능을 한눈에 보게 한다. 자세한 건 총 정보(Tab).</summary>
+        public float Dps { get; set; }
     }
 
     public sealed class HudViewModel
@@ -244,6 +245,20 @@ namespace TapedLoaded.App.Models
         public string BossName { get; set; } = string.Empty;
 
         public float BossHealthRatio { get; set; }
+    }
+
+    /// <summary>UC-10 총 정보 화면. 총마다 전체 스탯과 붙은 부품을 담는다.</summary>
+    public sealed class GunInfoViewModel
+    {
+        public GunCardViewModel[] Guns { get; set; } = Array.Empty<GunCardViewModel>();
+
+        public int StageNumber { get; set; }
+
+        public int TotalStages { get; set; }
+
+        public int Scrap { get; set; }
+
+        public int Screwdrivers { get; set; }
     }
 
     public sealed class ResultViewModel

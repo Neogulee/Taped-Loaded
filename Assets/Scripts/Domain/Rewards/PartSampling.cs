@@ -32,22 +32,4 @@ namespace TapedLoaded.Domain.Rewards
             return result;
         }
     }
-
-    /// <summary>부품 상태(희귀도) 추첨(R-18).</summary>
-    public static class RarityRoller
-    {
-        public static RarityDefinition Roll(IReadOnlyList<RarityDefinition> rarities, int stageIndex, IRandom random)
-        {
-            if (rarities == null || rarities.Count == 0) throw new ArgumentException("상태 정의가 없습니다.", nameof(rarities));
-
-            var weights = new float[rarities.Count];
-            for (int i = 0; i < rarities.Count; i++)
-            {
-                weights[i] = rarities[i].DropWeightAt(stageIndex);
-            }
-
-            int index = WeightedPicker.PickIndex(weights, random);
-            return index >= 0 ? rarities[index] : rarities[0];
-        }
-    }
 }

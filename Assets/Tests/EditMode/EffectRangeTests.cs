@@ -76,12 +76,11 @@ namespace TapedLoaded.Tests
         public void PartInstance_RollsEveryLineWithinRange_AndSameSeedRollsTheSame()
         {
             PartDefinition part = RangedPart();
-            RarityDefinition rarity = TestData.NeutralRarity();
 
             for (ulong seed = 1; seed <= 50; seed++)
             {
-                var first = new PartInstance(1, part, rarity, new SplitMix64Random(seed));
-                var second = new PartInstance(2, part, rarity, new SplitMix64Random(seed));
+                var first = new PartInstance(1, part, new SplitMix64Random(seed));
+                var second = new PartInstance(2, part, new SplitMix64Random(seed));
 
                 float damage = ValueOf(first.Benefits[0]);
                 float fireRate = ValueOf(first.Drawbacks[0]);
@@ -95,25 +94,25 @@ namespace TapedLoaded.Tests
         [Test]
         public void PartInstance_WithoutRandom_UsesMiddleOfRange()
         {
-            var instance = new PartInstance(1, RangedPart(), TestData.NeutralRarity());
+            var instance = new PartInstance(1, RangedPart());
 
             Assert.AreEqual(0.3f, ValueOf(instance.Benefits[0]), 1e-5f);
             Assert.AreEqual(0.8f, ValueOf(instance.Drawbacks[0]), 1e-5f);
         }
 
         [Test]
-        public void RolledValue_IsStillScaledByCondition()
+        public void RolledValue_IsAppliedAsIs()
         {
-            // R-20 + R-02: 굴린 +30%에 효과 배율 0.5가 곱해져 +15%가 된다.
-            var halfStrength = new RarityDefinition("weak", "약한", 0, 0.5f, 1f, 1f, 0f, 0f, 0f, 1f, 1f, 0f);
+            // R-20 + R-26: 굴린 +30%가 그대로 들어간다. 희귀도는 값을 곱하지 않는다.
             var gun = new Gun(TestData.Gun(damage: 10f, fireRate: 1f), new GunRules());
             PartDefinition part = new PartDefinition("p", "p", string.Empty, 0f, 1, null,
                 new[] { new EffectRange(Stat(GunStat.Damage, ModifierOp.Percent, 0.2f), Stat(GunStat.Damage, ModifierOp.Percent, 0.4f)) },
-                new EffectRange[0]);
+                new EffectRange[0],
+                TestData.Rarity("rare", 2));
 
-            gun.Attach(new PartInstance(1, part, halfStrength));
+            gun.Attach(new PartInstance(1, part));
 
-            Assert.AreEqual(11.5f, gun.Build.Stats.Damage, 1e-4f);
+            Assert.AreEqual(13f, gun.Build.Stats.Damage, 1e-4f);
         }
 
         private static PartDefinition RangedPart() => new PartDefinition("ranged", "ranged", string.Empty, 0f, 1, null,

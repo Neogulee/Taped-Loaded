@@ -14,6 +14,9 @@ namespace TapedLoaded.App.Views
     {
         /// <summary>이동 입력. 길이는 1 이하.</summary>
         Vec2 ReadMove();
+
+        /// <summary>이번 프레임에 총 정보 키(Tab 또는 I)를 눌렀는지. 한 프레임에 한 번만 묻는다.</summary>
+        bool WasGunInfoPressed();
     }
 
     public interface IStageSelectView
@@ -99,6 +102,19 @@ namespace TapedLoaded.App.Views
         void OnLeave();
     }
 
+    /// <summary>UC-10 총 정보. 어느 화면 위에든 뜬다.</summary>
+    public interface IGunInfoView
+    {
+        void Show(GunInfoViewModel model, IGunInfoListener listener);
+
+        void Hide();
+    }
+
+    public interface IGunInfoListener
+    {
+        void OnClose();
+    }
+
     public interface IResultView
     {
         void Show(ResultViewModel model, IResultListener listener);
@@ -121,7 +137,8 @@ namespace TapedLoaded.App.Views
             IRewardView reward,
             IWorkbenchView workbench,
             IShopView shop,
-            IResultView result)
+            IResultView result,
+            IGunInfoView gunInfo)
         {
             StageSelect = stageSelect ?? throw new ArgumentNullException(nameof(stageSelect));
             Combat = combat ?? throw new ArgumentNullException(nameof(combat));
@@ -130,6 +147,7 @@ namespace TapedLoaded.App.Views
             Workbench = workbench ?? throw new ArgumentNullException(nameof(workbench));
             Shop = shop ?? throw new ArgumentNullException(nameof(shop));
             Result = result ?? throw new ArgumentNullException(nameof(result));
+            GunInfo = gunInfo ?? throw new ArgumentNullException(nameof(gunInfo));
         }
 
         public IStageSelectView StageSelect { get; }
@@ -145,5 +163,7 @@ namespace TapedLoaded.App.Views
         public IShopView Shop { get; }
 
         public IResultView Result { get; }
+
+        public IGunInfoView GunInfo { get; }
     }
 }

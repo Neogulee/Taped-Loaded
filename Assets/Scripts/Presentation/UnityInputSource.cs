@@ -8,8 +8,8 @@ using UnityEngine.InputSystem;
 namespace TapedLoaded.Presentation
 {
     /// <summary>
-    /// 키보드 이동 입력. 구 입력 매니저와 새 Input System 중 프로젝트에서 켜진 쪽을 쓴다(NFR-06).
-    /// WASD 또는 방향키.
+    /// 키보드 입력. 구 입력 매니저와 새 Input System 중 프로젝트에서 켜진 쪽을 쓴다(NFR-06).
+    /// 이동은 WASD 또는 방향키, 총 정보는 Tab 또는 I.
     /// </summary>
     public sealed class UnityInputSource : IInputSource
     {
@@ -51,6 +51,22 @@ namespace TapedLoaded.Presentation
 
             var move = new Vec2(Mathf.Clamp(x, -1f, 1f), Mathf.Clamp(y, -1f, 1f));
             return move.SqrMagnitude > 1f ? move.Normalized : move;
+        }
+
+        public bool WasGunInfoPressed()
+        {
+            bool pressed = false;
+
+#if ENABLE_INPUT_SYSTEM && TL_INPUT_SYSTEM
+            Keyboard keyboard = Keyboard.current;
+            if (keyboard != null) pressed |= keyboard.tabKey.wasPressedThisFrame || keyboard.iKey.wasPressedThisFrame;
+#endif
+
+#if ENABLE_LEGACY_INPUT_MANAGER
+            pressed |= Input.GetKeyDown(KeyCode.Tab) || Input.GetKeyDown(KeyCode.I);
+#endif
+
+            return pressed;
         }
     }
 }

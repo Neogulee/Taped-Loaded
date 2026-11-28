@@ -31,6 +31,8 @@ namespace TapedLoaded.Presentation.UI
 
         public GUIStyle SmallRight { get; private set; }
 
+        public GUIStyle SmallCenter { get; private set; }
+
         public GUIStyle Button { get; private set; }
 
         public GUIStyle BigButton { get; private set; }
@@ -55,6 +57,7 @@ namespace TapedLoaded.Presentation.UI
             BodyRight = new GUIStyle(Body) { alignment = TextAnchor.UpperRight };
             Small = new GUIStyle(GUI.skin.label) { fontSize = 12, wordWrap = true, richText = true };
             SmallRight = new GUIStyle(Small) { alignment = TextAnchor.UpperRight };
+            SmallCenter = new GUIStyle(Small) { alignment = TextAnchor.MiddleCenter };
             Button = new GUIStyle(GUI.skin.button) { fontSize = 13, wordWrap = true, richText = true };
             BigButton = new GUIStyle(GUI.skin.button) { fontSize = 16, fontStyle = FontStyle.Bold, wordWrap = true, richText = true };
             Card = new GUIStyle(GUI.skin.box) { padding = new RectOffset(10, 10, 8, 10), alignment = TextAnchor.UpperLeft };
@@ -116,15 +119,31 @@ namespace TapedLoaded.Presentation.UI
             return showRange && line.HasRange ? text + Colored("  [" + line.Range + "]", MutedHex) : text;
         }
 
+        /// <summary>
+        /// 희귀도 색. 효과 줄이 초록(이로움)·빨강(부작용)이라 희귀도에는 초록을 쓰지 않는다.
+        /// 흔함 회색 → 드묾 파랑 → 희귀 보라 → 전설 주황.
+        /// </summary>
         public static string RarityHex(int rank)
         {
             switch (rank)
             {
-                case 0: return "#C08A5A"; // 녹슨
-                case 1: return "#D0CCC4"; // 낡은
-                case 2: return "#7FD1FF"; // 멀쩡한
-                default: return "#FFD86B"; // 새
+                case 0: return "#C8C4BC"; // 흔함
+                case 1: return "#6FB7FF"; // 드묾
+                case 2: return "#C792EA"; // 희귀
+                default: return "#FFA94D"; // 전설
             }
+        }
+
+        /// <summary>"희귀 · 화염 · 관통 · 무게 1.2" 같은 부품 정보 한 줄. 희귀도만 희귀도 색으로 칠한다.</summary>
+        public static string MetaLine(PartCardViewModel card, bool withWeight)
+        {
+            string muted = string.Join(" · ", card.Tags);
+            if (withWeight) muted = muted.Length > 0 ? muted + " · " + card.WeightText : card.WeightText;
+
+            string rarity = string.IsNullOrEmpty(card.RarityName) ? string.Empty : Colored(card.RarityName, RarityHex(card.RarityRank));
+            if (muted.Length == 0) return rarity;
+            if (rarity.Length == 0) return Colored(muted, MutedHex);
+            return rarity + Colored(" · " + muted, MutedHex);
         }
 
         public static Color Hex(string hex) => ColorUtility.TryParseHtmlString(hex, out Color color) ? color : Color.white;
@@ -143,7 +162,7 @@ namespace TapedLoaded.Presentation.UI
         }
 
         /// <summary>
-        /// 부품 카드 내용(사각형 버전). 제목·무게 → 꼬리표 → 효과 줄 → 상태 한 줄 → 시너지 → 맨 아래 설명 순서.
+        /// 부품 카드 내용(사각형 버전). 제목·무게 → 희귀도·꼬리표 → 효과 줄 → 시너지 → 맨 아래 설명 순서.
         /// 공간이 모자라면 아래쪽(설명)부터 생략한다.
         /// </summary>
         public static void PartCard(Rect rect, PartCardViewModel card, ImGuiStyles styles, bool showRanges)
@@ -154,7 +173,7 @@ namespace TapedLoaded.Presentation.UI
 
             float bottom = rect.yMax;
             float y = rect.y + 26f;
-            if (card.Tags.Length > 0) y = StackLabel(rect, y, Colored(string.Join(" · ", card.Tags), MutedHex), styles.Small, bottom);
+            y = StackLabel(rect, y, MetaLine(card, false), styles.Small, bottom);
             y += 6f;
 
             for (int i = 0; i < card.Lines.Length; i++)
@@ -163,7 +182,6 @@ namespace TapedLoaded.Presentation.UI
             }
 
             y += 4f;
-            if (!string.IsNullOrEmpty(card.ConditionLine)) y = StackLabel(rect, y, Colored(card.ConditionLine, MutedHex), styles.Small, bottom);
             if (!string.IsNullOrEmpty(card.SynergyHint)) y = StackLabel(rect, y, Colored("★ " + card.SynergyHint, HintHex), styles.Small, bottom);
 
             if (string.IsNullOrEmpty(card.Flavor)) return;
@@ -178,17 +196,15 @@ namespace TapedLoaded.Presentation.UI
         /// <summary>부품 카드 내용(GUILayout 버전). 바깥에서 BeginVertical로 감싸서 쓴다.</summary>
         public static void PartCardBody(PartCardViewModel card, ImGuiStyles styles, bool showRanges)
         {
-            // 줄바꿈되는 라벨을 가로 묶음에 넣으면 폭 계산이 틀어져서 제목과 꼬리표·무게를 각각 한 줄로 쓴다.
+            // 줄바꿈되는 라벨을 가로 묶음에 넣으면 폭 계산이 틀어져서 제목과 희귀도·꼬리표·무게를 각각 한 줄로 쓴다.
             GUILayout.Label(Colored(card.Title, RarityHex(card.RarityRank)), styles.Header);
-            string meta = card.Tags.Length > 0 ? string.Join(" · ", card.Tags) + " · " + card.WeightText : card.WeightText;
-            GUILayout.Label(Colored(meta, MutedHex), styles.Small);
+            GUILayout.Label(MetaLine(card, true), styles.Small);
 
             for (int i = 0; i < card.Lines.Length; i++)
             {
                 GUILayout.Label(EffectLine(card.Lines[i], showRanges), styles.Body);
             }
 
-            if (!string.IsNullOrEmpty(card.ConditionLine)) GUILayout.Label(Colored(card.ConditionLine, MutedHex), styles.Small);
             if (!string.IsNullOrEmpty(card.SynergyHint)) GUILayout.Label(Colored("★ " + card.SynergyHint, HintHex), styles.Small);
         }
 
