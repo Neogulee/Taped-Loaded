@@ -360,7 +360,7 @@ TextureImporter:
   spriteMeshType: {mesh}
   alphaUsage: 1
   alphaIsTransparency: 1
-  npotScale: 0
+  nPOTScale: 0
   textureSettings:
     serializedVersion: 2
     filterMode: 0

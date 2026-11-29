@@ -42,7 +42,7 @@ flowchart TB
 | `TapedLoaded.App` | 화면 흐름(상태 스택), 뷰가 지켜야 할 계약, 도메인 → 화면 모델 변환과 문구(총 이름 짓기 `GunNamer` 포함, R-35) | 화면 구성이나 흐름이 바뀔 때 |
 | `TapedLoaded.Presentation` | Unity 쪽 구현: 조립, 입력, 스프라이트 렌더링, 코드로 만든 효과음, IMGUI 화면 | 그래픽·소리·UI 기술이 바뀔 때 |
 | `TapedLoaded.Editor` | 프로토타입 씬 생성, URP 에셋 생성·지정 | 에디터 작업 흐름이 바뀔 때 |
-| `TapedLoaded.Tests.EditMode` | 규칙·전투·흐름 테스트. 그림 파일이 콘텐츠 id마다 있는지 보는 `ArtAssetTests`만 `Resources`를 읽는다 | 위 모두 |
+| `TapedLoaded.Tests.EditMode` | 규칙·전투·흐름 테스트. 그림 파일이 콘텐츠 id마다 있는지, 제 픽셀 그대로 들어왔는지 보는 `ArtAssetTests`만 `Resources`·`AssetDatabase`를 읽는다 | 위 모두 |
 
 "바뀌는 이유"가 서로 다르게 나눈 것이 핵심이다(SRP를 어셈블리 단위로 적용). 예를 들어 IMGUI를 UI Toolkit으로 바꿔도 Presentation만 바뀐다.
 
