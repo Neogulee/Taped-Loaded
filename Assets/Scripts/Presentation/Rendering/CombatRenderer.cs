@@ -23,6 +23,12 @@ namespace TapedLoaded.Presentation.Rendering
         private const float CameraWallMargin = 1.5f;
         private const float TelegraphWidth = 0.12f;
 
+        /// <summary>그림은 가장자리가 비어 있고 원보다 덜 차서, 몸 지름보다 조금 크게 그린다. 판정은 그대로다.</summary>
+        private const float ArtScale = 1.25f;
+
+        /// <summary>잡동사니 도형(0.18)은 그림으로는 안 보일 만큼 작아서 그림일 때만 따로 키운다.</summary>
+        private const float PickupArtSize = 0.45f;
+
         private static readonly Color PlayerColor = new Color(0.95f, 0.93f, 0.88f);
         private static readonly Color HurtColor = new Color(1f, 0.35f, 0.3f);
         private static readonly Color PickupColor = new Color(0.98f, 0.8f, 0.3f);
@@ -64,10 +70,15 @@ namespace TapedLoaded.Presentation.Rendering
         private SpritePool _eliteRings;
         private SpritePool _eliteBars;
         private float _hurtFlash;
+        private SpriteFactory _shapes;
+        private ArtLibrary _art;
 
-        public void Initialize(Camera targetCamera, SpriteFactory sprites)
+        /// <summary>art가 null이거나 그 묶음에 그림이 없는 개체는 도형으로 그린다.</summary>
+        public void Initialize(Camera targetCamera, SpriteFactory sprites, ArtLibrary art = null)
         {
             _camera = targetCamera;
+            _shapes = sprites;
+            _art = art;
             Material material = SpriteMaterials.CreateUnlit();
             Transform root = transform;
 
@@ -234,13 +245,16 @@ namespace TapedLoaded.Presentation.Rendering
         private void DrawPickups()
         {
             _pickups.Begin();
+            Sprite art = ArtFor("junk");
             IReadOnlyList<Pickup> pickups = _world.Pickups;
             for (int i = 0; i < pickups.Count; i++)
             {
                 Pickup pickup = pickups[i];
                 if (!pickup.IsAlive) continue;
-                float size = PickupSize * (pickup.Value > 3 ? 1.6f : 1f);
-                Place(_pickups.Next(), pickup.Position, size, PickupColor);
+                float size = (art != null ? PickupArtSize : PickupSize) * (pickup.Value > 3 ? 1.6f : 1f);
+                SpriteRenderer sprite = _pickups.Next();
+                sprite.sprite = art != null ? art : _shapes.Square;
+                Place(sprite, pickup.Position, size, art != null ? Color.white : PickupColor);
             }
 
             _pickups.End();
@@ -257,8 +271,10 @@ namespace TapedLoaded.Presentation.Rendering
                 Enemy enemy = enemies[i];
                 if (!enemy.IsAlive) continue;
 
-                Color color = ColorOf(enemy.Definition.ColorHex);
-                float size = enemy.Radius * 2f;
+                // 그림은 제 색을 지니므로 흰색(곱해도 그대로)에서 시작해 아래 상태 색만 얹는다.
+                Sprite art = ArtFor(enemy.Definition.Id);
+                Color color = art != null ? Color.white : ColorOf(enemy.Definition.ColorHex);
+                float size = enemy.Radius * 2f * (art != null ? ArtScale : 1f);
                 if (enemy.TelegraphKind != TelegraphKind.None)
                 {
                     // 예고 중에는 붉게 달아오르며 부풀었다 줄었다 한다.
@@ -269,8 +285,16 @@ namespace TapedLoaded.Presentation.Rendering
 
                 if (enemy.SlowTimer > 0f) color = Color.Lerp(color, SlowTint, 0.4f);
                 if (enemy.IsBurning) color = Color.Lerp(color, BurnTint, 0.35f + 0.25f * Mathf.PingPong(Time.time * 6f, 1f));
-                if (enemy.HitFlashTimer > 0f) color = Color.Lerp(color, Color.white, 0.75f);
-                Place(_enemies.Next(), enemy.Position, size, color);
+                if (enemy.HitFlashTimer > 0f)
+                {
+                    // 곱하는 색으로는 그림을 하얗게 만들 수 없어서, 그림은 맞으면 살짝 부푼다.
+                    if (art != null) size *= 1.1f;
+                    else color = Color.Lerp(color, Color.white, 0.75f);
+                }
+
+                SpriteRenderer sprite = _enemies.Next();
+                sprite.sprite = art != null ? art : _shapes.Circle;
+                Place(sprite, enemy.Position, size, color);
                 if (enemy.IsElite) DrawEliteMarks(enemy);
             }
 
@@ -358,8 +382,11 @@ namespace TapedLoaded.Presentation.Rendering
 
             bool blinkOff = player.IsInvulnerable && Mathf.Repeat(Time.time * 18f, 1f) < 0.5f;
             _player.enabled = !blinkOff;
-            Color color = _hurtFlash > 0f ? HurtColor : PlayerColor;
-            Place(_player, player.Position, player.Radius * 2f, color);
+            Sprite art = ArtFor("player");
+            _player.sprite = art != null ? art : _shapes.Circle;
+            _player.flipX = art != null && player.Facing.X < 0f;
+            Color color = _hurtFlash > 0f ? HurtColor : (art != null ? Color.white : PlayerColor);
+            Place(_player, player.Position, player.Radius * 2f * (art != null ? ArtScale : 1f), color);
         }
 
         private void DrawGuns()
@@ -460,6 +487,8 @@ namespace TapedLoaded.Presentation.Rendering
             if (_effects.Count >= MaxEffects) _effects.RemoveAt(0);
             _effects.Add(effect);
         }
+
+        private Sprite ArtFor(string id) => _art != null ? _art.Get(id) : null;
 
         private Color ColorOf(string hex)
         {

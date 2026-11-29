@@ -91,12 +91,14 @@ flowchart LR
 | Catalog | `IContentCatalog` |
 | Runs | `RunSession`, `GameRules`, `RunStatus`, `RunActionResult`, `RunStatistics` |
 
-Presentation은 폴더(네임스페이스)로 나눈다. 그림·소리·UI는 서로 모르고 각자 App의 계약을 구현한다. 예외는 하나로, UI가 M 키와 HUD 안내 때문에 Audio의 `ISoundSwitch`만 안다.
+Presentation은 폴더(네임스페이스)로 나눈다. 그림·소리·UI는 서로 모르고 각자 App의 계약을 구현한다. 예외는 둘로, UI가 M 키·G 키와 HUD 안내 때문에 Audio의 `ISoundSwitch`와 Rendering의 `IArtSwitch`만 안다.
+
+그림 에셋은 `Assets/Art/Resources/Art/<묶음>/<id>.png`에 둔다. 코드에서 이름(id)으로 찾으려고 Resources를 쓴다. 씬이나 프리팹에 그림을 걸지 않아서 `GameBootstrapper` 하나로 게임이 서는 지금 구조가 그대로다.
 
 | 폴더 | 주요 타입 |
 |---|---|
 | (바로 아래) | `GameBootstrapper`(합성 루트), `UnityInputSource` |
-| Rendering | `CombatRenderer`, `SpriteFactory`, `SpritePool`, `CameraRig` |
+| Rendering | `CombatRenderer`, `SpriteFactory`, `ArtLibrary`(`IArtSwitch`), `SpritePool`, `CameraRig` |
 | Audio | `SoundSynth`, `SoundBank`, `SfxPlayer`, `SoftClipper`, `CombatAudio`, `FlowSounds` |
 | UI | `ImGuiScreenHost`, `ImGuiScreen`과 화면들, `ImGuiStyles` |
 

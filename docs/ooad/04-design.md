@@ -618,6 +618,43 @@ classDiagram
 - **음소거는 화면 쪽 상태다.** 게임 규칙과 상관없으므로 App을 거치지 않는다. IMGUI 호스트가 M 키를 받아 `ISoundSwitch.ToggleMute`를 부르고, 오른쪽 위 띠에 "음소거 중 · M으로 켜기"를 보인다. 켤 때는 확인음을 낸다. 껐는지는 PlayerPrefs에 남는다.
 - **소리가 안 나면 까닭을 보인다.** 첫 플레이에서 "소리가 안 들린다"는 보고가 왔는데, 원인이 코드인지 Unity 설정인지 밖에서는 알 수 없었다. 그래서 `SfxPlayer.Problem`이 알아낼 수 있는 원인을 차례로 본다: AudioListener가 없거나 꺼짐, 에디터 음소거(`EditorUtility.audioMasterMute`, Game 창의 스피커 단추), Project Settings의 Disable Unity Audio(에디터에서 설정 파일을 읽는다), `AudioListener.pause`·볼륨 0, 출력 장치 없음(`AudioSettings.outputSampleRate`가 0), Play를 불렀는데 재생되지 않음(막 Play한 목소리의 `isPlaying`이 3번 연속 거짓). 까닭이 있으면 IMGUI 호스트가 어느 화면에서든 오른쪽 위 띠에 띄우고, `SfxPlayer`가 까닭이 바뀔 때마다 콘솔에 한 번 남긴다. 시작할 때와 첫 효과음 때도 상태를 한 줄씩 남긴다. 운영체제 볼륨 믹서나 출력 장치 선택처럼 Unity 밖의 원인은 알 수 없다.
 
+### 4.2 그림(R-37)
+
+```mermaid
+classDiagram
+    direction LR
+    class IArtSwitch {
+        <<interface>>
+        +string CurrentName
+        +bool HasChoices
+        +Cycle()
+    }
+    class ArtLibrary {
+        +Get(string id) Sprite
+    }
+    class SpriteFactory {
+        +Sprite Circle
+        +Sprite Ring
+        +Sprite Square
+        +Sprite Floor
+    }
+    class CombatRenderer
+    class ImGuiScreenHost
+    class GameBootstrapper
+
+    IArtSwitch <|.. ArtLibrary
+    CombatRenderer --> ArtLibrary : id로 그림을 묻는다
+    CombatRenderer --> SpriteFactory : 그림이 없으면 도형
+    ImGuiScreenHost --> IArtSwitch : G 키
+    GameBootstrapper ..> ArtLibrary : 만들어 둘에 건넨다
+```
+
+- **그림은 id로 찾는다.** `ArtLibrary`는 시작할 때 `Resources/Art/<묶음>/`의 PNG를 모두 읽어 한 변이 1유닛인 스프라이트로 만든다. 이름이 곧 id다: `player`, `junk`, 적은 `EnemyDefinition.Id`(`mini_cleaner`, `robot_vacuum` …). 콘텐츠에 그림 경로를 넣지 않았다. Content는 순수 C#이고, 그림을 바꿔도 규칙 쪽은 몰라도 된다.
+- **없으면 도형으로 돌아간다.** `Get`이 null이면 렌더러는 전처럼 원·네모에 콘텐츠 색을 칠한다. 그래서 그림을 한 장씩 늘려 가도 게임이 깨지지 않고, 지금 그림이 없는 적(경비견·3D 프린터·먼지 뭉치)도 그대로 보인다.
+- **판정은 그대로, 그림만 크게.** 그림은 가장자리가 비어 있고 원만큼 꽉 차지 않아서 몸 지름 × 1.25로 그린다(`ArtScale`). 잡동사니는 도형 크기(0.18)로는 그림이 안 보여서 그림일 때만 0.45로 그린다. 상태 색(예고의 붉은빛, 느려짐의 푸른빛, 화상)은 흰색 위에 곱해서 얹는다. 곱하는 색으로는 그림을 하얗게 만들 수 없어서, 맞은 순간은 하얘지는 대신 10% 부푼다. 주인공은 바라보는 쪽이 왼쪽이면 좌우를 뒤집는다.
+- **비교용 스위치(임시).** PixelLab과 Retro Diffusion 그림을 같은 판에서 견주려고, G로 도형 → PixelLab → Retro Diffusion → 도형 순서로 바꾼다. 그림이 있는 묶음만 돌고, 고른 묶음은 PlayerPrefs에 남는다. 화풍을 하나로 정하면 스위치는 없앤다.
+- **그림 만들기는 Unity 밖에서.** `tools/art/recipes.py`에 id·크기·대상 설명을 두고, `tools/art/generate.py`가 값(Retro Diffusion은 `check_cost`, PixelLab은 잔액)을 먼저 보여 준 뒤 `--yes`일 때만 뽑는다. 받은 그림은 반투명을 끊고 투명 바깥을 잘라 정사각형으로 맞춘다. 픽셀은 늘이거나 줄이지 않는다. 점 필터·압축 없음·밉맵 없음으로 `.meta`도 같이 쓴다.
+
 ## 5. 화면 상태 기계
 
 ```mermaid
@@ -896,6 +933,7 @@ sequenceDiagram
 | R-35 총 이름 | `GunNamer`, `GunDefinition.NamePrefix`, `UiText.GunNoun`, `GunTextFormatter.CreatePreview`(새 이름), `ScreenModelFactory`(HUD·결과) | `GunNamingTests` 전체 |
 | R-36 엘리트 | `CombatRules.Elite*`, `CombatWorld.SpawnElites`, `Enemy.MakeElite/IsElite`, `CombatEventType.EliteSpawned`, `CombatRenderer`(금색 고리·체력 막대), `HudViewModel.EliteAlive` | `EnemyBehaviorTests.Elites_*` |
 | 효과음(요구사항 규칙 21, NFR-07) | `SoundCue`, `ISoundEffects`, `SilentSoundEffects`, `GameStateBase.PlayResult`, 상태 객체들, `CombatViewGroup`, `CombatEventType.GunFired`, `SoundSynth`, `SoundBank`, `SfxPlayer`, `SoftClipper`, `CombatAudio`, `FlowSounds` | `GameFlowTests.Sounds_FollowWhatHappened_FromRouteToReward`, 흐름 테스트마다 마지막 신호 확인(거절·클리어·보강·패배·사기·승리), `GameFlowTests.CombatViewGroup_PassesEveryCallToEachView`, `CombatWorldTests.GunFired_ComesOncePerVolley_WithTheVolleyDamage`. 소리 자체는 같은 계산을 파이썬으로 돌려 들어 보고 확인했다(유니티 테스트 없음) |
+| R-37 AI 그림, G로 묶음 바꾸기 | `ArtLibrary`, `IArtSwitch`, `CombatRenderer`(그림·도형 고르기, `ArtScale`), `ImGuiScreenHost`(G 키·알림), `tools/art/` | 없음(Unity 화면이라 플레이로 확인). 그림 이름과 id가 맞는지는 `generate.py`가 `recipes.py`의 id로만 파일을 만들어 지킨다 |
 | 키보드 선택(요구사항 규칙 20) | `ImGuiScreenHost.ConsumeKey`, `ImGuiScreen`의 `KeyPressed/NumberPressed/ArrowPressed/ConfirmPressed`, 보상·작업대·상점의 `HandleKeys`, 방 고르기·결과 화면 | 없음(IMGUI라 플레이로 확인) |
 | R-34 보강 | `Gun.Reinforce`, `GunBuildCalculator`, `EconomyRules.ReinforceCost`, `RunSession.TryReinforce`, `WorkbenchState.OnReinforce`, `WorkbenchScreen` | `EconomyTests.ReinforceCost_*`, `RunSessionTests.Reinforce_*`, `GunBuildTests.Reinforce_*`, `GameFlowTests.Workbench_Reinforce_*` |
 | R-24 카드 분량, 붙이기 미리보기 | `PartTextFormatter.CreateCard`, `Gun.PreviewWith`, `GunTextFormatter.CreatePreview`, `RewardScreen`, `WorkbenchScreen`, `ShopScreen` | `ContentTests.EveryPart_HasAtMostThreeEffectLines`, `TextFormattingTests.RangedLine_*`, `GunPreview_*`, `GunBuildTests.PreviewWith_*` |

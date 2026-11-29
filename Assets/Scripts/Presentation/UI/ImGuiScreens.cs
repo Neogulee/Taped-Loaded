@@ -2,6 +2,7 @@ using System;
 using TapedLoaded.App.Models;
 using TapedLoaded.App.Views;
 using TapedLoaded.Presentation.Audio;
+using TapedLoaded.Presentation.Rendering;
 using UnityEngine;
 
 namespace TapedLoaded.Presentation.UI
@@ -148,8 +149,11 @@ namespace TapedLoaded.Presentation.UI
         private string KeyHint()
         {
             ISoundSwitch sound = Host.Sound;
-            if (sound == null) return ImGuiDraw.Colored("Tab 총 정보", ImGuiDraw.MutedHex);
-            return ImGuiDraw.Colored(sound.Muted ? "Tab 총 정보 · M 소리 켜기" : "Tab 총 정보 · M 음소거", ImGuiDraw.MutedHex);
+            string text = "Tab 총 정보";
+            if (sound != null) text += sound.Muted ? " · M 소리 켜기" : " · M 음소거";
+            IArtSwitch art = Host.Art;
+            if (art != null) text += " · G 그림(" + art.CurrentName + ")";
+            return ImGuiDraw.Colored(text, ImGuiDraw.MutedHex);
         }
 
         public override void Draw(Rect area, ImGuiStyles styles)

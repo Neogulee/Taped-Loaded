@@ -54,6 +54,7 @@
   - **문구 다듬기**: "계속 쏴도 과열 없음" → "과열 없음", 부품 설명의 "놈" → "로봇", 덕테이프 → 접착제(탄에 바른 접착제로 맞은 로봇이 느려진다).
   - **작업대를 한 화면에**: 바깥 가로 스크롤바가 "다음 방으로" 버튼을 가리던 것을 없앴다. 총 칸을 줄여 1280×720에 다 들어간다. 가방만 가로로 스크롤한다.
 - **임시 효과음**(요구사항 규칙 21): 에셋 없이 코드로 만든 소리 28가지. 전투 16(총소리 셋, 맞음, 치명타, 부서짐 둘, 폭발, 전기, 튕김, 다침, 과열, 걸림, 줍기, 적 탄, 경보)과 화면 12(확인, 거절, 붙이기는 테이프 찢는 소리, 가방, 고철, 사기, 리롤, 보강, 보상 뜸, 클리어, 승리, 패배). 자주 나는 소리는 작게, 같은 소리가 몰리면 걸러서, 전투 소리는 좌우로 나눠 낸다. 잡동사니를 연달아 주우면 음이 오른다. M으로 음소거. 소리는 같은 계산의 파이썬 판으로 미리 들어 보고 크기를 맞췄다.
+- **AI 그림 시험판**(R-37): 주인공·적 5종·잡동사니를 PixelLab으로 뽑아 넣었다. 그림이 없는 개체는 도형 그대로다. G로 도형과 그림 묶음을 바꿔 가며 비교한다. 생성 도구는 `tools/art/`(아래 남은 것 5).
 - EditMode 테스트 73 → 149개.
 
 **남은 것**
@@ -67,7 +68,8 @@
    - **키**: Cursor Dashboard → Cloud Agents → Secrets에 Runtime Secret `RETRO_DIFFUSION_API_KEY`로 넣는다(값은 `rdpk-…`). 새로 시작한 에이전트에만 들어오니, 먼저 `test -n "$RETRO_DIFFUSION_API_KEY"`로 들어왔는지 본다. PixelLab 키도 `PIXELLAB_API_KEY`로 넣어 두었다(API v2 `https://api.pixellab.ai/v2`, 헤더 `Authorization: Bearer …`, 방향 8개 캐릭터 `POST /create-character-v3`, 애니메이션 `POST /animate-with-text-v3`, 문서 <https://api.pixellab.ai/v2/docs>).
    - **API**: `POST https://api.retrodiffusion.ai/v2/inferences`, 헤더 `X-RD-Token`(+ 재시도 이중 청구를 막는 `Idempotency-Key`). 본문 `prompt`(대상만), `prompt_style`, `width`, `height`, `num_images`, `remove_bg`, `seed`. 돌아온 `task_id`로 `GET …/inferences/tasks/{id}`를 `status`가 끝날 때까지 본다. 결과는 `result.base64_images`(PNG). `check_cost: true`는 값만 알려 주고 청구하지 않는다. 잔액은 `GET …/inferences/credits`. 문서: <https://github.com/retro-diffusion/api-examples>, <https://www.retrodiffusion.ai/app/guide/api>
    - **스타일 후보**: 적·주인공·잡동사니 `rd_pro__topdown`(12~256px, 한 번에 16장, 장당 약 $0.18), 아이콘 `rd_pro__inventory_items`(256×256 한 판) 또는 `rd_fast__game_asset`(장당 약 $0.03), 걷기 `rd_animation__four_angle_walking`(48×48).
-   - **할 일**: ① 사용자와 스프라이트 크기를 정한다(아직 안 정함). ② `tools/art/`에 `tools/sfx/`처럼 "이름·설명문·스타일·크기" 목록과 생성 스크립트를 두고, `check_cost`로 값을 먼저 보여 준 뒤 뽑는다. 결과는 `Assets/Art/`에 `.meta`와 함께 넣는다. ③ Rendering에 개체 종류 → 스프라이트 표를 두고, 그림이 없으면 지금 도형으로 돌아가게 한다(Presentation 안에서 끝난다). ④ 03-architecture·04-design·README에 반영.
+   - **할 일**: ① 사용자와 스프라이트 크기를 정한다(시험판은 일반 적·주인공 32px, 쇠공 48px, 보스 64px, 잡동사니 16px로 뽑았다. 720p에서 1유닛 = 40px이고 그림은 몸 지름 × 1.25로 그린다). ~~② `tools/art/` 목록과 생성 스크립트~~ → 했다. ~~③ 개체 id → 스프라이트, 없으면 도형~~ → 했다(`ArtLibrary`, R-37). ~~④ 문서 반영~~ → 했다. ⑤ Retro Diffusion 묶음을 뽑아 PixelLab과 G로 비교하고 화풍을 고른다. ⑥ 고른 쪽으로 나머지(경비견·3D 프린터·먼지 뭉치, 총, 탄, 바닥)를 뽑고 비교용 G 키를 없앤다.
+   - **시험판(1차)**: PixelLab `create-image-pixen`(high top-down, 검은 외곽선, medium detail)으로 7장을 뽑아 넣었다: 주인공, 미니 청소봇, 드론, 경비 로봇, 쇠공 로봇, 보스 로봇청소기, 잡동사니. 체험판 생성 40회 중 8회를 썼다(시험 1장 포함). 장당 20초쯤 걸렸고, 외곽선이 또렷해 32px에서도 잘 읽히며 콘텐츠 색(`ColorHex`)과도 맞는다. 보스는 원반 위에 로봇이 올라탄 모양으로 나왔다. Retro Diffusion은 **API 잔액이 $0이라 못 뽑았다.** 계정의 무료 크레딧 50은 웹사이트 전용이고 API는 미리 넣은 달러만 쓴다(`would_use: blocked`, 실제 요청은 `insufficient_balance`로 청구 없이 실패). 같은 7장이 `rd_lite__topdown`으로 $0.35, `rd_pro__topdown`으로 $1.26이다. 잔액을 넣으면 `python3 tools/art/generate.py retrodiffusion --yes` 한 줄로 같은 목록이 뽑혀 G로 바로 비교된다.
 
 **확인 못 한 것**: 이 레포의 코드는 C# 컴파일러가 없는 환경에서 썼다. 정적 점검(`tools/check_csharp.py`)은 통과했지만 실제 컴파일과 테스트 실행은 Unity에서 확인해야 한다.
 
@@ -91,7 +93,7 @@
 | 총 교체·합체 | 없음(총은 늘 3자루) | 부품 30종 이후 |
 | 플레이어 몸 강화(체력·이속·줍는 범위) | 없음. 지금은 성장이 총에만 있다 | 제안: 작업대에서 고철로 사고, 보강(R-34)처럼 갈수록 비싸게. 총 하나를 방어구로 바꾸는 안은 부품마다 방어구용 효과를 따로 만들어야 해서 보류 |
 | 주인공·세계관 이름 | 가제(생쥐 땜장이, 폭주한 집 안 기계, 보스 셋) | 아트 방향 정할 때 |
-| 아트 방향 | 픽셀아트, Retro Diffusion으로 생성(남은 것 5) | 스프라이트 크기(16·32·48px)와 화풍 기준 그림 한 장을 사용자와 정한다 |
+| 아트 방향 | 픽셀아트. PixelLab 시험판 7장이 들어가 있고 Retro Diffusion과 G로 비교할 참이다(남은 것 5) | 두 묶음을 게임 안에서 보고 제공자·스프라이트 크기·화풍 기준 그림을 사용자와 정한다 |
 
 ## 위험
 

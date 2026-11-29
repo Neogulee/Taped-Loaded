@@ -2,7 +2,7 @@
 
 잡동사니를 테이프로 덕지덕지 붙여 총 3자루를 개조하며 버티는 탑뷰 뱀서라이크(불릿 헤븐). Unity 프로젝트다.
 
-> **상태: v0.1 프로토타입.** 한 판을 처음부터 끝까지 할 수 있다. 그래픽은 코드로 그린 도형이고 UI는 임시(IMGUI)다.
+> **상태: v0.1 프로토타입.** 한 판을 처음부터 끝까지 할 수 있다. 그래픽은 코드로 그린 도형이고, 주인공과 적 몇 종은 AI로 뽑은 시험용 픽셀아트로 바꿔 볼 수 있다(G). UI는 임시(IMGUI)다.
 
 ## 실행하기
 
@@ -23,6 +23,7 @@
 | Enter / Space | 다음으로(작업대 "다음 방으로", 상점 "나가기", 결과 "다시 시작") |
 | B · R · X | 보상: 가방에 넣기 · 리롤 · 건너뛰기. 작업대: X 분해 |
 | M | 소리 끄기/켜기. 껐는지는 다음 실행에도 남는다 |
+| G | 그림 묶음 바꾸기: 도형 → PixelLab → Retro Diffusion(그림이 있는 묶음만). 비교용 임시 키 |
 | 마우스 | 화면 버튼 (버튼에 단축키가 적혀 있다) |
 
 `Game` 오브젝트의 `GameBootstrapper`에서 **Seed**를 0이 아닌 수로 두면 같은 판(같은 방·보상 후보)이 다시 나온다.
@@ -81,10 +82,11 @@ Assets/
 │  ├─ Presentation/  Unity 쪽: 조립(GameBootstrapper)·입력·스프라이트 렌더링·효과음·IMGUI
 │  └─ Editor/        프로토타입 씬 생성·URP 설치/설정
 ├─ Tests/EditMode/   NUnit 테스트
+├─ Art/Resources/Art/ AI로 뽑은 스프라이트. 묶음(pixellab, retrodiffusion)마다 <id>.png
 ├─ Scenes/          Prototype.unity (카메라 + GameBootstrapper)
 └─ Settings/        URP 에셋 (처음 열 때 생성)
 docs/ooad/           설계 문서
-tools/               Unity 밖 도구(Python): C# 정적 점검, Mermaid 검사, 효과음 미리듣기 (tools/README.md)
+tools/               Unity 밖 도구(Python): C# 정적 점검, Mermaid 검사, 효과음 미리듣기, 그림 생성 (tools/README.md)
 ```
 
 의존은 안쪽으로만 간다: `Presentation → App → Domain ← Content`. 어셈블리 정의(.asmdef)로 강제하므로 Domain에서 `UnityEngine`을 쓰거나 App에서 Content를 참조하면 컴파일이 안 된다.
@@ -98,6 +100,7 @@ tools/               Unity 밖 도구(Python): C# 정적 점검, Mermaid 검사,
 | 새 효과 종류 | `Domain/Effects`에 클래스 추가 + `App/Models/TextFormatting.cs`에 설명 등록 ([설계 §10](docs/ooad/04-design.md#10-확장하는-방법)) |
 | UI 교체 | `App/Views/ViewContracts.cs`의 인터페이스를 새로 구현 |
 | 효과음 | `Presentation/Audio/SoundBank.cs` (Unity 없이 들어 보기·대조는 `tools/sfx`) |
+| 그림 추가·다시 뽑기 | `tools/art/recipes.py`에 id·크기·설명을 적고 `tools/art/generate.py`로 뽑는다. 그림이 없으면 도형으로 그린다 |
 
 ## 설계 문서
 

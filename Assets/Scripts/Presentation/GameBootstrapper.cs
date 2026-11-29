@@ -37,11 +37,12 @@ namespace TapedLoaded.Presentation
 
             Camera mainCamera = CameraRig.EnsureMainCamera();
             var sprites = new SpriteFactory();
+            var art = new ArtLibrary();
 
             var rendererObject = new GameObject("Combat Renderer");
             rendererObject.transform.SetParent(transform, false);
             var combatRenderer = rendererObject.AddComponent<CombatRenderer>();
-            combatRenderer.Initialize(mainCamera, sprites);
+            combatRenderer.Initialize(mainCamera, sprites, art);
 
             var soundObject = new GameObject("Sound");
             soundObject.transform.SetParent(transform, false);
@@ -49,7 +50,7 @@ namespace TapedLoaded.Presentation
             sound.Initialize(new SoundBank(), mainCamera);
 
             _ui = gameObject.AddComponent<ImGuiScreenHost>();
-            _ui.Configure(uiFont, uiScale, sound);
+            _ui.Configure(uiFont, uiScale, sound, art);
 
             // 전투는 그림과 소리 두 뷰가 같은 이벤트를 받는다.
             var views = new GameViews(
