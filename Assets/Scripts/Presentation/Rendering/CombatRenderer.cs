@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using TapedLoaded.App.Views;
 using TapedLoaded.Domain.Combat;
 using TapedLoaded.Domain.Common;
@@ -26,8 +27,8 @@ namespace TapedLoaded.Presentation.Rendering
         /// <summary>그림은 가장자리가 비어 있고 원보다 덜 차서, 몸 지름보다 조금 크게 그린다. 판정은 그대로다.</summary>
         private const float ArtScale = 1.25f;
 
-        /// <summary>잡동사니 도형(0.18)은 그림으로는 안 보일 만큼 작아서 그림일 때만 따로 키운다.</summary>
-        private const float PickupArtSize = 0.5f;
+        /// <summary>잡동사니 도형(0.18)은 그림으로는 안 보일 만큼 작아서 그림일 때만 따로 키운다. 그림은 16px 칸이라 1유닛 ≈ 27px로 다른 그림과 비슷하다.</summary>
+        private const float PickupArtSize = 0.6f;
 
         /// <summary>총 그림의 기본 크기. 도형(0.3)으로는 총 모양이 안 읽힌다. 부품 수에 따라 커지는 것은 도형과 같다.</summary>
         private const float GunArtSize = 0.65f;
@@ -106,8 +107,9 @@ namespace TapedLoaded.Presentation.Rendering
             _enemies = new SpritePool(root, "Enemies", sprites.Circle, material, 10);
             _eliteRings = new SpritePool(root, "EliteRings", sprites.Ring, material, 11);
             _eliteBars = new SpritePool(root, "EliteBars", sprites.Square, material, 12);
+            // 총은 몸에서 0.55유닛, 그림은 0.65유닛이라 몸을 덮는다. 주인공이 보이게 총을 뒤에 그린다.
+            _guns = new SpritePool(root, "Guns", sprites.Square, material, 19);
             _player = CreateSingle(root, "Player", sprites.Circle, material, 20);
-            _guns = new SpritePool(root, "Guns", sprites.Square, material, 21);
             _projectiles = new SpritePool(root, "Projectiles", sprites.Circle, material, 30);
             _enemyShots = new SpritePool(root, "EnemyShots", sprites.Circle, material, 31);
             _rings = new SpritePool(root, "Rings", sprites.Ring, material, 40);
@@ -253,12 +255,13 @@ namespace TapedLoaded.Presentation.Rendering
         private void DrawPickups()
         {
             _pickups.Begin();
-            Sprite art = ArtFor("junk");
             IReadOnlyList<Pickup> pickups = _world.Pickups;
             for (int i = 0; i < pickups.Count; i++)
             {
                 Pickup pickup = pickups[i];
                 if (!pickup.IsAlive) continue;
+                // 주울 것은 끌려오며 움직이고 풀에서 다시 쓰인다. 위치 대신 객체마다 고정인 해시로 골라야 모습이 안 바뀐다.
+                Sprite art = _art != null ? _art.GetLook("junk", RuntimeHelpers.GetHashCode(pickup)) : null;
                 float size = (art != null ? PickupArtSize : PickupSize) * (pickup.Value > 3 ? 1.6f : 1f);
                 SpriteRenderer sprite = _pickups.Next();
                 sprite.sprite = art != null ? art : _shapes.Square;

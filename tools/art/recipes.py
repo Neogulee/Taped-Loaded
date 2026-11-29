@@ -8,7 +8,8 @@
 ASSETS = [
     # id, 설명(사람용), 크기, 대상 설명
     # "tinkerer"·"tool belt"를 넣으면 옆에 작업대를 같이 그렸다.
-    ("player", "주인공(생쥐 땜장이)", 24,
+    # 24px(다듬으면 22px)는 픽셀이 적다고 해서 32px로 다시 뽑았다. 그때 22px 그림을 --reference로 줘서 같은 생쥐로 그리게 했다.
+    ("player", "주인공(생쥐 땜장이)", 32,
      "small grey mouse with big round pink ears and welding goggles, standing alone, full body, front view"),
     ("mini_cleaner", "미니 청소봇", 20,
      "small round robot vacuum, blue-grey plastic, one red eye light"),
@@ -31,9 +32,6 @@ ASSETS = [
     # rd_pro__topdown은 테두리 여백을 남겨서 96px로 뽑는다(다듬으면 한 변 80px쯤).
     ("printer_3d", "보스: 3D 프린터", 96,
      "big purple 3D printer machine with a nozzle head and a glowing red light, full body, centered"),
-    # 어두운 갈색으로 나와서 어두운 바닥에서 안 보였다. 같은 모양을 팔레트의 금색 쪽으로 옮기고 외곽선을 둘렀다.
-    ("junk", "잡동사니(줍는 것)", 12,
-     "small pile of scrap, screws and bolts, yellow"),
     ("gun", "총(색은 게임이 총마다 곱한다)", 16,
      "small scrap pistol made of junk wrapped in tape, light grey and white, side view, pointing right"),
 ]
@@ -41,6 +39,18 @@ ASSETS = [
 # 이어 붙이는 바닥 타일. 밝은 회색으로 뽑고 방마다 바닥 색을 곱한다. 한 장이 2유닛(48px)이다.
 TILES = [
     ("floor", "바닥 타일", 48, "light grey concrete floor tiles, subtle cracks and scuffs, flat even lighting"),
+]
+
+# 한 장에 물건 여러 개를 그리는 시트. 잘라서 <id>-1, <id>-2 …로 넣고, 게임은 주울 것마다 하나를 고른다.
+# 잘린 물건은 한 변이 칸 크기(px)인 정사각형 가운데에 둔다. 모두 같은 칸이라 화면에서 픽셀 크기가 같다.
+# 12px "나사 더미" 한 장은 무엇인지 안 읽혔다(플레이테스트 4차). 한눈에 아는 물건 하나씩이 작아도 읽힌다.
+SHEETS = [
+    # id, 설명(사람용), 시트 크기, 칸 크기, 대상 설명
+    ("junk", "잡동사니(줍는 것) 여러 가지", 256, 16,
+     "small scrap junk pickups dropped by broken household robots: a steel hex nut, a silver screw, "
+     "a brass gear cog, a coiled copper spring, a AA battery with a copper top, a green circuit chip, "
+     "a roll of grey duct tape, a bent nail, a metal washer, a red bottle cap. "
+     "Each item small and simple with a bold dark outline"),
 ]
 
 # 제공자별 설정. 값은 generate.py로 먼저 본다(--yes 없으면 청구 없음).
@@ -52,6 +62,8 @@ RETRO_DIFFUSION = {
     "style": "rd_pro__simple",
     "styles": {"printer_3d": "rd_pro__topdown"},
     "tile_style": "rd_tile__single_tile",
+    # 256×256만 되고 장당 $0.18. 물건마다 크기가 제각각으로 나온다.
+    "sheet_style": "rd_pro__inventory_items",
 }
 
 PIXELLAB = {

@@ -56,7 +56,7 @@ flowchart LR
 
 ## 테스트
 
-**Window > General > Test Runner > EditMode > Run All.** 테스트는 150개다. 규칙과 전투가 순수 C#이라 씬이나 Play 모드 없이 몇 초 안에 끝난다.
+**Window > General > Test Runner > EditMode > Run All.** 테스트는 152개다. 규칙과 전투가 순수 C#이라 씬이나 Play 모드 없이 몇 초 안에 끝난다.
 
 ## 소리가 안 나면
 
@@ -81,7 +81,7 @@ Assets/
 │  ├─ Presentation/  Unity 쪽: 조립(GameBootstrapper)·입력·스프라이트 렌더링·효과음·IMGUI
 │  └─ Editor/        프로토타입 씬 생성·URP 설치/설정
 ├─ Tests/EditMode/   NUnit 테스트
-├─ Art/Resources/Art/ AI로 뽑은 스프라이트 <id>.png (적은 EnemyDefinition.Id, 그 밖에 player·junk·gun·floor)
+├─ Art/Resources/Art/ AI로 뽑은 스프라이트 <id>.png (적은 EnemyDefinition.Id, 그 밖에 player·gun·floor, 잡동사니는 junk-1~9)
 ├─ Scenes/          Prototype.unity (카메라 + GameBootstrapper)
 └─ Settings/        URP 에셋 (처음 열 때 생성)
 docs/ooad/           설계 문서
@@ -99,7 +99,7 @@ tools/               Unity 밖 도구(Python): C# 정적 점검, Mermaid 검사,
 | 새 효과 종류 | `Domain/Effects`에 클래스 추가 + `App/Models/TextFormatting.cs`에 설명 등록 ([설계 §10](docs/ooad/04-design.md#10-확장하는-방법)) |
 | UI 교체 | `App/Views/ViewContracts.cs`의 인터페이스를 새로 구현 |
 | 효과음 | `Presentation/Audio/SoundBank.cs` (Unity 없이 들어 보기·대조는 `tools/sfx`) |
-| 그림 추가·다시 뽑기 | `tools/art/recipes.py`에 id·크기·설명을 적고 `tools/art/generate.py`로 후보를 뽑아(값을 먼저 보여 준다) `--pick`으로 넣는다. 그림이 없으면 도형으로 그린다 |
+| 그림 추가·다시 뽑기 | `tools/art/recipes.py`에 id·크기·설명을 적고 `tools/art/generate.py`로 후보를 뽑아(값을 먼저 보여 준다) `--pick`으로 넣는다. 잡동사니처럼 모습이 여럿인 것은 시트를 뽑아 `--cut`으로 자른 뒤 고른다. 그림이 없으면 도형으로 그린다 |
 
 ## 설계 문서
 
