@@ -78,12 +78,13 @@ Assets/
 │  ├─ Domain/        게임 규칙·전투 시뮬레이션 (순수 C#, UnityEngine 참조 불가)
 │  ├─ Content/       기본 콘텐츠: 부품·총·적·방·희귀도 (순수 C#)
 │  ├─ App/           화면 흐름(상태 스택)·뷰 계약·화면 모델과 문구 (순수 C#)
-│  ├─ Presentation/  Unity 쪽: 조립(GameBootstrapper)·입력·스프라이트 렌더링·IMGUI
+│  ├─ Presentation/  Unity 쪽: 조립(GameBootstrapper)·입력·스프라이트 렌더링·효과음·IMGUI
 │  └─ Editor/        프로토타입 씬 생성·URP 설치/설정
 ├─ Tests/EditMode/   NUnit 테스트
 ├─ Scenes/          Prototype.unity (카메라 + GameBootstrapper)
 └─ Settings/        URP 에셋 (처음 열 때 생성)
 docs/ooad/           설계 문서
+tools/               Unity 밖 도구(Python): C# 정적 점검, Mermaid 검사, 효과음 미리듣기 (tools/README.md)
 ```
 
 의존은 안쪽으로만 간다: `Presentation → App → Domain ← Content`. 어셈블리 정의(.asmdef)로 강제하므로 Domain에서 `UnityEngine`을 쓰거나 App에서 Content를 참조하면 컴파일이 안 된다.
@@ -96,6 +97,7 @@ docs/ooad/           설계 문서
 | 콘텐츠 수치, 부품 추가 | `Content/BuiltInParts.cs`, `BuiltInGuns.cs`, `BuiltInWorld.cs` |
 | 새 효과 종류 | `Domain/Effects`에 클래스 추가 + `App/Models/TextFormatting.cs`에 설명 등록 ([설계 §10](docs/ooad/04-design.md#10-확장하는-방법)) |
 | UI 교체 | `App/Views/ViewContracts.cs`의 인터페이스를 새로 구현 |
+| 효과음 | `Presentation/Audio/SoundBank.cs` (Unity 없이 들어 보기·대조는 `tools/sfx`) |
 
 ## 설계 문서
 

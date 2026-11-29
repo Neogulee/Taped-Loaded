@@ -1,0 +1,70 @@
+# tools
+
+Unity 밖에서 쓰는 개발 도구. 모두 Python 3.9 이상이고, Unity는 이 폴더를 읽지 않는다(Assets 밖).
+결과물(`tools/out/`, `tools/sfx/out/`)은 git에 올리지 않는다.
+
+| 도구 | 언제 | 하는 일 |
+|---|---|---|
+| `check_csharp.py` | C# 코드를 고친 뒤 | 정적 점검 셋을 돌리고, 알려진 오탐을 뺀 **새 지적만** 보여 준다 |
+| `check_mermaid.py` | 설계 문서의 다이어그램을 고친 뒤 | `docs/ooad/*.md`, `README.md`의 Mermaid 블록이 그려지는지 본다 |
+| `sfx/preview.py` | 효과음을 고치거나 들어 볼 때 | Unity 없이 같은 소리를 wav/mp3로 만든다. 크기 표와 제안 크기도 보여 준다 |
+| `sfx/verify_cs.py` | `SoundBank.cs`를 고친 뒤 | C# 레시피·크기 표가 파이썬 판(`sfx/recipes.py`)과 같은지 대조한다 |
+
+## C# 정적 점검
+
+```sh
+python3 tools/check_csharp.py            # 새 지적만. 없으면 0으로 끝난다
+python3 tools/check_csharp.py --all      # 알려진 오탐까지
+python3 tools/check_csharp.py --update   # 지금 지적을 모두 오탐으로 기록
+```
+
+이 환경에는 C# 컴파일러가 없어서 만든 어림 점검이다. 괄호 짝, Unity가 못 쓰는 문법(record·init·파일 범위 네임스페이스),
+우리 타입을 쓰는데 using이 없는 곳, 인터페이스 멤버 누락, MonoBehaviour 이름과 파일 이름, asmdef JSON, 인자 개수 등을 본다.
+통과해도 컴파일된다는 보장은 없다. 실제 컴파일과 테스트는 Unity에서 한다.
+
+새 지적은 하나씩 보고, 진짜 문제면 고치고, 오탐이 확실할 때만 `--update`한다. 지금까지 나온 오탐 유형:
+
+- `[member?]`: Unity·.NET·NUnit 멤버(`AudioSource.panStereo`, `Mathf.Clamp`, `CollectionAssert.DoesNotContain` 등). 점검기는 우리 코드에 선언된 멤버만 안다.
+- `[visibility]`: 다른 네임스페이스의 타입과 이름이 같은 멤버나 enum 값(`Sfx.Bag`, 속성 `Shop` 등).
+- `[using]`: 필드 이름 `Type`(`CombatEvent.Type`)을 `System.Type`으로 착각.
+- `[arity]`: 이름이 같은 다른 메서드(`AudioSource.Play()`와 `SfxPlayer.Play(…)`, NUnit `Is.InRange`).
+- `[balance]`: 보간 문자열 구멍 안의 문자열(`$"{(a ? "x" : "y")}"`)을 잘못 읽음. 문법은 맞지만 지역 변수로 먼저 빼 두면 점검기도 통과한다.
+
+오탐 목록(`csharp/baseline.txt`)은 줄 번호를 뺀 모양이라, 같은 파일에서 같은 모양의 진짜 문제가 새로 생기면 가려질 수 있다.
+
+## Mermaid 검사
+
+```sh
+python3 tools/check_mermaid.py                 # 블록마다 그려 보고 실패한 것만
+python3 tools/check_mermaid.py --png 04-design 4   # 04-design.md의 다섯 번째 블록을 tools/out/에 PNG로
+```
+
+Mermaid CLI(`mmdc`)가 있어야 한다. PATH, `~/.npm-global/bin`, 환경 변수 `MMDC` 순서로 찾고, 없으면 `npm i -g @mermaid-js/mermaid-cli`.
+
+## 효과음(sfx)
+
+게임의 효과음은 에셋이 아니라 `Assets/Scripts/Presentation/Audio/`의 코드가 시작할 때 만든다.
+`sfx/synth.py`는 `SoundSynth.cs`와 같은 계산, `sfx/recipes.py`는 `SoundBank.cs`와 같은 레시피와 크기 표다.
+
+```sh
+python3 tools/sfx/preview.py            # 전부: 소리별 wav, 전체_미리듣기(+순서표), 전투_6초_예시, 스펙트로그램, 크기 표
+python3 tools/sfx/preview.py shot hit   # 몇 개만
+python3 tools/sfx/verify_cs.py          # SoundBank.cs ↔ recipes.py 대조. 같으면 0으로 끝난다
+```
+
+소리 하나를 고치는 순서:
+
+1. `sfx/recipes.py`에서 레시피를 고친다.
+2. `preview.py 이름`으로 들어 보고 스펙트로그램을 본다. 크기 표의 "제안 크기"가 귀 기준 목표(`TARGET_LOUDNESS`)에 맞춘 값이다.
+3. 같은 숫자를 `SoundBank.cs`의 레시피와 `Add(…)` 줄에 옮기고, `recipes.SETTINGS`도 맞춘다.
+4. `verify_cs.py`로 두 쪽이 표본 하나까지 같은지 확인한다.
+
+`SoundSynth.cs`의 계산 자체를 바꾸면 `sfx/synth.py`도 똑같이 바꾼다. 필요한 것: numpy, scipy. matplotlib(스펙트로그램)과 ffmpeg(mp3)는 있으면 쓴다.
+
+## 테스트 개수 세기
+
+README와 `docs/ooad/05-roadmap.md`에 적어 둔 테스트 개수는 `[Test]`와 `[TestCase]`를 더한 수다.
+
+```sh
+grep -ho '\[Test\]\|\[TestCase' Assets/Tests/EditMode/*.cs | wc -l
+```

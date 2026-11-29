@@ -56,3 +56,8 @@ sysinfo.txt
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# tools/의 결과물과 Python 캐시
+/tools/out/
+/tools/sfx/out/
+__pycache__/
