@@ -37,11 +37,12 @@ namespace TapedLoaded.Presentation
 
             Camera mainCamera = CameraRig.EnsureMainCamera();
             var sprites = new SpriteFactory();
+            var art = new ArtLibrary();
 
             var rendererObject = new GameObject("Combat Renderer");
             rendererObject.transform.SetParent(transform, false);
             var combatRenderer = rendererObject.AddComponent<CombatRenderer>();
-            combatRenderer.Initialize(mainCamera, sprites);
+            combatRenderer.Initialize(mainCamera, sprites, art);
 
             var soundObject = new GameObject("Sound");
             soundObject.transform.SetParent(transform, false);

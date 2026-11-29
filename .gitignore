@@ -60,4 +60,5 @@ Desktop.ini
 # tools/의 결과물과 Python 캐시
 /tools/out/
 /tools/sfx/out/
+/tools/art/out/
 __pycache__/

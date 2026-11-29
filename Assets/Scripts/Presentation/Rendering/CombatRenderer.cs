@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using TapedLoaded.App.Views;
 using TapedLoaded.Domain.Combat;
 using TapedLoaded.Domain.Common;
@@ -22,6 +23,18 @@ namespace TapedLoaded.Presentation.Rendering
         /// <summary>카메라가 벽 너머로 보여 줄 수 있는 최대 거리. 벽 두께보다 작아서 벽 바깥 빈 곳은 안 보인다.</summary>
         private const float CameraWallMargin = 1.5f;
         private const float TelegraphWidth = 0.12f;
+
+        /// <summary>그림은 가장자리가 비어 있고 원보다 덜 차서, 몸 지름보다 조금 크게 그린다. 판정은 그대로다.</summary>
+        private const float ArtScale = 1.25f;
+
+        /// <summary>잡동사니 도형(0.18)은 그림으로는 안 보일 만큼 작아서 그림일 때만 따로 키운다. 그림은 16px 칸이라 1유닛 ≈ 27px로 다른 그림과 비슷하다.</summary>
+        private const float PickupArtSize = 0.6f;
+
+        /// <summary>총 그림의 기본 크기. 도형(0.3)으로는 총 모양이 안 읽힌다. 부품 수에 따라 커지는 것은 도형과 같다.</summary>
+        private const float GunArtSize = 0.65f;
+
+        /// <summary>바닥 그림 한 장이 덮는 유닛 수(48px = 2유닛, 그림 기준 1유닛 = 24px).</summary>
+        private const float FloorTileUnits = 2f;
 
         private static readonly Color PlayerColor = new Color(0.95f, 0.93f, 0.88f);
         private static readonly Color HurtColor = new Color(1f, 0.35f, 0.3f);
@@ -64,14 +77,21 @@ namespace TapedLoaded.Presentation.Rendering
         private SpritePool _eliteRings;
         private SpritePool _eliteBars;
         private float _hurtFlash;
+        private SpriteFactory _shapes;
+        private ArtLibrary _art;
 
-        public void Initialize(Camera targetCamera, SpriteFactory sprites)
+        /// <summary>art가 null이거나 그림이 없는 개체는 도형으로 그린다.</summary>
+        public void Initialize(Camera targetCamera, SpriteFactory sprites, ArtLibrary art = null)
         {
             _camera = targetCamera;
+            _shapes = sprites;
+            _art = art;
             Material material = SpriteMaterials.CreateUnlit();
             Transform root = transform;
 
-            _floor = CreateSingle(root, "Floor", sprites.Floor, material, -100);
+            // 바닥 그림도 밝은 회색이라 도형 바둑판처럼 방 색을 곱해서 칠한다.
+            Sprite floorArt = art != null ? art.GetTile("floor", FloorTileUnits) : null;
+            _floor = CreateSingle(root, "Floor", floorArt != null ? floorArt : sprites.Floor, material, -100);
             _floor.drawMode = SpriteDrawMode.Tiled;
             _floor.size = new Vector2(80f, 80f);
             for (int i = 0; i < 4; i++)
@@ -87,8 +107,9 @@ namespace TapedLoaded.Presentation.Rendering
             _enemies = new SpritePool(root, "Enemies", sprites.Circle, material, 10);
             _eliteRings = new SpritePool(root, "EliteRings", sprites.Ring, material, 11);
             _eliteBars = new SpritePool(root, "EliteBars", sprites.Square, material, 12);
+            // 총은 몸에서 0.55유닛, 그림은 0.65유닛이라 몸을 덮는다. 주인공이 보이게 총을 뒤에 그린다.
+            _guns = new SpritePool(root, "Guns", sprites.Square, material, 19);
             _player = CreateSingle(root, "Player", sprites.Circle, material, 20);
-            _guns = new SpritePool(root, "Guns", sprites.Square, material, 21);
             _projectiles = new SpritePool(root, "Projectiles", sprites.Circle, material, 30);
             _enemyShots = new SpritePool(root, "EnemyShots", sprites.Circle, material, 31);
             _rings = new SpritePool(root, "Rings", sprites.Ring, material, 40);
@@ -239,8 +260,12 @@ namespace TapedLoaded.Presentation.Rendering
             {
                 Pickup pickup = pickups[i];
                 if (!pickup.IsAlive) continue;
-                float size = PickupSize * (pickup.Value > 3 ? 1.6f : 1f);
-                Place(_pickups.Next(), pickup.Position, size, PickupColor);
+                // 주울 것은 끌려오며 움직이고 풀에서 다시 쓰인다. 위치 대신 객체마다 고정인 해시로 골라야 모습이 안 바뀐다.
+                Sprite art = _art != null ? _art.GetLook("junk", RuntimeHelpers.GetHashCode(pickup)) : null;
+                float size = (art != null ? PickupArtSize : PickupSize) * (pickup.Value > 3 ? 1.6f : 1f);
+                SpriteRenderer sprite = _pickups.Next();
+                sprite.sprite = art != null ? art : _shapes.Square;
+                Place(sprite, pickup.Position, size, art != null ? Color.white : PickupColor);
             }
 
             _pickups.End();
@@ -252,13 +277,16 @@ namespace TapedLoaded.Presentation.Rendering
             _eliteRings.Begin();
             _eliteBars.Begin();
             IReadOnlyList<Enemy> enemies = _world.Enemies;
+            float playerX = _world.Player.Position.X;
             for (int i = 0; i < enemies.Count; i++)
             {
                 Enemy enemy = enemies[i];
                 if (!enemy.IsAlive) continue;
 
-                Color color = ColorOf(enemy.Definition.ColorHex);
-                float size = enemy.Radius * 2f;
+                // 그림은 제 색을 지니므로 흰색(곱해도 그대로)에서 시작해 아래 상태 색만 얹는다.
+                Sprite art = ArtFor(enemy.Definition.Id);
+                Color color = art != null ? Color.white : ColorOf(enemy.Definition.ColorHex);
+                float size = enemy.Radius * 2f * (art != null ? ArtScale : 1f);
                 if (enemy.TelegraphKind != TelegraphKind.None)
                 {
                     // 예고 중에는 붉게 달아오르며 부풀었다 줄었다 한다.
@@ -269,8 +297,18 @@ namespace TapedLoaded.Presentation.Rendering
 
                 if (enemy.SlowTimer > 0f) color = Color.Lerp(color, SlowTint, 0.4f);
                 if (enemy.IsBurning) color = Color.Lerp(color, BurnTint, 0.35f + 0.25f * Mathf.PingPong(Time.time * 6f, 1f));
-                if (enemy.HitFlashTimer > 0f) color = Color.Lerp(color, Color.white, 0.75f);
-                Place(_enemies.Next(), enemy.Position, size, color);
+                if (enemy.HitFlashTimer > 0f)
+                {
+                    // 곱하는 색으로는 그림을 하얗게 만들 수 없어서, 그림은 맞으면 살짝 부푼다.
+                    if (art != null) size *= 1.1f;
+                    else color = Color.Lerp(color, Color.white, 0.75f);
+                }
+
+                SpriteRenderer sprite = _enemies.Next();
+                sprite.sprite = art != null ? art : _shapes.Circle;
+                // 그림은 오른쪽이나 앞을 보게 그렸다. 주인공이 왼쪽에 있으면 뒤집어서 주인공 쪽을 보게 한다.
+                sprite.flipX = art != null && playerX < enemy.Position.X;
+                Place(sprite, enemy.Position, size, color);
                 if (enemy.IsElite) DrawEliteMarks(enemy);
             }
 
@@ -358,26 +396,34 @@ namespace TapedLoaded.Presentation.Rendering
 
             bool blinkOff = player.IsInvulnerable && Mathf.Repeat(Time.time * 18f, 1f) < 0.5f;
             _player.enabled = !blinkOff;
-            Color color = _hurtFlash > 0f ? HurtColor : PlayerColor;
-            Place(_player, player.Position, player.Radius * 2f, color);
+            Sprite art = ArtFor("player");
+            _player.sprite = art != null ? art : _shapes.Circle;
+            _player.flipX = art != null && player.Facing.X < 0f;
+            Color color = _hurtFlash > 0f ? HurtColor : (art != null ? Color.white : PlayerColor);
+            Place(_player, player.Position, player.Radius * 2f * (art != null ? ArtScale : 1f), color);
         }
 
         private void DrawGuns()
         {
             _guns.Begin();
+            Sprite art = ArtFor("gun");
             IReadOnlyList<GunMount> mounts = _world.Guns;
             Vec2 center = _world.Player.Position;
             for (int i = 0; i < mounts.Count; i++)
             {
                 GunMount mount = mounts[i];
+                // 총 그림은 밝은 회색이라 도형처럼 총 색을 곱하면 세 자루가 구별된다.
                 Color color = ColorOf(mount.Gun.Definition.ColorHex);
                 if (mount.IsOverheated) color = Color.Lerp(color, HotColor, 0.75f);
                 else color = Color.Lerp(color, HotColor, Mathf.Clamp01(mount.HeatRatio) * 0.5f);
                 if (mount.IsJammed && Mathf.Repeat(Time.time * 8f, 1f) < 0.5f) color = JamColor;
 
                 // 부품을 많이 붙일수록 총이 커 보인다. 덕지덕지 붙은 느낌.
-                float size = GunSize * (1f + 0.08f * Mathf.Min(mount.Gun.Parts.Count, 10));
-                Place(_guns.Next(), center + mount.Offset, size, color);
+                float size = (art != null ? GunArtSize : GunSize) * (1f + 0.08f * Mathf.Min(mount.Gun.Parts.Count, 10));
+                SpriteRenderer sprite = _guns.Next();
+                sprite.sprite = art != null ? art : _shapes.Square;
+                sprite.flipX = art != null && mount.Offset.X < 0f;
+                Place(sprite, center + mount.Offset, size, color);
             }
 
             _guns.End();
@@ -460,6 +506,8 @@ namespace TapedLoaded.Presentation.Rendering
             if (_effects.Count >= MaxEffects) _effects.RemoveAt(0);
             _effects.Add(effect);
         }
+
+        private Sprite ArtFor(string id) => _art != null ? _art.Get(id) : null;
 
         private Color ColorOf(string hex)
         {
