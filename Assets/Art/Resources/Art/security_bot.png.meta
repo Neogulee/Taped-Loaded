@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 48d1215c73e446ff849f3f905ec5f9f8
+guid: e173badf6323407187e202520a1a625b
 TextureImporter:
   internalIDToNameTable: []
   externalObjects: {}
@@ -22,6 +22,7 @@ TextureImporter:
     normalMapFilter: 0
     flipGreenChannel: 0
   isReadable: 0
+<<<<<<< HEAD:Assets/Art/Resources/Art/pixellab/security_bot.png.meta
   streamingMipmaps: 0
   streamingMipmapsPriority: 0
   vTOnly: 0
@@ -32,6 +33,17 @@ TextureImporter:
   seamlessCubemap: 0
   textureFormat: 1
   maxTextureSize: 2048
+=======
+  textureType: 8
+  textureShape: 1
+  spriteMode: 1
+  spritePixelsToUnits: 23
+  spritePivot: {x: 0.5, y: 0.5}
+  spriteMeshType: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  npotScale: 0
+>>>>>>> ab16a467736c35c9117d4abe34fe9082789718f5:Assets/Art/Resources/Art/security_bot.png.meta
   textureSettings:
     serializedVersion: 2
     filterMode: 0

@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 0b30a5f77e83440980d0bd2425219711
+guid: ce83781dc4cd4efabd7050cfb5a9e57f
 TextureImporter:
   internalIDToNameTable: []
   externalObjects: {}
@@ -22,6 +22,7 @@ TextureImporter:
     normalMapFilter: 0
     flipGreenChannel: 0
   isReadable: 0
+<<<<<<< HEAD:Assets/Art/Resources/Art/pixellab/player.png.meta
   streamingMipmaps: 0
   streamingMipmapsPriority: 0
   vTOnly: 0
@@ -32,6 +33,17 @@ TextureImporter:
   seamlessCubemap: 0
   textureFormat: 1
   maxTextureSize: 2048
+=======
+  textureType: 8
+  textureShape: 1
+  spriteMode: 1
+  spritePixelsToUnits: 22
+  spritePivot: {x: 0.5, y: 0.5}
+  spriteMeshType: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  npotScale: 0
+>>>>>>> ab16a467736c35c9117d4abe34fe9082789718f5:Assets/Art/Resources/Art/player.png.meta
   textureSettings:
     serializedVersion: 2
     filterMode: 0
@@ -48,7 +60,7 @@ TextureImporter:
   spriteMeshType: 1
   alignment: 0
   spritePivot: {x: 0.5, y: 0.5}
-  spritePixelsToUnits: 59
+  spritePixelsToUnits: 28
   spriteBorder: {x: 0, y: 0, z: 0, w: 0}
   spriteGenerateFallbackPhysicsShape: 1
   alphaUsage: 1

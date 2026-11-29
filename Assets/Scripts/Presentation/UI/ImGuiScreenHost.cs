@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using TapedLoaded.Presentation.Audio;
-using TapedLoaded.Presentation.Rendering;
 using UnityEngine;
 
 namespace TapedLoaded.Presentation.UI
@@ -13,7 +12,7 @@ namespace TapedLoaded.Presentation.UI
     /// 나중에 UGUI나 UI Toolkit으로 바꿀 때는 같은 뷰 인터페이스를 구현한 다른 클래스로 교체하면 된다.
     /// 선택 화면의 단축키도 여기서 거른다: 새로 누른 키만 화면에 넘기고, 누르고 있는 동안 반복되는 입력은 버린다.
     /// 그래야 이동하려고 누르던 키나 한 번 누른 숫자 키가 다음 화면까지 이어서 눌리지 않는다.
-    /// M 키(소리 끄고 켜기)와 G 키(그림 묶음 바꾸기)는 어느 화면에서든 여기서 받는다.
+    /// M 키(소리 끄고 켜기)는 어느 화면에서든 여기서 받는다.
     /// </summary>
     public sealed class ImGuiScreenHost : MonoBehaviour
     {
@@ -35,12 +34,6 @@ namespace TapedLoaded.Presentation.UI
         private Font _font;
         private float _scale = 1f;
         private ISoundSwitch _sound;
-        private IArtSwitch _art;
-
-        /// <summary>그림 묶음을 바꾼 뒤 이름을 띄워 둘 시각(unscaledTime).</summary>
-        private float _artNoticeUntil;
-
-        private const float ArtNoticeSeconds = 2.5f;
 
         public HudScreen Hud { get; private set; }
 
@@ -59,16 +52,12 @@ namespace TapedLoaded.Presentation.UI
         /// <summary>소리 스위치. 없으면 null이고, 그때는 M 키도 안내도 없다.</summary>
         public ISoundSwitch Sound => _sound;
 
-        /// <summary>그림 묶음 스위치. 없거나 고를 그림이 없으면 null이고, 그때는 G 키도 안내도 없다.</summary>
-        public IArtSwitch Art => _art != null && _art.HasChoices ? _art : null;
-
-        public void Configure(Font font, float scale, ISoundSwitch sound = null, IArtSwitch art = null)
+        public void Configure(Font font, float scale, ISoundSwitch sound = null)
         {
             _font = font;
             _scale = Mathf.Clamp(scale, 0.5f, 3f);
             _styles = null;
             _sound = sound;
-            _art = art;
 
             Hud = new HudScreen(this);
             StageSelect = new StageSelectScreen(this);
@@ -137,12 +126,6 @@ namespace TapedLoaded.Presentation.UI
             if (Hud == null) return;
             TrackKeys(Event.current);
             if (_sound != null && ConsumeKey(KeyCode.M)) _sound.ToggleMute();
-            if (Art != null && ConsumeKey(KeyCode.G))
-            {
-                Art.Cycle();
-                _artNoticeUntil = Time.unscaledTime + ArtNoticeSeconds;
-            }
-
             if (_styles == null) _styles = new ImGuiStyles(_font);
             _styles.Apply();
 
@@ -166,19 +149,7 @@ namespace TapedLoaded.Presentation.UI
             }
 
             DrawSoundStatus(area);
-            DrawArtNotice(area);
             GUI.matrix = previous;
-        }
-
-        /// <summary>G로 그림 묶음을 바꾸면 위쪽 가운데 띠에 잠깐 이름을 띄운다.</summary>
-        private void DrawArtNotice(Rect area)
-        {
-            if (Art == null || Time.unscaledTime > _artNoticeUntil) return;
-            const float width = 300f;
-            var box = new Rect((area.width - width) * 0.5f, 2f, width, 20f);
-            ImGuiDraw.Fill(box, SoundStatusBack);
-            string text = ImGuiDraw.Colored("그림: " + Art.CurrentName + " · G로 바꾸기", ImGuiDraw.HintHex);
-            GUI.Label(new Rect(box.x + 8f, box.y + 1f, box.width - 16f, box.height - 2f), text, _styles.SmallCenter);
         }
 
         /// <summary>

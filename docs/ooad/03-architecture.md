@@ -42,7 +42,7 @@ flowchart TB
 | `TapedLoaded.App` | 화면 흐름(상태 스택), 뷰가 지켜야 할 계약, 도메인 → 화면 모델 변환과 문구(총 이름 짓기 `GunNamer` 포함, R-35) | 화면 구성이나 흐름이 바뀔 때 |
 | `TapedLoaded.Presentation` | Unity 쪽 구현: 조립, 입력, 스프라이트 렌더링, 코드로 만든 효과음, IMGUI 화면 | 그래픽·소리·UI 기술이 바뀔 때 |
 | `TapedLoaded.Editor` | 프로토타입 씬 생성, URP 에셋 생성·지정 | 에디터 작업 흐름이 바뀔 때 |
-| `TapedLoaded.Tests.EditMode` | 규칙·전투·흐름 테스트 | 위 모두 |
+| `TapedLoaded.Tests.EditMode` | 규칙·전투·흐름 테스트. 그림 파일이 콘텐츠 id마다 있는지 보는 `ArtAssetTests`만 `Resources`를 읽는다 | 위 모두 |
 
 "바뀌는 이유"가 서로 다르게 나눈 것이 핵심이다(SRP를 어셈블리 단위로 적용). 예를 들어 IMGUI를 UI Toolkit으로 바꿔도 Presentation만 바뀐다.
 
@@ -91,14 +91,14 @@ flowchart LR
 | Catalog | `IContentCatalog` |
 | Runs | `RunSession`, `GameRules`, `RunStatus`, `RunActionResult`, `RunStatistics` |
 
-Presentation은 폴더(네임스페이스)로 나눈다. 그림·소리·UI는 서로 모르고 각자 App의 계약을 구현한다. 예외는 둘로, UI가 M 키·G 키와 HUD 안내 때문에 Audio의 `ISoundSwitch`와 Rendering의 `IArtSwitch`만 안다.
+Presentation은 폴더(네임스페이스)로 나눈다. 그림·소리·UI는 서로 모르고 각자 App의 계약을 구현한다. 예외는 하나로, UI가 M 키와 HUD 안내 때문에 Audio의 `ISoundSwitch`만 안다.
 
-그림 에셋은 `Assets/Art/Resources/Art/<묶음>/<id>.png`에 둔다. 코드에서 이름(id)으로 찾으려고 Resources를 쓴다. 씬이나 프리팹에 그림을 걸지 않아서 `GameBootstrapper` 하나로 게임이 서는 지금 구조가 그대로다.
+그림 에셋은 `Assets/Art/Resources/Art/<id>.png`에 둔다. 코드에서 이름(id)으로 찾으려고 Resources를 쓴다. 씬이나 프리팹에 그림을 걸지 않아서 `GameBootstrapper` 하나로 게임이 서는 지금 구조가 그대로다.
 
 | 폴더 | 주요 타입 |
 |---|---|
 | (바로 아래) | `GameBootstrapper`(합성 루트), `UnityInputSource` |
-| Rendering | `CombatRenderer`, `SpriteFactory`, `ArtLibrary`(`IArtSwitch`), `SpritePool`, `CameraRig` |
+| Rendering | `CombatRenderer`, `SpriteFactory`, `ArtLibrary`, `SpritePool`, `CameraRig` |
 | Audio | `SoundSynth`, `SoundBank`, `SfxPlayer`, `SoftClipper`, `CombatAudio`, `FlowSounds` |
 | UI | `ImGuiScreenHost`, `ImGuiScreen`과 화면들, `ImGuiStyles` |
 
