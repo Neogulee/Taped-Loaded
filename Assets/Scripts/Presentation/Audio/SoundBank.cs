@@ -142,7 +142,7 @@ namespace TapedLoaded.Presentation.Audio
         {
             float[] samples = recipe.Render();
             AudioClip clip = AudioClip.Create("TL " + sound, samples.Length, 1, SoundSynth.SampleRate, false);
-            clip.SetData(samples, 0);
+            if (!clip.SetData(samples, 0)) Debug.LogWarning($"[Taped & Loaded] 효과음 {sound}의 표본을 AudioClip에 넣지 못했어요.");
             _sounds[(int)sound] = new SfxSettings(clip, volume, minInterval, maxVoices);
         }
 

@@ -58,6 +58,14 @@ flowchart LR
 
 **Window > General > Test Runner > EditMode > Run All.** 테스트는 149개다. 규칙과 전투가 순수 C#이라 씬이나 Play 모드 없이 몇 초 안에 끝난다.
 
+## 소리가 안 나면
+
+효과음은 처음 방을 고를 때부터 난다. 안 들리면 먼저 화면 오른쪽 위를 본다. 게임이 알아낼 수 있는 까닭(Unity 음소거, Disable Unity Audio, 출력 장치 없음 등)이면 거기에 빨간 글씨로 뜨고 Console에도 `[Taped & Loaded]`로 남는다.
+
+- **Unity 음소거**: Game 창 위쪽의 스피커 단추(Mute Audio)를 끈다.
+- **음소거 중 · M으로 켜기**: 게임 안에서 M으로 꺼 둔 것이다. M을 누르면 확인음과 함께 켜진다.
+- 아무것도 안 뜨는데 안 들리면 Unity 밖의 문제다: 운영체제 볼륨 믹서에서 Unity가 꺼져 있지 않은지, Unity가 지금 듣고 있는 출력 장치(스피커·이어폰)로 소리를 내는지 확인한다. Unity를 켠 뒤에 장치를 바꿨다면 Unity를 다시 켠다.
+
 ## 한글이 네모로 보이면
 
 `Game` 오브젝트 → `GameBootstrapper` → **UI Font**에 한글 폰트(.ttf/.otf, 예: Noto Sans KR)를 넣는다. IMGUI 기본 폰트는 OS 폰트로 대체되는데, 환경에 따라 한글이 안 나올 수 있다.

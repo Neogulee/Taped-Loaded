@@ -133,7 +133,7 @@ sequenceDiagram
 - **단방향 데이터**: 세계 → 이벤트·읽기 전용 접근 → 렌더러·전투 소리. 둘 다 세계를 바꾸지 않는다.
 - **입력 지연 실행**: IMGUI는 한 프레임에 OnGUI를 여러 번(레이아웃·그리기) 부른다. 그 사이에 화면이 바뀌면 레이아웃이 깨지므로, 버튼 결정은 큐에 넣었다가 다음 Update에서 실행한다.
 - **단축키**: 선택지 단축키(숫자·←/→·Enter 등)도 OnGUI의 KeyDown 이벤트로 받아 버튼과 같은 큐에 넣는다. 키를 누르고 있으면 KeyDown이 반복해서 오므로, `ImGuiScreenHost`가 눌려 있는 키를 기억해 두고 새로 눌린 한 번만 화면에 넘긴다(`ConsumeKey`). 창이 포커스를 잃으면 기억을 비운다.
-- **소리**: 전투 소리는 렌더러처럼 전투 이벤트만 보고 낸다(`CombatAudio`, `CombatViewGroup`으로 렌더러와 나란히 붙인다). 화면 흐름 소리는 상태 객체가 행동 결과를 보고 `ISoundEffects` 포트로 신호(`SoundCue`)를 보낸다. 소리는 시작할 때 코드로 만든 AudioClip을 AudioSource 24개로 돌려 쓴다. 출력 끝(AudioListener)에 붙은 `SoftClipper`는 오디오 스레드에서 돌기 때문에 유니티 API를 쓰지 않는다. M 키(음소거)는 IMGUI 호스트가 받는다.
+- **소리**: 전투 소리는 렌더러처럼 전투 이벤트만 보고 낸다(`CombatAudio`, `CombatViewGroup`으로 렌더러와 나란히 붙인다). 화면 흐름 소리는 상태 객체가 행동 결과를 보고 `ISoundEffects` 포트로 신호(`SoundCue`)를 보낸다. 소리는 시작할 때 코드로 만든 AudioClip을 AudioSource 24개로 돌려 쓴다. 출력 끝(AudioListener)에 붙은 `SoftClipper`는 오디오 스레드에서 돌기 때문에 유니티 API를 쓰지 않는다. M 키(음소거)는 IMGUI 호스트가 받는다. 소리가 안 나는 까닭(에디터 음소거, 출력 장치 없음 등)은 `SfxPlayer.Problem`으로 알아내 화면 오른쪽 위와 콘솔에 알린다.
 
 ## 5. 결정성(NFR-02)
 

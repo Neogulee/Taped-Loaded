@@ -23,6 +23,9 @@ namespace TapedLoaded.Presentation.UI
         /// <summary>모달 뒤 배경. 전투 화면이 거의 안 보일 만큼 어둡게 덮는다.</summary>
         private static readonly Color BackdropColor = new Color(0.03f, 0.03f, 0.03f, 0.88f);
 
+        /// <summary>소리 상태 띠의 바탕.</summary>
+        private static readonly Color SoundStatusBack = new Color(0f, 0f, 0f, 0.7f);
+
         private readonly Queue<Action> _pending = new Queue<Action>();
         private readonly List<ImGuiScreen> _modals = new List<ImGuiScreen>();
         private readonly HashSet<KeyCode> _heldKeys = new HashSet<KeyCode>();
@@ -145,7 +148,28 @@ namespace TapedLoaded.Presentation.UI
                 modal.Draw(area, _styles);
             }
 
+            DrawSoundStatus(area);
             GUI.matrix = previous;
+        }
+
+        /// <summary>
+        /// 소리가 안 나는 까닭이 있거나 음소거 중이면 오른쪽 위 가장자리에 한 줄로 알린다. 어느 화면에서든 보인다.
+        /// 화면들은 가장자리 24를 비워 두므로 그 띠 안에 그려서 내용과 겹치지 않게 했다.
+        /// </summary>
+        private void DrawSoundStatus(Rect area)
+        {
+            if (_sound == null) return;
+
+            string problem = _sound.Problem;
+            string text;
+            if (problem != null) text = ImGuiDraw.Colored("소리가 안 나요: " + problem, ImGuiDraw.DrawbackHex);
+            else if (_sound.Muted) text = ImGuiDraw.Colored("음소거 중 · M으로 켜기", ImGuiDraw.HintHex);
+            else return;
+
+            float width = Mathf.Min(560f, area.width * 0.6f);
+            var box = new Rect(area.width - width - 12f, 2f, width, 20f);
+            ImGuiDraw.Fill(box, SoundStatusBack);
+            GUI.Label(new Rect(box.x + 8f, box.y + 1f, box.width - 16f, box.height - 2f), text, _styles.SmallRight);
         }
 
         /// <summary>그리는 우선순위가 가장 높은, 보이는 모달. 없으면 null.</summary>

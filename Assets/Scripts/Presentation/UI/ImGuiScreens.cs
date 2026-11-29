@@ -144,13 +144,12 @@ namespace TapedLoaded.Presentation.UI
 
         public void Render(HudViewModel model) => _model = model;
 
-        /// <summary>왼쪽 패널 끝의 단축키 안내. 소리를 꺼 두었으면 눈에 띄게 알린다.</summary>
+        /// <summary>왼쪽 패널 끝의 단축키 안내. 음소거 상태 자체는 호스트가 오른쪽 위 띠로 알린다.</summary>
         private string KeyHint()
         {
             ISoundSwitch sound = Host.Sound;
             if (sound == null) return ImGuiDraw.Colored("Tab 총 정보", ImGuiDraw.MutedHex);
-            if (!sound.Muted) return ImGuiDraw.Colored("Tab 총 정보 · M 음소거", ImGuiDraw.MutedHex);
-            return ImGuiDraw.Colored("Tab 총 정보 · ", ImGuiDraw.MutedHex) + ImGuiDraw.Colored("음소거 중 (M)", ImGuiDraw.HintHex);
+            return ImGuiDraw.Colored(sound.Muted ? "Tab 총 정보 · M 소리 켜기" : "Tab 총 정보 · M 음소거", ImGuiDraw.MutedHex);
         }
 
         public override void Draw(Rect area, ImGuiStyles styles)
