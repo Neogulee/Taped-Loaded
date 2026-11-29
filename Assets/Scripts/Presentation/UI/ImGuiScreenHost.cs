@@ -9,6 +9,8 @@ namespace TapedLoaded.Presentation.UI
     /// 버튼 결정은 바로 실행하지 않고 큐에 넣었다가 다음 Update에서 실행한다.
     /// OnGUI는 한 프레임에 여러 번(레이아웃·그리기) 불리는데, 그 사이에 화면이 바뀌면 레이아웃이 깨지기 때문이다.
     /// 나중에 UGUI나 UI Toolkit으로 바꿀 때는 같은 뷰 인터페이스를 구현한 다른 클래스로 교체하면 된다.
+    /// 선택 화면의 단축키도 여기서 거른다: 새로 누른 키만 화면에 넘기고, 누르고 있는 동안 반복되는 입력은 버린다.
+    /// 그래야 이동하려고 누르던 키나 한 번 누른 숫자 키가 다음 화면까지 이어서 눌리지 않는다.
     /// </summary>
     public sealed class ImGuiScreenHost : MonoBehaviour
     {
@@ -21,6 +23,8 @@ namespace TapedLoaded.Presentation.UI
 
         private readonly Queue<Action> _pending = new Queue<Action>();
         private readonly List<ImGuiScreen> _modals = new List<ImGuiScreen>();
+        private readonly HashSet<KeyCode> _heldKeys = new HashSet<KeyCode>();
+        private KeyCode _freshKey = KeyCode.None;
         private ImGuiStyles _styles;
         private Font _font;
         private float _scale = 1f;
@@ -69,6 +73,18 @@ namespace TapedLoaded.Presentation.UI
             if (action != null) _pending.Enqueue(action);
         }
 
+        /// <summary>
+        /// 이번 OnGUI 이벤트가 이 키를 새로 누른 것이면 그 키를 써 버리고 true. 반복 입력이나 다른 키면 false.
+        /// 한 이벤트에서 한 번만 true가 된다.
+        /// </summary>
+        public bool ConsumeKey(KeyCode key)
+        {
+            if (key == KeyCode.None || _freshKey != key) return false;
+            _freshKey = KeyCode.None;
+            Event.current.Use();
+            return true;
+        }
+
         /// <summary>쌓인 버튼 결정을 실행한다. 실행 중에 새로 들어온 것은 다음 프레임에 실행한다.</summary>
         public void FlushPendingActions()
         {
@@ -76,9 +92,29 @@ namespace TapedLoaded.Presentation.UI
             for (int i = 0; i < count; i++) _pending.Dequeue().Invoke();
         }
 
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            // 창을 떠난 사이에 뗀 키는 KeyUp이 안 온다. 돌아오면 처음부터 센다.
+            if (!hasFocus) _heldKeys.Clear();
+        }
+
+        private void TrackKeys(Event e)
+        {
+            _freshKey = KeyCode.None;
+            if (e.type == EventType.KeyDown && e.keyCode != KeyCode.None)
+            {
+                if (_heldKeys.Add(e.keyCode)) _freshKey = e.keyCode;
+            }
+            else if (e.type == EventType.KeyUp)
+            {
+                _heldKeys.Remove(e.keyCode);
+            }
+        }
+
         private void OnGUI()
         {
             if (Hud == null) return;
+            TrackKeys(Event.current);
             if (_styles == null) _styles = new ImGuiStyles(_font);
             _styles.Apply();
 

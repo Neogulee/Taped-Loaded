@@ -61,7 +61,17 @@ namespace TapedLoaded.Domain.Combat
 
         public float MaxHealth { get; private set; }
 
-        public float Radius => Definition.Radius;
+        /// <summary>정의의 크기. 엘리트는 더 크다.</summary>
+        public float Radius { get; private set; }
+
+        /// <summary>몸으로 부딪혔을 때 피해. 엘리트는 더 아프다.</summary>
+        public float ContactDamage { get; private set; }
+
+        /// <summary>쓰러질 때 떨구는 잡동사니. 엘리트는 훨씬 많다.</summary>
+        public int JunkValue { get; private set; }
+
+        /// <summary>엘리트(R-36): 방의 평범한 적이 크고 단단하게 나온 것.</summary>
+        public bool IsElite { get; private set; }
 
         public bool IsAlive => Health > 0f;
 
@@ -118,6 +128,10 @@ namespace TapedLoaded.Domain.Combat
             Position = position;
             MaxHealth = definition.MaxHealth * healthMultiplier;
             Health = MaxHealth;
+            Radius = definition.Radius;
+            ContactDamage = definition.ContactDamage;
+            JunkValue = definition.JunkValue;
+            IsElite = false;
             SlowFactor = 0f;
             SlowTimer = 0f;
             HitFlashTimer = 0f;
@@ -131,6 +145,17 @@ namespace TapedLoaded.Domain.Combat
             Wobble = 0f;
             Heading = Vec2.Zero;
             ClearTelegraph();
+        }
+
+        /// <summary>R-36: 엘리트로 만든다. 체력·크기·몸통 피해·잡동사니를 키운다. 빠르기와 행동은 그대로다.</summary>
+        internal void MakeElite(float healthMultiplier, float radiusMultiplier, float contactDamageMultiplier, int junkMultiplier)
+        {
+            IsElite = true;
+            MaxHealth *= healthMultiplier;
+            Health = MaxHealth;
+            Radius *= radiusMultiplier;
+            ContactDamage *= contactDamageMultiplier;
+            JunkValue *= junkMultiplier;
         }
     }
 

@@ -74,7 +74,7 @@ namespace TapedLoaded.Tests
             var gun = new Gun(TestData.Gun(fireRate: 2f, heatPerShot: 5f, heatCapacity: 100f, cooling: 6f), new GunRules());
 
             GunCardViewModel card = guns.CreateCard(gun, 0, new EconomyRules());
-            Assert.AreEqual("열: 계속 쏘면 25초 뒤 과열", card.HeatText);
+            Assert.AreEqual("열: 25초 뒤 과열", card.HeatText);
             Assert.IsTrue(card.HeatWarning);
 
             PartInstance fan = TestData.Instance(TestData.Part("fan",
@@ -115,7 +115,7 @@ namespace TapedLoaded.Tests
         public void ObjectParticle_FollowsTheLastSyllable()
         {
             Assert.AreEqual("를", UiText.ObjectParticle("주사위"));
-            Assert.AreEqual("를", UiText.ObjectParticle("덕트 테이프"));
+            Assert.AreEqual("를", UiText.ObjectParticle("접착제"));
             Assert.AreEqual("을", UiText.ObjectParticle("고무줄"));
             Assert.AreEqual("을", UiText.ObjectParticle("+자 배관"));
             Assert.AreEqual("를", UiText.ObjectParticle("건전지 2"));
@@ -170,14 +170,14 @@ namespace TapedLoaded.Tests
         public void PartAwareEffects_HaveReadableText()
         {
             // R-33
-            Assert.AreEqual("이 총의 전기 부품 하나마다 피해 +10% (자기 포함)",
+            Assert.AreEqual("같은 총의 다른 전기 부품 하나마다 피해 +10%",
                 _formatter.Describe(new PerTagStatEffect(PartTag.Electric, StatModifier.Percent(GunStat.Damage, 0.1f)), 1f));
-            Assert.AreEqual("이 총의 부품이 3개 이하일 때 연사 +35% (자기 포함)",
-                _formatter.Describe(new LeanBuildEffect(3, StatModifier.Percent(GunStat.FireRate, 0.35f)), 1f));
+            Assert.AreEqual("같은 총의 다른 부품이 2개 이하일 때 연사 +35%",
+                _formatter.Describe(new LeanBuildEffect(2, StatModifier.Percent(GunStat.FireRate, 0.35f)), 1f));
 
             var range = new EffectRange(
-                new LeanBuildEffect(3, StatModifier.Percent(GunStat.FireRate, 0.3f)),
-                new LeanBuildEffect(3, StatModifier.Percent(GunStat.FireRate, 0.4f)));
+                new LeanBuildEffect(2, StatModifier.Percent(GunStat.FireRate, 0.3f)),
+                new LeanBuildEffect(2, StatModifier.Percent(GunStat.FireRate, 0.4f)));
             Assert.AreEqual("30~40%", _formatter.DescribeRange(range, 1f));
         }
 
@@ -225,11 +225,11 @@ namespace TapedLoaded.Tests
                 benefits: new IPartEffect[] { new PerTagStatEffect(PartTag.Electric, StatModifier.Percent(GunStat.Damage, 0.1f)) }), 1));
             gun.Attach(TestData.Instance(TestData.Part("건전지", tags: new[] { PartTag.Electric }), 2));
             gun.Attach(TestData.Instance(TestData.Part("고무 패킹",
-                benefits: new IPartEffect[] { new LeanBuildEffect(3, StatModifier.Percent(GunStat.FireRate, 0.4f)) }), 3));
+                benefits: new IPartEffect[] { new LeanBuildEffect(2, StatModifier.Percent(GunStat.FireRate, 0.4f)) }), 3));
 
             GunCardViewModel card = guns.CreateCard(gun, 0, new EconomyRules());
-            CollectionAssert.Contains(card.StatLines, "멀티탭: 전기 부품 2개 → 피해 +20%");
-            Assert.IsFalse(Array.Exists(card.StatLines, line => line.Contains("꺼짐")), "자기 포함 3개까지는 켜져 있다");
+            CollectionAssert.Contains(card.StatLines, "멀티탭: 다른 전기 부품 1개 → 피해 +10%");
+            Assert.IsFalse(Array.Exists(card.StatLines, line => line.Contains("꺼짐")), "다른 부품 2개까지는 켜져 있다");
 
             PartInstance fourth = TestData.Instance(TestData.Part("넷째"), 4);
             GunPreviewViewModel preview = guns.CreatePreview(gun, 0, fourth);
@@ -237,13 +237,13 @@ namespace TapedLoaded.Tests
             Assert.AreEqual(-1, preview.DpsTrend);
 
             gun.Attach(fourth);
-            CollectionAssert.Contains(guns.CreateCard(gun, 0, new EconomyRules()).StatLines, "고무 패킹 꺼짐: 부품 4개 (켜지려면 3개 이하)");
+            CollectionAssert.Contains(guns.CreateCard(gun, 0, new EconomyRules()).StatLines, "고무 패킹 꺼짐: 다른 부품 3개 (켜지려면 2개 이하)");
 
             var crowded = new Gun(TestData.Gun(), new GunRules());
             for (int i = 0; i < 3; i++) crowded.Attach(TestData.Instance(TestData.Part("p" + i), 10 + i));
             PartInstance gasket = TestData.Instance(TestData.Part("고무 패킹",
-                benefits: new IPartEffect[] { new LeanBuildEffect(3, StatModifier.Percent(GunStat.FireRate, 0.4f)) }), 20);
-            Assert.AreEqual("고무 패킹 안 켜짐 (부품 4개)", guns.CreatePreview(crowded, 0, gasket).ExtraText);
+                benefits: new IPartEffect[] { new LeanBuildEffect(2, StatModifier.Percent(GunStat.FireRate, 0.4f)) }), 20);
+            Assert.AreEqual("고무 패킹 안 켜짐 (다른 부품 3개)", guns.CreatePreview(crowded, 0, gasket).ExtraText);
         }
     }
 }

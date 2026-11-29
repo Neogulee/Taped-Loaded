@@ -205,8 +205,9 @@ namespace TapedLoaded.Tests
             Assert.IsInstanceOf<ShopState>(flow.CurrentState);
             Assert.IsTrue(_views.Shop.Visible);
 
-            _views.Shop.Listener.OnBuyScrewdriver();
-            Assert.AreEqual(1, flow.Run.Tools.Screwdrivers);
+            Assert.AreEqual(3, _views.Shop.Model.Items.Length, "드라이버를 뺀 자리까지 부품 3개");
+            _views.Shop.Listener.OnBuyPart(0);
+            Assert.AreEqual(1, flow.Run.Bag.Count, "산 부품은 가방으로 간다");
 
             _views.Shop.Listener.OnLeave();
             Assert.IsInstanceOf<WorkbenchState>(flow.CurrentState);

@@ -195,7 +195,7 @@ namespace TapedLoaded.Tests
         // ───────── R-33: 같은 총의 부품을 보는 효과 ─────────
 
         [Test]
-        public void PerTag_CountsMatchingPartsOnTheSameGun_IncludingItself()
+        public void PerTag_CountsOtherMatchingPartsOnTheSameGun()
         {
             var gun = new Gun(TestData.Gun(damage: 10f), _rules);
             PartDefinition strip = TestData.Part("strip", tags: new[] { PartTag.Electric },
@@ -204,13 +204,16 @@ namespace TapedLoaded.Tests
             PartDefinition spring = TestData.Part("spring", tags: new[] { PartTag.Rapid });
 
             gun.Attach(TestData.Instance(strip, 1));
-            Assert.AreEqual(11f, gun.Build.Stats.Damage, 1e-4f);
+            Assert.AreEqual(10f, gun.Build.Stats.Damage, 1e-4f, "자기 자신은 세지 않는다");
 
             gun.Attach(TestData.Instance(spring, 2));
-            Assert.AreEqual(11f, gun.Build.Stats.Damage, 1e-4f, "다른 꼬리표는 세지 않는다");
+            Assert.AreEqual(10f, gun.Build.Stats.Damage, 1e-4f, "다른 꼬리표는 세지 않는다");
 
             gun.Attach(TestData.Instance(battery, 3));
-            Assert.AreEqual(12f, gun.Build.Stats.Damage, 1e-4f, "나중에 붙인 부품도 센다");
+            Assert.AreEqual(11f, gun.Build.Stats.Damage, 1e-4f, "나중에 붙인 부품도 센다");
+
+            gun.Attach(TestData.Instance(battery, 4));
+            Assert.AreEqual(12f, gun.Build.Stats.Damage, 1e-4f);
         }
 
         [Test]
@@ -218,12 +221,12 @@ namespace TapedLoaded.Tests
         {
             var gun = new Gun(TestData.Gun(fireRate: 2f), _rules);
             PartDefinition gasket = TestData.Part("gasket", tags: new[] { PartTag.Rapid },
-                benefits: new IPartEffect[] { new LeanBuildEffect(3, StatModifier.Percent(GunStat.FireRate, 0.5f)) });
+                benefits: new IPartEffect[] { new LeanBuildEffect(2, StatModifier.Percent(GunStat.FireRate, 0.5f)) });
 
             gun.Attach(TestData.Instance(gasket, 1));
             gun.Attach(TestData.Instance(TestData.Part("a"), 2));
             gun.Attach(TestData.Instance(TestData.Part("b"), 3));
-            Assert.AreEqual(3f, gun.Build.Stats.FireRate, 1e-4f, "자기 포함 3개까지는 켜져 있다");
+            Assert.AreEqual(3f, gun.Build.Stats.FireRate, 1e-4f, "다른 부품 2개까지는 켜져 있다");
 
             PartInstance fourth = TestData.Instance(TestData.Part("c"), 4);
             Assert.AreEqual(2f, gun.PreviewWith(fourth).Stats.FireRate, 1e-4f, "미리보기에도 꺼진 게 보인다");

@@ -72,5 +72,17 @@ namespace TapedLoaded.Domain.Combat
 
         /// <summary>한 적에게 쌓일 수 있는 밀림 거리의 최대값. 연사 총으로 끝없이 밀어내지 못하게 한다.</summary>
         public float MaxKnockbackDistance { get; set; } = 3f;
+
+        /// <summary>버티기 방에서 엘리트가 나오는 때. 버틸 시간에 대한 비율이다(R-36).</summary>
+        public float[] EliteSpawnFractions { get; set; } = { 0.35f, 0.7f };
+
+        public float EliteHealthMultiplier { get; set; } = 6f;
+
+        public float EliteRadiusMultiplier { get; set; } = 1.4f;
+
+        public float EliteContactDamageMultiplier { get; set; } = 1.5f;
+
+        /// <summary>엘리트가 떨구는 잡동사니 배율. 잡으면 보상 게이지가 크게 찬다.</summary>
+        public int EliteJunkMultiplier { get; set; } = 6;
     }
 }

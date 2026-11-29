@@ -212,7 +212,9 @@ namespace TapedLoaded.Presentation.UI
         /// <param name="footer">오른쪽 아래 안내. 누르면 붙는 칸이면 "여기에 붙이기", 보기만 하는 칸이면 null.</param>
         public static void GunPreview(Rect rect, GunPreviewViewModel preview, ImGuiStyles styles, string footer = "여기에 붙이기")
         {
-            GUI.Label(new Rect(rect.x, rect.y, rect.width, 24f), Colored(preview.GunName, preview.ColorHex), styles.Header);
+            string title = Colored(preview.GunName, preview.ColorHex);
+            if (!string.IsNullOrEmpty(preview.NewName)) title += Colored(" → " + preview.NewName, preview.ColorHex);
+            GUI.Label(new Rect(rect.x, rect.y, rect.width, 24f), title, styles.Header);
 
             bool hasFooter = !string.IsNullOrEmpty(footer);
             string dpsHex = preview.DpsTrend > 0 ? BenefitHex : preview.DpsTrend < 0 ? DrawbackHex : TextHex;

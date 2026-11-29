@@ -5,21 +5,22 @@ using TapedLoaded.Domain.Stats;
 namespace TapedLoaded.Domain.Parts
 {
     /// <summary>
-    /// 같은 총에 붙은 부품을 볼 수 있는 빌드 통로(R-33). 부품 수나 꼬리표를 세는 효과가 쓴다.
+    /// 같은 총에 붙은 다른 부품을 볼 수 있는 빌드 통로(R-33). 부품 수나 꼬리표를 세는 효과가 쓴다.
+    /// "다른"은 지금 효과를 적용하는 부품 자신을 뺀다는 뜻이다.
     /// 효과 패키지(Effects)는 부품을 모르므로 이 확장은 부품 패키지에 둔다. 의존은 그대로 Parts → Effects 한 방향이다.
     /// </summary>
     public interface IPartBuildSink : IBuildSink
     {
-        /// <summary>이 총에 붙은 부품 수. 계산 중인 부품도 센다.</summary>
-        int PartCount { get; }
+        /// <summary>이 총에 붙은 다른 부품 수.</summary>
+        int OtherPartCount { get; }
 
-        /// <summary>이 총에 붙은 부품 가운데 꼬리표가 있는 부품 수. 계산 중인 부품도 센다.</summary>
-        int CountTag(PartTag tag);
+        /// <summary>이 총에 붙은 다른 부품 가운데 꼬리표가 있는 부품 수.</summary>
+        int CountOtherTag(PartTag tag);
     }
 
     /// <summary>
-    /// 이 총에 붙은 특정 꼬리표 부품 하나마다 스탯을 바꾼다(R-33). 자기 자신도 센다.
-    /// 예) 멀티탭: 전기 부품 하나마다 피해 +10%. 전기 부품 셋이면 +30%.
+    /// 이 총에 붙은 다른 부품 가운데 특정 꼬리표 부품 하나마다 스탯을 바꾼다(R-33). 자기 자신은 세지 않는다.
+    /// 예) 멀티탭: 다른 전기 부품 하나마다 피해 +14%. 건전지·구리선과 붙이면 +28%.
     /// 부품을 모르는 통로에 적용하면 아무것도 하지 않는다.
     /// </summary>
     public sealed class PerTagStatEffect : IRollableEffect
@@ -40,7 +41,7 @@ namespace TapedLoaded.Domain.Parts
 
         public void ApplyTo(IBuildSink sink, float scale)
         {
-            int count = sink is IPartBuildSink parts ? parts.CountTag(Tag) : 0;
+            int count = sink is IPartBuildSink parts ? parts.CountOtherTag(Tag) : 0;
             if (count > 0) sink.AddModifier(For(count, scale));
         }
 
@@ -57,40 +58,40 @@ namespace TapedLoaded.Domain.Parts
     }
 
     /// <summary>
-    /// 이 총에 붙은 부품이 적을 때만 스탯을 바꾼다(R-33). 자기 자신도 센다.
-    /// 예) 고무 패킹: 부품 3개 이하일 때 연사 +35%. 네 번째 부품을 붙이면 꺼진다.
+    /// 이 총에 붙은 다른 부품이 적을 때만 스탯을 바꾼다(R-33). 자기 자신은 세지 않는다.
+    /// 예) 고무 패킹: 다른 부품이 2개 이하일 때 연사 +35%. 세 번째 다른 부품을 붙이면 꺼진다.
     /// 부품을 모르는 통로에 적용하면 아무것도 하지 않는다.
     /// </summary>
     public sealed class LeanBuildEffect : IRollableEffect
     {
-        public LeanBuildEffect(int maxParts, StatModifier modifier)
+        public LeanBuildEffect(int maxOtherParts, StatModifier modifier)
         {
-            if (maxParts < 1) throw new ArgumentOutOfRangeException(nameof(maxParts));
-            MaxParts = maxParts;
+            if (maxOtherParts < 0) throw new ArgumentOutOfRangeException(nameof(maxOtherParts));
+            MaxOtherParts = maxOtherParts;
             Modifier = modifier;
         }
 
-        /// <summary>이 수 이하일 때만 켜진다.</summary>
-        public int MaxParts { get; }
+        /// <summary>다른 부품이 이 수 이하일 때만 켜진다.</summary>
+        public int MaxOtherParts { get; }
 
         public StatModifier Modifier { get; }
 
-        public bool IsActive(int partCount) => partCount <= MaxParts;
+        public bool IsActive(int otherPartCount) => otherPartCount <= MaxOtherParts;
 
         public void ApplyTo(IBuildSink sink, float scale)
         {
-            if (sink is IPartBuildSink parts && IsActive(parts.PartCount)) sink.AddModifier(Modifier.Scaled(scale));
+            if (sink is IPartBuildSink parts && IsActive(parts.OtherPartCount)) sink.AddModifier(Modifier.Scaled(scale));
         }
 
         public IPartEffect Lerp(IPartEffect other, float t)
         {
             LeanBuildEffect end = EffectRange.Expect<LeanBuildEffect>(other);
-            if (end.MaxParts != MaxParts || !Modifier.SameTarget(end.Modifier))
+            if (end.MaxOtherParts != MaxOtherParts || !Modifier.SameTarget(end.Modifier))
             {
-                throw new ArgumentException($"조건이나 스탯이 다르면 범위를 만들 수 없습니다: {MaxParts} {Modifier}, {end.MaxParts} {end.Modifier}", nameof(other));
+                throw new ArgumentException($"조건이나 스탯이 다르면 범위를 만들 수 없습니다: {MaxOtherParts} {Modifier}, {end.MaxOtherParts} {end.Modifier}", nameof(other));
             }
 
-            return new LeanBuildEffect(MaxParts, Modifier.LerpTo(end.Modifier, t));
+            return new LeanBuildEffect(MaxOtherParts, Modifier.LerpTo(end.Modifier, t));
         }
     }
 }

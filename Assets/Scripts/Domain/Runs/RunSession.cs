@@ -50,7 +50,6 @@ namespace TapedLoaded.Domain.Runs
             Loadout = new Loadout(guns);
             Wallet = new Wallet(rules.Economy.StartingScrap);
             Bag = new Bag();
-            Tools = new ToolKit();
             Statistics = new RunStatistics();
             Status = RunStatus.InProgress;
         }
@@ -66,8 +65,6 @@ namespace TapedLoaded.Domain.Runs
         public Wallet Wallet { get; }
 
         public Bag Bag { get; }
-
-        public ToolKit Tools { get; }
 
         public RunStatistics Statistics { get; }
 
@@ -288,17 +285,6 @@ namespace TapedLoaded.Domain.Runs
             return RunActionResult.Success;
         }
 
-        public RunActionResult TryDetachWithScrewdriver(int gunIndex, int partIndex)
-        {
-            if (!Loadout.IsValidIndex(gunIndex)) return RunActionResult.InvalidSelection;
-            Gun gun = Loadout[gunIndex];
-            if (partIndex < 0 || partIndex >= gun.Parts.Count) return RunActionResult.InvalidSelection;
-            if (!Tools.TryUseScrewdriver()) return RunActionResult.NoScrewdriver;
-
-            Bag.Add(gun.DetachAt(partIndex));
-            return RunActionResult.Success;
-        }
-
         public RunActionResult TryScrapFromBag(int bagIndex)
         {
             if (!Bag.IsValidIndex(bagIndex)) return RunActionResult.InvalidSelection;
@@ -327,8 +313,6 @@ namespace TapedLoaded.Domain.Runs
         }
 
         // ───────────────────────── 상점(UC-06) ─────────────────────────
-
-        public int ScrewdriverPrice => Rules.Economy.ScrewdriverPrice(Tools.ScrewdriversPurchased);
 
         public Shop OpenShop()
         {
@@ -361,13 +345,6 @@ namespace TapedLoaded.Domain.Runs
 
             item.MarkSold();
             Bag.Add(item.Part);
-            return RunActionResult.Success;
-        }
-
-        public RunActionResult TryBuyScrewdriver()
-        {
-            if (!Wallet.TrySpend(ScrewdriverPrice)) return RunActionResult.NotEnoughScrap;
-            Tools.AddPurchasedScrewdriver();
             return RunActionResult.Success;
         }
 

@@ -4,7 +4,7 @@ using TapedLoaded.Domain.Runs;
 
 namespace TapedLoaded.App.Flow
 {
-    /// <summary>UC-07 작업대 정비. 스테이지 사이에서 부품을 붙이고, 떼고, 분해하고, 고철로 총을 보강한다.</summary>
+    /// <summary>UC-07 작업대 정비. 스테이지 사이에서 가방 부품을 붙이거나 분해하고, 고철로 총을 보강한다. 붙인 부품은 떼지 않는다.</summary>
     public sealed class WorkbenchState : GameStateBase, IWorkbenchListener
     {
         private readonly string _header;
@@ -21,8 +21,6 @@ namespace TapedLoaded.App.Flow
         public override void Exit() => Views.Workbench.Hide();
 
         public void OnAttachFromBag(int bagIndex, int gunIndex) => Handle(Run.TryAttachFromBag(bagIndex, gunIndex));
-
-        public void OnDetach(int gunIndex, int partIndex) => Handle(Run.TryDetachWithScrewdriver(gunIndex, partIndex));
 
         public void OnScrap(int bagIndex) => Handle(Run.TryScrapFromBag(bagIndex));
 

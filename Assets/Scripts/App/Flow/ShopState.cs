@@ -27,8 +27,6 @@ namespace TapedLoaded.App.Flow
 
         public void OnBuyPart(int itemIndex) => Handle(Run.TryBuyPart(_shop, itemIndex));
 
-        public void OnBuyScrewdriver() => Handle(Run.TryBuyScrewdriver());
-
         public void OnLeave()
         {
             Run.CompleteCurrentStage();

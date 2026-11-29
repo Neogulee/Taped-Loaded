@@ -24,8 +24,8 @@ namespace TapedLoaded.Domain.Shops
     }
 
     /// <summary>
-    /// 고물상 한 번 방문분의 진열대. 부품만 들고 있고, 드라이버 가격은 런 전체 구매 수로 정해지므로
-    /// RunSession이 계산한다(R-15).
+    /// 고물상 한 번 방문분의 진열대. 부품 몇 개(EconomyRules.ShopPartCount)와 팔렸는지만 든다.
+    /// 값 치르기와 가방에 넣기는 RunSession이 한다.
     /// </summary>
     public sealed class Shop
     {

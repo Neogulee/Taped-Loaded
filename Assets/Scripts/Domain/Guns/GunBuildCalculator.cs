@@ -11,7 +11,7 @@ namespace TapedLoaded.Domain.Guns
     /// 빌드 계산 절차를 한곳에 모은 순수 객체(Pure Fabrication).
     /// 1) 기본 스탯과 보강(R-34)을 계산표에 넣고 2) 부품마다 효과를 적용하고 3) 계산한 뒤 4) 무게 페널티를 연사에 곱한다.
     /// 5) 마지막으로 강해지는 탄의 평균 배율(R-31)을 구해 예상 DPS에 넣는다.
-    /// 부품 효과는 같은 총의 부품 수와 꼬리표를 볼 수 있다(R-33). 붙인 순서와 상관없이 총 전체를 센다.
+    /// 부품 효과는 같은 총의 다른 부품 수와 꼬리표를 볼 수 있다(R-33). 붙인 순서와 상관없이 총 전체를 세고, 효과를 적용하는 부품 자신은 뺀다.
     /// </summary>
     public static class GunBuildCalculator
     {
@@ -38,6 +38,7 @@ namespace TapedLoaded.Domain.Guns
             float totalWeight = 0f;
             for (int i = 0; i < parts.Count; i++)
             {
+                sink.Applying = i;
                 parts[i].ApplyTo(sink);
                 totalWeight += parts[i].Weight;
             }
@@ -69,14 +70,17 @@ namespace TapedLoaded.Domain.Guns
                 _parts = parts;
             }
 
-            public int PartCount => _parts.Count;
+            /// <summary>지금 효과를 적용하는 부품의 자리. 다른 부품을 셀 때 이 자리는 뺀다.</summary>
+            public int Applying { get; set; } = -1;
 
-            public int CountTag(PartTag tag)
+            public int OtherPartCount => Applying >= 0 && Applying < _parts.Count ? _parts.Count - 1 : _parts.Count;
+
+            public int CountOtherTag(PartTag tag)
             {
                 int count = 0;
                 for (int i = 0; i < _parts.Count; i++)
                 {
-                    if (_parts[i].HasTag(tag)) count++;
+                    if (i != Applying && _parts[i].HasTag(tag)) count++;
                 }
 
                 return count;

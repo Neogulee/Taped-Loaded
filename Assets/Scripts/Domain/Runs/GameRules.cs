@@ -37,7 +37,6 @@ namespace TapedLoaded.Domain.Runs
     {
         Success,
         NotEnoughScrap,
-        NoScrewdriver,
         InvalidSelection,
         AlreadyResolved,
         SoldOut,

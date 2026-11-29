@@ -21,6 +21,9 @@ namespace TapedLoaded.Domain.Combat
 
         /// <summary>플레이어 탄이 벽에 튕겼다(R-32).</summary>
         WallBounce,
+
+        /// <summary>엘리트가 나왔다(R-36). 값은 최대 체력.</summary>
+        EliteSpawned,
     }
 
     /// <summary>

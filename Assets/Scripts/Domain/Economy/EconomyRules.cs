@@ -3,7 +3,7 @@ using TapedLoaded.Domain.Parts;
 
 namespace TapedLoaded.Domain.Economy
 {
-    /// <summary>고철 경제 규칙(R-12~R-16, R-34). 가격 공식을 한곳에 모아 둔다.</summary>
+    /// <summary>고철 경제 규칙(R-12~R-14, R-16, R-34). 가격 공식을 한곳에 모아 둔다.</summary>
     public sealed class EconomyRules
     {
         public int StartingScrap { get; set; } = 5;
@@ -19,10 +19,6 @@ namespace TapedLoaded.Domain.Economy
 
         public float SellRatio { get; set; } = 1f / 3f;
 
-        public int ScrewdriverBasePrice { get; set; } = 8;
-
-        public int ScrewdriverPriceStep { get; set; } = 6;
-
         /// <summary>총 한 자루의 첫 보강 값(R-34).</summary>
         public int ReinforceBaseCost { get; set; } = 8;
 
@@ -33,7 +29,8 @@ namespace TapedLoaded.Domain.Economy
 
         public int StageClearScrapPerStage { get; set; } = 1;
 
-        public int ShopPartCount { get; set; } = 2;
+        /// <summary>상점에 나오는 부품 수. 드라이버를 뺀 자리까지 부품으로 채웠다.</summary>
+        public int ShopPartCount { get; set; } = 3;
 
         /// <summary>상점 부품은 몇 스테이지 뒤의 상태 분포로 뽑을지(R-18).</summary>
         public int ShopRarityStageBonus { get; set; } = 2;
@@ -43,10 +40,6 @@ namespace TapedLoaded.Domain.Economy
 
         /// <summary>R-13</summary>
         public int SkipReward(int stageIndex) => SkipBaseScrap + SkipScrapPerTwoStages * (MathUtil.Max(0, stageIndex) / 2);
-
-        /// <summary>R-15</summary>
-        public int ScrewdriverPrice(int purchasedSoFar) =>
-            ScrewdriverBasePrice + ScrewdriverPriceStep * MathUtil.Max(0, purchasedSoFar);
 
         /// <summary>R-34: 이 총을 이미 몇 번 보강했는지에 따라 오른다. 8 → 12 → 16 …</summary>
         public int ReinforceCost(int reinforcedSoFar) =>

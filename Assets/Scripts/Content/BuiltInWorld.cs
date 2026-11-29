@@ -78,7 +78,7 @@ namespace TapedLoaded.Content
                     new LootEntry(parts.Fork, 1f),
                     new LootEntry(parts.FrozenPeas, 0.8f),
                     new LootEntry(parts.IcePack, 0.4f),
-                    new LootEntry(parts.DuctTape, 0.3f),
+                    new LootEntry(parts.Glue, 0.3f),
                     new LootEntry(parts.Charcoal, 1f),
                     new LootEntry(parts.PressureWeight, 1f),
                     new LootEntry(parts.BlenderBlade, 0.5f)),
@@ -132,7 +132,7 @@ namespace TapedLoaded.Content
                     new LootEntry(parts.Firecracker, 1f),
                     new LootEntry(parts.Balloon, 1f),
                     new LootEntry(parts.Dice, 1f),
-                    new LootEntry(parts.DuctTape, 1f),
+                    new LootEntry(parts.Glue, 1f),
                     new LootEntry(parts.Magnifier, 1f),
                     new LootEntry(parts.SewingNeedle, 0.8f),
                     new LootEntry(parts.Compass, 0.8f),
@@ -152,7 +152,7 @@ namespace TapedLoaded.Content
         };
 
         public static RoomDefinition CreateShop() =>
-            new RoomDefinition("junk_dealer", "고물상", "부품 몇 개와 드라이버를 팔아요.", RoomKind.Shop,
+            new RoomDefinition("junk_dealer", "고물상", "쓸 만한 부품을 몇 개 팔아요.", RoomKind.Shop,
                 LootTable.Empty, SpawnTable.None);
 
         /// <summary>보스 방 셋. 마지막 스테이지에서 하나가 무작위로 나온다(R-17).</summary>

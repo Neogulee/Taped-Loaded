@@ -42,15 +42,6 @@ namespace TapedLoaded.Domain.Guns
             Invalidate();
         }
 
-        public PartInstance DetachAt(int index)
-        {
-            Guard.InRange(index, _parts.Count, nameof(index));
-            PartInstance part = _parts[index];
-            _parts.RemoveAt(index);
-            Invalidate();
-            return part;
-        }
-
         /// <summary>
         /// 이 부품을 붙였다고 가정한 빌드. 총은 바뀌지 않는다(Version도 그대로).
         /// 보상·가방 화면이 "붙이면 어떻게 되나"를 보여 줄 때 쓴다.

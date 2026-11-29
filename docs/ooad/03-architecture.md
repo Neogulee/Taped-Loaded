@@ -39,7 +39,7 @@ flowchart TB
 |---|---|---|
 | `TapedLoaded.Domain` | 게임 규칙 전부: 스탯 계산, 부품 효과, 무게·열기·고장, 경제, 보상, 상점, 경로, 전투 시뮬레이션 | 게임 규칙이 바뀔 때 |
 | `TapedLoaded.Content` | 기본 부품·총·적·방·희귀도 데이터 | 콘텐츠·밸런스가 바뀔 때 |
-| `TapedLoaded.App` | 화면 흐름(상태 스택), 뷰가 지켜야 할 계약, 도메인 → 화면 모델 변환과 문구 | 화면 구성이나 흐름이 바뀔 때 |
+| `TapedLoaded.App` | 화면 흐름(상태 스택), 뷰가 지켜야 할 계약, 도메인 → 화면 모델 변환과 문구(총 이름 짓기 `GunNamer` 포함, R-35) | 화면 구성이나 흐름이 바뀔 때 |
 | `TapedLoaded.Presentation` | Unity 쪽 구현: 조립, 입력, 스프라이트 렌더링, IMGUI 화면 | 그래픽·UI 기술이 바뀔 때 |
 | `TapedLoaded.Editor` | 프로토타입 씬 생성, URP 에셋 생성·지정 | 에디터 작업 흐름이 바뀔 때 |
 | `TapedLoaded.Tests.EditMode` | 규칙·전투·흐름 테스트 | 위 모두 |
@@ -73,7 +73,7 @@ flowchart LR
 
 화살표는 "왼쪽을 오른쪽이 쓴다"는 뜻이다. 예를 들어 Effects는 Combat을 모르고, Combat이 Effects의 `IHitContext`를 구현한다.
 
-같은 총의 부품 수나 꼬리표를 세는 효과(R-33)는 꼬리표(`PartTag`)를 알아야 해서 Effects가 아니라 Parts에 둔다. 빌드 통로도 `IBuildSink`를 넓힌 `IPartBuildSink`를 Parts에 정의하고 Guns의 `GunBuildCalculator`가 구현한다. 그래서 Effects → Parts 방향이 그대로다.
+같은 총의 다른 부품 수나 꼬리표를 세는 효과(R-33)는 꼬리표(`PartTag`)를 알아야 해서 Effects가 아니라 Parts에 둔다. 빌드 통로도 `IBuildSink`를 넓힌 `IPartBuildSink`를 Parts에 정의하고 Guns의 `GunBuildCalculator`가 구현한다. 그래서 Effects → Parts 방향이 그대로다.
 
 | 패키지 | 주요 타입 |
 |---|---|
@@ -82,7 +82,7 @@ flowchart LR
 | Effects | `IPartEffect`, `IBuildSink`, `IHitTrigger`, `IHitContext`, `ICombatTarget`, `StatEffect`, `OnHit*Effect`, `*Trigger` |
 | Parts | `PartDefinition`, `PartInstance`, `RarityDefinition`, `PartTag`, `PartMinter`, `IPartBuildSink`, `PerTagStatEffect`, `LeanBuildEffect` |
 | Guns | `GunDefinition`, `Gun`, `GunBuild`, `GunBuildCalculator`, `GunRules`, `IWeightPenaltyCurve`, `ShotBoostEstimate` |
-| Inventory | `Loadout`, `Bag`, `ToolKit` |
+| Inventory | `Loadout`, `Bag` |
 | Economy | `Wallet`, `EconomyRules` |
 | Rewards | `RewardOffer`, `OfferGenerator`, `OfferRequest`, `LootTable`, `PartSampler`, `RewardRules` |
 | Shops | `Shop`, `ShopItem` |
@@ -119,6 +119,7 @@ sequenceDiagram
 - **고정 시간 간격**: 전투는 화면 프레임과 무관하게 1/60초씩 진행한다. 같은 시드와 같은 입력이면 결과가 같다.
 - **단방향 데이터**: 세계 → 이벤트·읽기 전용 접근 → 렌더러. 렌더러는 세계를 바꾸지 않는다.
 - **입력 지연 실행**: IMGUI는 한 프레임에 OnGUI를 여러 번(레이아웃·그리기) 부른다. 그 사이에 화면이 바뀌면 레이아웃이 깨지므로, 버튼 결정은 큐에 넣었다가 다음 Update에서 실행한다.
+- **단축키**: 선택지 단축키(숫자·←/→·Enter 등)도 OnGUI의 KeyDown 이벤트로 받아 버튼과 같은 큐에 넣는다. 키를 누르고 있으면 KeyDown이 반복해서 오므로, `ImGuiScreenHost`가 눌려 있는 키를 기억해 두고 새로 눌린 한 번만 화면에 넘긴다(`ConsumeKey`). 창이 포커스를 잃으면 기억을 비운다.
 
 ## 5. 결정성(NFR-02)
 
@@ -130,7 +131,7 @@ flowchart LR
     R -->|스테이지마다 Fork| CR["전투 난수"]
 ```
 
-전투 난수를 따로 떼어 내서(Fork), 전투에서 난수를 몇 번 쓰든 다음 보상·경로 후보는 흔들리지 않는다. 강해지는 탄(R-31)과 벽 튕김(R-32)은 열·발 수·위치로만 정해지고 난수를 쓰지 않으므로, 그런 부품이 없는 판의 결과는 예전과 같다.
+전투 난수를 따로 떼어 내서(Fork), 전투에서 난수를 몇 번 쓰든 다음 보상·경로 후보는 흔들리지 않는다. 강해지는 탄(R-31)과 벽 튕김(R-32)은 열·발 수·위치로만 정해지고 난수를 쓰지 않으므로, 그런 부품이 없는 판의 결과는 예전과 같다. 엘리트(R-36)는 전투 난수로 종류와 자리를 고르므로 버티기 방의 전투는 예전과 달라지지만, 보상·경로 후보는 그대로다.
 
 ## 6. 성능 전략(NFR-01)
 

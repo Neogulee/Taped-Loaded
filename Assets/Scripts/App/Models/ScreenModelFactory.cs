@@ -86,7 +86,6 @@ namespace TapedLoaded.App.Models
                 TotalStages = run.TotalStages,
                 Options = options,
                 Scrap = run.Wallet.Scrap,
-                Screwdrivers = run.Tools.Screwdrivers,
                 BagCount = run.Bag.Count,
                 Guns = CreateGunCards(run),
             };
@@ -151,7 +150,6 @@ namespace TapedLoaded.App.Models
             Bag = CreateBagCards(run),
             BagPreviews = CreateBagPreviews(run),
             Scrap = run.Wallet.Scrap,
-            Screwdrivers = run.Tools.Screwdrivers,
             NextStageNumber = run.StageIndex + 1,
             TotalStages = run.TotalStages,
             Message = message,
@@ -194,14 +192,10 @@ namespace TapedLoaded.App.Models
                 };
             }
 
-            int screwdriverPrice = run.ScrewdriverPrice;
             return new ShopViewModel
             {
                 Items = items,
-                ScrewdriverPrice = screwdriverPrice,
-                CanAffordScrewdriver = run.Wallet.CanAfford(screwdriverPrice),
                 Scrap = run.Wallet.Scrap,
-                Screwdrivers = run.Tools.Screwdrivers,
                 Message = message,
             };
         }
@@ -212,7 +206,6 @@ namespace TapedLoaded.App.Models
             StageNumber = MathUtil.Min(run.StageIndex + 1, run.TotalStages),
             TotalStages = run.TotalStages,
             Scrap = run.Wallet.Scrap,
-            Screwdrivers = run.Tools.Screwdrivers,
         };
 
         /// <summary>R-31: 지금 붙는 열 피해, 남은 과열 뒤 탄, 다음 큰 탄까지 남은 발 수.</summary>
@@ -246,7 +239,7 @@ namespace TapedLoaded.App.Models
                 GunMount mount = world.Guns[i];
                 guns[i] = new GunHudViewModel
                 {
-                    Name = mount.Gun.Definition.DisplayName,
+                    Name = GunNamer.NameOf(mount.Gun),
                     ColorHex = mount.Gun.Definition.ColorHex,
                     HeatRatio = MathUtil.Clamp01(mount.HeatRatio),
                     Overheated = mount.IsOverheated,
@@ -281,7 +274,20 @@ namespace TapedLoaded.App.Models
                 BossActive = boss != null && boss.IsAlive,
                 BossName = boss != null ? boss.Definition.DisplayName : string.Empty,
                 BossHealthRatio = boss != null ? MathUtil.Clamp01(boss.Health / boss.MaxHealth) : 0f,
+                EliteAlive = CountElites(world),
             };
+        }
+
+        private static int CountElites(CombatWorld world)
+        {
+            int count = 0;
+            IReadOnlyList<Enemy> enemies = world.Enemies;
+            for (int i = 0; i < enemies.Count; i++)
+            {
+                if (enemies[i].IsAlive && enemies[i].IsElite) count++;
+            }
+
+            return count;
         }
 
         public ResultViewModel CreateResult(RunSession run)
@@ -301,7 +307,7 @@ namespace TapedLoaded.App.Models
             for (int i = 0; i < Loadout.GunCount; i++)
             {
                 Gun gun = run.Loadout[i];
-                lines.Add($"{gun.Definition.DisplayName}: {DescribeParts(gun)}");
+                lines.Add($"{GunNamer.NameOf(gun)}: {DescribeParts(gun)}");
             }
 
             return new ResultViewModel

@@ -94,8 +94,6 @@ namespace TapedLoaded.App.Models
 
         public int Scrap { get; set; }
 
-        public int Screwdrivers { get; set; }
-
         public int BagCount { get; set; }
 
         public GunCardViewModel[] Guns { get; set; } = Array.Empty<GunCardViewModel>();
@@ -107,6 +105,9 @@ namespace TapedLoaded.App.Models
         public int GunIndex { get; set; }
 
         public string GunName { get; set; } = string.Empty;
+
+        /// <summary>붙이면 이름이 바뀌는 경우의 새 이름(R-35). 예) "노란 산탄총". 그대로면 빈 문자열.</summary>
+        public string NewName { get; set; } = string.Empty;
 
         public string ColorHex { get; set; } = "#FFFFFF";
 
@@ -187,8 +188,6 @@ namespace TapedLoaded.App.Models
 
         public int Scrap { get; set; }
 
-        public int Screwdrivers { get; set; }
-
         public int NextStageNumber { get; set; }
 
         public int TotalStages { get; set; }
@@ -214,13 +213,7 @@ namespace TapedLoaded.App.Models
     {
         public ShopItemViewModel[] Items { get; set; } = Array.Empty<ShopItemViewModel>();
 
-        public int ScrewdriverPrice { get; set; }
-
-        public bool CanAffordScrewdriver { get; set; }
-
         public int Scrap { get; set; }
-
-        public int Screwdrivers { get; set; }
 
         public string Message { get; set; }
     }
@@ -281,6 +274,9 @@ namespace TapedLoaded.App.Models
         public string BossName { get; set; } = string.Empty;
 
         public float BossHealthRatio { get; set; }
+
+        /// <summary>살아 있는 엘리트 수(R-36). 0이 아니면 HUD가 알린다.</summary>
+        public int EliteAlive { get; set; }
     }
 
     /// <summary>UC-10 총 정보 화면. 총마다 전체 스탯과 붙은 부품을 담는다.</summary>
@@ -294,7 +290,6 @@ namespace TapedLoaded.App.Models
 
         public int Scrap { get; set; }
 
-        public int Screwdrivers { get; set; }
     }
 
     public sealed class ResultViewModel

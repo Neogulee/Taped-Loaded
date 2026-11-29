@@ -8,7 +8,7 @@ using TapedLoaded.Domain.Map;
 
 namespace TapedLoaded.Tests
 {
-    /// <summary>R-29 방의 벽, R-30 적 행동과 적 탄.</summary>
+    /// <summary>R-29 방의 벽, R-30 적 행동과 적 탄, R-36 엘리트.</summary>
     public sealed class EnemyBehaviorTests
     {
         private readonly GunRules _gunRules = new GunRules();
@@ -186,6 +186,66 @@ namespace TapedLoaded.Tests
                     Assert.IsTrue(world.Arena.Contains(enemy.Position, enemy.Radius - 1e-3f), definition.Id);
                 }
             }
+        }
+
+        [Test]
+        public void Elites_ComeAtTheirTimes_BiggerTougherAndRicher()
+        {
+            // R-36: 10초 버티기 → 3.5초, 7초에 하나씩. 체력 ×6, 크기 ×1.4, 몸통 피해 ×1.5, 잡동사니 ×6.
+            EnemyDefinition robot = TestData.Enemy(health: 10f, radius: 0.5f, contactDamage: 4f, junk: 2);
+            var spawns = new SpawnTable(new[] { new SpawnEntry(robot, 1f) }, 999f, 1, 1);
+            var setup = new CombatSetup(TestData.Loadout(_gunRules), spawns, StageGoal.Survive(10f), 0, TestData.QuietCombatRules(), _gunRules);
+            var world = new CombatWorld(setup, new SplitMix64Random(9));
+
+            TestData.StepFor(world, 3.3f);
+            Assert.AreEqual(0, Elites(world).Count, "아직 때가 아니다");
+            Assert.Greater(world.Enemies.Count, 0, "평범한 적은 나와 있다");
+
+            bool announced = false;
+            for (int i = 0; i < 30 && Elites(world).Count == 0; i++)
+            {
+                world.Step(TestData.Step, new CombatInput(Vec2.Zero));
+                foreach (CombatEvent e in world.Events) announced |= e.Type == CombatEventType.EliteSpawned;
+            }
+
+            List<Enemy> elites = Elites(world);
+            Assert.AreEqual(1, elites.Count);
+            Assert.IsTrue(announced, "나올 때 화면에 알린다");
+            Enemy elite = elites[0];
+            Assert.AreEqual(60f, elite.MaxHealth, 1e-3f);
+            Assert.AreEqual(60f, elite.Health, 1e-3f);
+            Assert.AreEqual(0.7f, elite.Radius, 1e-4f);
+            Assert.AreEqual(6f, elite.ContactDamage, 1e-4f);
+            Assert.AreEqual(12, elite.JunkValue);
+            Assert.IsTrue(world.Arena.Contains(elite.Position, elite.Radius - 1e-3f));
+
+            TestData.StepFor(world, 3.6f);
+            Assert.AreEqual(2, Elites(world).Count, "7초에 하나 더");
+        }
+
+        [Test]
+        public void Elites_DoNotComeInBossRooms()
+        {
+            EnemyDefinition robot = TestData.Enemy(health: 10f);
+            var boss = new EnemyDefinition("boss", "보스", "#FFFFFF", 1e6f, 0f, 1f, 0f, 1, isBoss: true);
+            var spawns = new SpawnTable(new[] { new SpawnEntry(robot, 1f) }, 999f, 1, 1);
+            var setup = new CombatSetup(TestData.Loadout(_gunRules), spawns, StageGoal.DefeatBoss(boss), 0, TestData.QuietCombatRules(), _gunRules);
+            var world = new CombatWorld(setup, new SplitMix64Random(9));
+
+            TestData.StepFor(world, 40f);
+
+            Assert.AreEqual(0, Elites(world).Count);
+        }
+
+        private static List<Enemy> Elites(CombatWorld world)
+        {
+            var elites = new List<Enemy>();
+            foreach (Enemy enemy in world.Enemies)
+            {
+                if (enemy.IsAlive && enemy.IsElite) elites.Add(enemy);
+            }
+
+            return elites;
         }
 
         private CombatWorld World(CombatRules rules = null, ulong seed = 7) =>

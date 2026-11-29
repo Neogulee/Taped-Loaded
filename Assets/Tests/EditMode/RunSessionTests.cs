@@ -103,25 +103,6 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
-        public void Detach_RequiresScrewdriver_AndMovesPartToBag()
-        {
-            RunSession run = NewRun(100);
-            run.AddJunk(8);
-            RewardOffer offer = run.CreateRewardOffer();
-            PartInstance part = offer.Options[0];
-            run.TakeRewardToGun(offer, 0, 0);
-
-            Assert.AreEqual(RunActionResult.NoScrewdriver, run.TryDetachWithScrewdriver(0, 0));
-            Assert.AreEqual(RunActionResult.Success, run.TryBuyScrewdriver());
-            Assert.AreEqual(1, run.Tools.Screwdrivers);
-
-            Assert.AreEqual(RunActionResult.Success, run.TryDetachWithScrewdriver(0, 0));
-            Assert.AreEqual(0, run.Tools.Screwdrivers);
-            Assert.IsFalse(run.Loadout[0].Contains(part));
-            Assert.IsTrue(run.Bag.Contains(part));
-        }
-
-        [Test]
         public void ScrapFromBag_PaysSellValue()
         {
             RunSession run = NewRun(0);
@@ -186,17 +167,6 @@ namespace TapedLoaded.Tests
             Assert.AreEqual(2, run.Loadout[0].Reinforcements, "돈이 모자라면 그대로");
             Assert.AreEqual(10, run.Wallet.Scrap);
             Assert.AreEqual(RunActionResult.InvalidSelection, run.TryReinforce(3));
-        }
-
-        [Test]
-        public void ScrewdriverPrice_RisesWithEachPurchase()
-        {
-            RunSession run = NewRun(100);
-
-            Assert.AreEqual(8, run.ScrewdriverPrice);
-            run.TryBuyScrewdriver();
-            Assert.AreEqual(14, run.ScrewdriverPrice);
-            Assert.AreEqual(100 - 8, run.Wallet.Scrap);
         }
 
         [Test]

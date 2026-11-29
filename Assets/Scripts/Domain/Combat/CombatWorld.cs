@@ -52,6 +52,8 @@ namespace TapedLoaded.Domain.Combat
 
         private int _nextEnemyId = 1;
         private Enemy _boss;
+        private readonly float[] _eliteTimes;
+        private int _nextElite;
 
         public CombatWorld(CombatSetup setup, IRandom random)
         {
@@ -67,6 +69,7 @@ namespace TapedLoaded.Domain.Combat
                 ? setup.Goal.SurviveSeconds
                 : _rules.OpenEndedRampSeconds;
             _waves = new WaveDirector(setup.Spawns, _rules, setup.StageIndex, rampSeconds);
+            _eliteTimes = EliteTimesFor(setup, _rules);
 
             Player = new PlayerAvatar(_rules.PlayerMaxHealth, _rules.PlayerMoveSpeed, _rules.PlayerRadius);
 
@@ -167,6 +170,7 @@ namespace TapedLoaded.Domain.Combat
             Elapsed += deltaTime;
             MovePlayer(deltaTime, input.Move);
             SpawnWave(deltaTime);
+            SpawnElites();
             RebuildGrid();
             UpdateGuns(deltaTime);
             UpdateProjectiles(deltaTime);
@@ -207,6 +211,39 @@ namespace TapedLoaded.Domain.Combat
             for (int i = 0; i < _spawnBuffer.Count; i++)
             {
                 SpawnEnemy(_spawnBuffer[i], PickSpawnPoint(_spawnBuffer[i].Radius));
+            }
+        }
+
+        /// <summary>
+        /// R-36: 버티기 방에서만, 버틸 시간의 정해진 비율마다 엘리트가 하나씩 나온다. 보스 방과 적이 없는 방에는 없다.
+        /// </summary>
+        private static float[] EliteTimesFor(CombatSetup setup, CombatRules rules)
+        {
+            float[] fractions = rules.EliteSpawnFractions;
+            if (setup.Goal.Kind != StageGoalKind.Survive || setup.Spawns == null || setup.Spawns.IsEmpty || fractions == null)
+            {
+                return Array.Empty<float>();
+            }
+
+            var times = new float[fractions.Length];
+            for (int i = 0; i < times.Length; i++) times[i] = MathUtil.Clamp01(fractions[i]) * setup.Goal.SurviveSeconds;
+            Array.Sort(times);
+            return times;
+        }
+
+        /// <summary>때가 된 엘리트를 내보낸다. 방의 적 하나를 골라 크고 단단하게 만든다. 살아 있는 적 상한과 상관없이 나온다.</summary>
+        private void SpawnElites()
+        {
+            while (_nextElite < _eliteTimes.Length && Elapsed >= _eliteTimes[_nextElite])
+            {
+                _nextElite++;
+                EnemyDefinition definition = _setup.Spawns.Pick(_random);
+                if (definition == null || definition.IsBoss) continue;
+
+                Enemy elite = SpawnEnemy(definition, PickSpawnPoint(definition.Radius * _rules.EliteRadiusMultiplier));
+                elite.MakeElite(_rules.EliteHealthMultiplier, _rules.EliteRadiusMultiplier, _rules.EliteContactDamageMultiplier, _rules.EliteJunkMultiplier);
+                elite.Position = Arena.Clamp(elite.Position, elite.Radius);
+                _events.Add(CombatEvent.At(CombatEventType.EliteSpawned, elite.Position, elite.MaxHealth));
             }
         }
 
@@ -487,8 +524,8 @@ namespace TapedLoaded.Domain.Combat
         {
             Kills++;
             if (enemy == _boss) BossDefeated = true;
-            _events.Add(CombatEvent.At(CombatEventType.EnemyKilled, enemy.Position, enemy.Definition.JunkValue));
-            DropPickup(enemy.Position, enemy.Definition.JunkValue);
+            _events.Add(CombatEvent.At(CombatEventType.EnemyKilled, enemy.Position, enemy.JunkValue));
+            DropPickup(enemy.Position, enemy.JunkValue);
         }
 
         // ───────────────────────── 적 ─────────────────────────
@@ -524,7 +561,7 @@ namespace TapedLoaded.Domain.Combat
                 float contact = Player.Radius + enemy.Radius;
                 if (Vec2.DistanceSquared(Player.Position, enemy.Position) <= contact * contact)
                 {
-                    HurtPlayer(enemy.Definition.ContactDamage);
+                    HurtPlayer(enemy.ContactDamage);
                 }
             }
 

@@ -29,14 +29,6 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
-        public void ScrewdriverPrice_Escalates()
-        {
-            Assert.AreEqual(8, _rules.ScrewdriverPrice(0));
-            Assert.AreEqual(14, _rules.ScrewdriverPrice(1));
-            Assert.AreEqual(20, _rules.ScrewdriverPrice(2));
-        }
-
-        [Test]
         public void ReinforceCost_RisesWithEachReinforcementOfTheSameGun()
         {
             // R-34

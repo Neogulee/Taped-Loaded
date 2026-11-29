@@ -79,8 +79,6 @@ namespace TapedLoaded.App.Views
     {
         void OnAttachFromBag(int bagIndex, int gunIndex);
 
-        void OnDetach(int gunIndex, int partIndex);
-
         void OnScrap(int bagIndex);
 
         /// <summary>고철로 이 총의 적재 한도를 늘린다(R-34).</summary>
@@ -99,8 +97,6 @@ namespace TapedLoaded.App.Views
     public interface IShopListener
     {
         void OnBuyPart(int itemIndex);
-
-        void OnBuyScrewdriver();
 
         void OnLeave();
     }

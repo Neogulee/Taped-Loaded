@@ -7,33 +7,36 @@ namespace TapedLoaded.Content
     /// <summary>
     /// 시작 총 3자루. 색과 이름만 다르고 성능은 완전히 똑같은 고물총이다(v0.2).
     /// 총마다 성격을 미리 정해 두면(저격총·기관총·샷건) 부품마다 "맞는 총"이 정해져서 어디에 붙일지 고민할 게 없었다.
-    /// 그래서 총의 성격은 붙인 부품이 만든다. 한 자루 DPS 21.6, 세 자루 합쳐 65쯤으로 일부러 약하게 시작한다.
-    /// 열은 초당 16.2 대 냉각 20이라 여유가 3.8뿐이어서, 열 부품을 두어 개 붙이면 과열이 시작된다.
+    /// 그래서 총의 성격은 붙인 부품이 만든다. 이름도 부품을 따라 바뀐다(R-35: 노란 고물총 → 노란 산탄총).
+    /// 연사는 초당 1.2발로 느리게 시작해서 연사 부품이 체감되게 했다. 대신 한 발이 18이라 한 자루 DPS는 21.6 그대로다.
+    /// 열도 초당 16.2(발당 13.5) 대 냉각 20으로 그대로라 여유가 3.8뿐이어서, 열 부품을 두어 개 붙이면 과열이 시작된다.
     /// </summary>
     public static class BuiltInGuns
     {
         public static IReadOnlyList<GunDefinition> CreateStartingGuns() => new[]
         {
-            JunkGun("junk_gun_yellow", "노란 고물총", "#F2C94C"),
-            JunkGun("junk_gun_blue", "파란 고물총", "#56CCF2"),
-            JunkGun("junk_gun_red", "빨간 고물총", "#EB5757"),
+            JunkGun("junk_gun_yellow", "노란", "#F2C94C"),
+            JunkGun("junk_gun_blue", "파란", "#56CCF2"),
+            JunkGun("junk_gun_red", "빨간", "#EB5757"),
         };
 
-        public static GunDefinition JunkGun(string id, string name, string colorHex) => new GunDefinition(id, name, colorHex,
+        /// <param name="color">이름 앞부분. 부품이 없으면 "노란 고물총"이다.</param>
+        public static GunDefinition JunkGun(string id, string color, string colorHex) => new GunDefinition(id, color + " 고물총", colorHex,
             new Dictionary<GunStat, float>
             {
-                { GunStat.Damage, 12f },
-                { GunStat.FireRate, 1.8f },
+                { GunStat.Damage, 18f },
+                { GunStat.FireRate, 1.2f },
                 { GunStat.ProjectileCount, 1f },
                 { GunStat.PatternSpread, 0f },
                 { GunStat.Inaccuracy, 3f },
                 { GunStat.ProjectileSpeed, 18f },
                 { GunStat.Range, 10f },
                 { GunStat.ProjectileRadius, 0.13f },
-                { GunStat.HeatPerShot, 9f },
+                { GunStat.HeatPerShot, 13.5f },
                 { GunStat.HeatCapacity, 100f },
                 { GunStat.CoolingRate, 20f },
                 { GunStat.WeightCapacity, 5f },
-            });
+            },
+            color);
     }
 }

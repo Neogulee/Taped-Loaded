@@ -15,7 +15,6 @@ classDiagram
         +int Reinforcements
         +GunBuild Build
         +Attach(PartInstance)
-        +DetachAt(int) PartInstance
         +Reinforce()
     }
     class GunBuildCalculator {
@@ -110,15 +109,15 @@ classDiagram
     }
     class IPartBuildSink {
         <<interface>>
-        +int PartCount
-        +CountTag(PartTag) int
+        +int OtherPartCount
+        +CountOtherTag(PartTag) int
     }
     class PerTagStatEffect {
         +PartTag Tag
         +StatModifier PerPart
     }
     class LeanBuildEffect {
-        +int MaxParts
+        +int MaxOtherParts
         +StatModifier Modifier
     }
     class StatEffect
@@ -163,8 +162,8 @@ classDiagram
     IRollableEffect <|.. PerTagStatEffect
     IRollableEffect <|.. LeanBuildEffect
     IBuildSink <|-- IPartBuildSink
-    PerTagStatEffect ..> IPartBuildSink : 꼬리표를 센다
-    LeanBuildEffect ..> IPartBuildSink : 부품 수를 본다
+    PerTagStatEffect ..> IPartBuildSink : 다른 부품의 꼬리표를 센다
+    LeanBuildEffect ..> IPartBuildSink : 다른 부품 수를 본다
     IWeightPenaltyCurve <|.. QuadraticOverloadPenalty
 ```
 
@@ -182,7 +181,8 @@ classDiagram
 - **범위 표시는 App이 한다.** 카드의 "피해 +27% [20~35%]"는 `PartTextFormatter`가 효과 종류별로 등록한 범위 설명기로 만든다. 굴린 값과 정의의 범위를 그대로 보여 준다.
 - **강해지는 탄은 크기는 스탯, 차례는 사격 상태(R-31).** "열 가득일 때 +80%", "과열 뒤 탄 +175%", "큰 탄 +140%"는 `GunStat`이라서 부품이 다른 스탯처럼 더하고, 범위 굴림·한도·미리보기를 그대로 탄다. 지금 열이 얼마인지, 과열 뒤 탄이 몇 발 남았는지, 몇 번째 발인지는 전투 중에만 있는 상태라 `GunMount`가 든다(아래 2절). 빌드는 정적인 값만 안다.
 - **평균 강화 배율은 열 흐름을 발 단위로 센다.** `ShotBoostEstimate`는 `GunMount`와 같은 열 규칙(발당 열기, 냉각, 과열·회복 비율, 과열 중 냉각 배율)으로 "식은 총으로 30초 계속 쏠 때"를 식으로 푼다. 시뮬레이션을 돌리지 않으므로 미리보기를 여러 개 만들어도 싸다. 대신 식이 실제와 어긋나지 않게 `SpecialPartTests.HeatBonusEstimate_MatchesFiringTheMountFor30Seconds`가 진짜 `GunMount`를 1/60초로 돌린 평균과 5% 안에서 맞는지 본다. 과열시키는 발이 딱 떨어지지 않아 평균 반 발 늦게 오는 것까지 넣었다.
-- **같은 총의 부품을 보는 효과는 넓힌 통로를 쓴다(R-33).** `PerTagStatEffect`·`LeanBuildEffect`는 `IBuildSink`가 `IPartBuildSink`이면 부품 수·꼬리표를 세고, 아니면 아무것도 하지 않는다. 계산기는 부품 목록 전체를 보고 세므로 붙인 순서가 결과를 바꾸지 않는다. 기존 효과와 `IBuildSink`는 바뀌지 않았다(OCP, ISP).
+- **같은 총의 부품을 보는 효과는 넓힌 통로를 쓴다(R-33).** `PerTagStatEffect`·`LeanBuildEffect`는 `IBuildSink`가 `IPartBuildSink`이면 다른 부품 수·꼬리표를 세고, 아니면 아무것도 하지 않는다. 계산기는 부품마다 효과를 적용하기 전에 지금 몇 번째 부품인지(`Applying`)를 통로에 적어 두고, 통로는 그 자리만 빼고 부품 목록 전체를 센다. 그래서 자기 자신은 세지 않고, 같은 부품 둘은 서로를 세고, 붙인 순서는 결과를 바꾸지 않는다. 기존 효과와 `IBuildSink`는 바뀌지 않았다(OCP, ISP).
+- **붙인 부품은 떼지 않는다(v0.2).** 드라이버(`ToolKit`), `Gun.DetachAt`, `RunSession`의 떼기·드라이버 사기, 결과값 `NoScrewdriver`를 모두 지웠다. 고장처럼 데이터로 끌 수 있는 엔진 규칙(2절)과 달리 떼기는 화면·결제·불변식(I-04)에 걸친 플레이어 행동이라, 남겨 두면 지킬 코드만 늘어난다. 다시 넣는다면 3절의 원칙대로 결제와 변경을 한 번에 하는 `RunSession` 메서드 하나로 넣는다.
 - **보강은 계산표의 기본값 쪽이다(R-34).** `Gun.Reinforcements`만큼 적재 한도 고정값을 부품보다 먼저 넣는다. 횟수는 총이 들고, 값 치르기는 `RunSession`이 한다(3절). 보강하면 `Version`이 올라 빌드를 새로 받는다.
 
 ## 2. 전투
@@ -249,6 +249,11 @@ classDiagram
         +Vec2 Heading
         +TelegraphKind TelegraphKind
         +float Telegraph
+        +bool IsElite
+        +float Radius
+        +float ContactDamage
+        +int JunkValue
+        ~MakeElite(체력, 크기, 몸통 피해, 잡동사니 배율)
     }
     class EnemyDefinition {
         +IEnemyBehavior Behavior
@@ -343,6 +348,7 @@ classDiagram
 - **치명타는 쏠 때 정한다.** 맞을 때 굴리면 관통·튕김 탄이 적마다 다르게 굴려져 설명하기 어렵다. 쏠 때 정하면 "이 탄은 치명타"라는 한 문장으로 끝나고, 폭발·연쇄·화상도 커진 피해를 그대로 이어받는다(R-23). 확률이 0이면 난수를 쓰지 않는다.
 - **강해지는 탄도 쏠 때 정한다(R-31).** `CombatWorld`는 쏘기 직전에 `GunMount.NextShotBoost`로 이번 발의 배율을 묻고, 한 번에 나가는 탄 모두에 곱한 뒤 `RegisterShot`으로 열과 발 수를 올린다. 묻는 쪽은 상태를 바꾸지 않아서 순서가 헷갈리지 않는다. 배율을 아는 건 열·과열 뒤 탄·발 수를 가진 `GunMount`뿐이다(Information Expert). 강해진 탄은 `Projectile.IsEmpowered`로 표시만 하고, 크고 밝게 그리는 건 프레젠테이션이 한다.
 - **벽 튕김은 탄을 옮기는 자리에서(R-32).** 빠른 탄을 잘게 나눠 옮기는 그 루프에서 벽을 넘은 순간 접어 넣는다. 그래서 튕긴 직후의 같은 조각에서 바로 충돌을 본다. 튕기면 `CombatEventType.WallBounce`를 남겨 화면이 작은 고리를 그린다.
+- **엘리트는 새 적 종류가 아니라 같은 적의 강화판이다(R-36).** `CombatWorld`가 방 등장표에서 뽑은 적을 `Enemy.MakeElite`로 키운다. 그래서 행동(`IEnemyBehavior`)을 그대로 쓰고, 적 종류를 엘리트용으로 하나씩 더 만들 필요가 없다. 크기·몸통 피해·잡동사니 양은 종류에서 바로 읽던 값이었는데, 개체마다 달라질 수 있게 `Enemy`가 등장할 때 복사해 들고 있게 바꿨다. 언제 나올지는 `CombatRules.EliteSpawnFractions`로 세계를 만들 때 시각표를 정해 두고 매 스텝 확인한다(6.3절). `MakeElite`가 `internal`이라 다른 어셈블리는 적을 마음대로 키울 수 없다.
 
 ## 3. 런(집합 루트)과 경제
 
@@ -354,7 +360,6 @@ classDiagram
         +Loadout Loadout
         +Wallet Wallet
         +Bag Bag
-        +ToolKit Tools
         +int StageIndex
         +int PendingRewards
         +GetRouteOptions() IReadOnlyList~StageNode~
@@ -365,13 +370,12 @@ classDiagram
         +TryReroll(RewardOffer) RunActionResult
         +TakeRewardToGun(offer, int, int) RunActionResult
         +SkipReward(RewardOffer) RunActionResult
-        +TryDetachWithScrewdriver(int, int) RunActionResult
+        +TryAttachFromBag(int, int) RunActionResult
         +TryScrapFromBag(int) RunActionResult
         +ReinforceCostOf(int) int
         +TryReinforce(int) RunActionResult
         +OpenShop() Shop
         +TryBuyPart(Shop, int) RunActionResult
-        +TryBuyScrewdriver() RunActionResult
         +CompleteCurrentStage() int
     }
     class Loadout {
@@ -390,7 +394,7 @@ classDiagram
     }
     class EconomyRules {
         +RerollCost(int) int
-        +ScrewdriverPrice(int) int
+        +int ShopPartCount
         +ReinforceCost(int) int
         +PriceOf(PartInstance) int
         +SellValueOf(PartInstance) int
@@ -404,7 +408,6 @@ classDiagram
     RunSession *-- Loadout
     RunSession *-- Wallet
     RunSession *-- Bag
-    RunSession *-- ToolKit
     RunSession --> IContentCatalog
     RunSession ..> OfferGenerator
     RunSession ..> RouteGenerator
@@ -416,9 +419,9 @@ classDiagram
 
 **설계 결정**
 
-- **결제와 상태 변경을 한곳에서.** 리롤은 "고철 차감 + 후보 교체", 떼기는 "드라이버 소모 + 총에서 빼기 + 가방에 넣기"처럼 여러 객체를 함께 바꾼다. 이런 행동은 모두 `RunSession`을 거치게 해서 불변식(I-01~I-05)을 지킨다. `RewardOffer`의 상태 변경 메서드가 `internal`인 이유다. 다른 어셈블리는 결제를 건너뛸 수 없다.
-- **실패는 예외가 아니라 결과값.** 고철 부족, 드라이버 없음처럼 플레이어가 충분히 할 수 있는 실수는 `RunActionResult`로 돌려준다. 예외는 계약 위반(잘못된 인덱스로 내부 메서드 호출 등)에만 쓴다.
-- **가격 공식은 `EconomyRules`에만.** 리롤·드라이버·판매가·보강 공식이 흩어지지 않게 했다(Information Expert).
+- **결제와 상태 변경을 한곳에서.** 리롤은 "고철 차감 + 후보 교체", 상점 구매는 "고철 차감 + 팔림 표시 + 가방에 넣기"처럼 여러 객체를 함께 바꾼다. 이런 행동은 모두 `RunSession`을 거치게 해서 불변식(I-01~I-03, I-05)을 지킨다. `RewardOffer`의 상태 변경 메서드가 `internal`인 이유다. 다른 어셈블리는 결제를 건너뛸 수 없다.
+- **실패는 예외가 아니라 결과값.** 고철 부족, 이미 팔린 상품처럼 플레이어가 충분히 할 수 있는 실수는 `RunActionResult`로 돌려준다. 예외는 계약 위반(잘못된 인덱스로 내부 메서드 호출 등)에만 쓴다.
+- **가격 공식은 `EconomyRules`에만.** 리롤·부품 가격·판매가·보강 공식과 상점 부품 수가 흩어지지 않게 했다(Information Expert).
 - **보강도 결제와 변경을 한 번에(R-34).** `RunSession.TryReinforce`가 값(그 총의 보강 횟수로 정해짐)을 치르고 `Gun.Reinforce`를 부른다. 고철이 모자라면 아무것도 바꾸지 않고 `NotEnoughScrap`을 돌려준다.
 
 ## 4. 애플리케이션 계층
@@ -508,11 +511,13 @@ classDiagram
 - **화면별로 인터페이스를 나눈다(ISP).** 보상 뷰는 보상 화면에 필요한 것만 안다.
 - **미리보기는 도메인이 계산하고, 문구는 App이 만든다.** `Gun.PreviewWith(part)`는 총을 바꾸지 않고 "붙였다고 가정한 빌드"를 돌려준다(Information Expert, 부작용 없음). `GunTextFormatter.CreatePreview`가 전후를 비교해 "DPS 25 → 31 (+24%)", "열: 28초 뒤 과열 → 3초 뒤 과열" 같은 문구로 만든다. 열은 열 수지(+3.6/초) 대신 과열까지 걸리는 시간으로 쓴다(R-05). 줄마다 나아짐·나빠짐·그대로를 함께 넘겨서 뷰가 색만 고르게 한다(그대로인 줄은 흐리게). 보상 화면과 작업대 가방은 이 미리보기를 붙이기 버튼에 그대로 담아서, 숫자를 보고 바로 누르게 한다. 상점은 같은 미리보기를 보기만 하는 칸으로 보여 준다(산 부품은 가방으로 가고 작업대에서 붙인다). 미리보기를 만드는 코드는 셋이 같은 `ScreenModelFactory.CreatePreviews` 하나다.
 - **적중 효과 이름도 등록식이다.** 총 카드는 "적중 효과: 폭발 ×2 · 화상"처럼 이름을 쓴다. `GunTextFormatter.RegisterTrigger<T>(이름)`으로 종류별 이름을 등록하므로 새 적중 효과가 생겨도 문구 코드를 고치지 않는다.
+- **단축키도 뷰의 일이다.** 숫자·←/→·Enter 같은 단축키는 IMGUI 화면이 읽어서 버튼을 누른 것과 똑같은 리스너 호출로 바꾼다. 그래서 상태 객체와 리스너는 키보드를 모르고, 흐름 테스트도 그대로다. 키를 누르고 있어도 한 번만 받는 처리는 `ImGuiScreenHost.ConsumeKey`가 맡는다(03-architecture 4절). 버튼 글자에 단축키를 적어("여기에 붙이기 [2]") 따로 설명하지 않아도 알게 한다.
+- **총 이름은 App이 짓는다(R-35).** `GunNamer`가 `GunDefinition.NamePrefix`(색)와 붙은 부품의 꼬리표로 "노란 산탄총"을 만든다. 이름은 화면 문구라서 `Gun`은 자기 이름이 바뀌는 줄 모른다. 꼬리표 → 총 종류 이름은 `UiText.GunNoun` 한곳에 있다. 미리보기는 `GunNamer.NameWith(총, 부품)`으로 붙인 뒤의 이름을 구해 달라질 때만 `GunPreviewViewModel.NewName`에 담는다. HUD·작업대·상점·총 정보·결과 화면이 모두 같은 함수를 써서 이름이 화면마다 어긋나지 않는다.
 - **고른 카드는 뷰의 상태다.** 카드를 고르는 건 결정이 아니라 둘러보기라서 리스너로 알리지 않는다. 결정(어느 총에 붙임·가방·리롤·건너뛰기·분해·사기)만 리스너로 간다. 작업대는 고른 카드를 부품 번호로 기억해서, 붙이거나 분해해 그 카드가 빠지면 그 자리(끝이었으면 마지막) 카드로 옮겨 간다.
 - **총 정보는 아무 상태 위에나 얹는다(R-27).** 키 입력은 `GameFlow.Tick`이 상태보다 먼저 확인해서 `GunInfoState`를 넣거나 뺀다. 그래서 전투·보상·작업대·상점·방 고르기가 각자 키를 처리할 필요가 없다. 떠 있는 동안 아래 상태는 `Tick`을 받지 않으므로 전투를 멈추는 코드도 따로 없다. 총 정보는 런을 읽기만 한다.
 - **문구는 App에서 만든다.** 도메인에는 화면 문구가 없다(부품 이름 같은 콘텐츠 데이터만 있다). 효과 설명은 `PartTextFormatter`가 효과 타입별 설명기를 등록받아 만든다. 새 효과는 `Register`로 설명기만 추가하면 된다.
 - **규칙 숫자가 든 문구는 규칙에서 읽는다.** "과열이 풀리면 다음 3발", "4발마다 큰 탄"의 숫자는 `GunRules`에서 온다. `GameFlow`가 런 규칙을 `ScreenModelFactory`에 넘기고, 거기서 `PartTextFormatter`가 받는다. 규칙을 바꾸면 문구도 따라 바뀐다.
-- **부품 조건은 총 카드가 풀어 쓴다(R-33).** 총 카드는 "멀티탭: 전기 부품 2개 → 피해 +20%", "고무 패킹 꺼짐: 부품 4개 (켜지려면 3개 이하)"처럼 지금 상태를 적고, 미리보기는 붙이면 꺼지는 부품을 맨 앞에 "고무 패킹 꺼짐"으로 적는다. DPS가 왜 떨어지는지 숫자만으로는 안 보이기 때문이다. 강해지는 탄도 최대치와 평균을 같이 적는다. 식은 총이라 안 붙으면 카드와 미리보기 모두 그 이유("식은 총이라 0", "과열 안 돼서 0")를 쓴다. 미리보기 DPS가 그대로인 까닭이 바로 보여야 하기 때문이다.
+- **부품 조건은 총 카드가 풀어 쓴다(R-33).** 총 카드는 "멀티탭: 다른 전기 부품 2개 → 피해 +28%", "고무 패킹 꺼짐: 다른 부품 3개 (켜지려면 2개 이하)"처럼 지금 상태를 적고, 미리보기는 붙이면 꺼지는 부품을 맨 앞에 "고무 패킹 꺼짐"으로, 붙이는 부품이 처음부터 꺼져 있으면 "고무 패킹 안 켜짐 (다른 부품 3개)"으로 적는다. 셀 때 자기 자신을 빼므로 카드에 "자기 포함" 같은 단서가 필요 없다. DPS가 왜 떨어지는지 숫자만으로는 안 보이기 때문이다. 강해지는 탄도 최대치와 평균을 같이 적는다. 식은 총이라 안 붙으면 카드와 미리보기 모두 그 이유("식은 총이라 0", "과열 안 돼서 0")를 쓴다. 미리보기 DPS가 그대로인 까닭이 바로 보여야 하기 때문이다.
 
 ## 5. 화면 상태 기계
 
@@ -571,7 +576,7 @@ sequenceDiagram
     RS->>V: Show(모델, this)
     P->>V: 두 번째 카드 고르기
     Note over V: 고른 카드는 뷰의 상태. 도메인은 모른다.<br/>총 3칸에 그 카드의 미리보기가 보인다
-    P->>V: "파란 고물총" 칸 누르기
+    P->>V: "파란 고물총" 칸 누르기(또는 2 키)
     V->>RS: OnTakeToGun(1, 1) (다음 Update에서)
     RS->>R: TakeRewardToGun(offer, 1, 1)
     R->>O: Take(1)
@@ -609,32 +614,34 @@ sequenceDiagram
 
 탄 하나가 같은 적을 두 번 맞히지 않도록 탄마다 최근에 맞힌 적 8마리를 기억한다(`Projectile`의 링 버퍼).
 
-### 6.3 UC-07 드라이버로 떼기
+### 6.3 엘리트 등장(R-36)
 
 ```mermaid
 sequenceDiagram
-    actor P as 플레이어
-    participant WS as WorkbenchState
-    participant R as RunSession
-    participant T as ToolKit
-    participant G as Gun
-    participant B as Bag
-    P->>WS: OnDetach(총, 부품)
-    WS->>R: TryDetachWithScrewdriver(총, 부품)
-    R->>T: TryUseScrewdriver()
-    alt 드라이버 없음
-        T-->>R: false
-        R-->>WS: NoScrewdriver
-        Note over WS: UiText.For(결과)로 안내 문구를 만든다
-    else 있음
-        T-->>R: true (1개 소모)
-        R->>G: DetachAt(부품)
-        G-->>R: 부품 (Version++)
-        R->>B: Add(부품)
-        R-->>WS: Success
+    participant CS as CombatState
+    participant W as CombatWorld
+    participant T as SpawnTable
+    participant E as Enemy
+    participant R as CombatRenderer
+    Note over W: 만들 때 시각표를 정한다: 버틸 시간 × 35%, 70%<br/>(보스 방·적 없는 방은 빈 표)
+    CS->>W: Step(1/60, 입력)
+    W->>W: SpawnWave()
+    loop 지난 엘리트 시각마다
+        W->>T: Pick(random)
+        T-->>W: 적 종류
+        alt 보스 종류
+            Note over W: 건너뛴다
+        else 보통 적
+            W->>W: SpawnEnemy(종류, 등장 자리)
+            W->>E: MakeElite(체력 ×6, 크기 ×1.4, 몸통 피해 ×1.5, 잡동사니 ×6)
+            W->>W: Events += EliteSpawned
+        end
     end
-    WS->>WS: 화면 모델을 다시 만들어 Show
+    CS->>R: Present(Events)
+    Note over R: 나온 자리에 금색 고리.<br/>그릴 때 IsElite인 적에 금색 테두리와 체력 막대
 ```
+
+엘리트는 살아 있는 적 상한과 상관없이 나온다. 적이 꽉 찼다는 이유로 엘리트가 빠지면 엘리트가 주는 잡동사니(보상 게이지)도 같이 사라지기 때문이다. 행동은 원래 적의 것을 그대로 쓰므로 `IEnemyBehavior`는 엘리트를 모른다.
 
 ### 6.4 부품 발급과 효과 굴림(R-18, R-20)
 
@@ -721,9 +728,13 @@ sequenceDiagram
 
 ### 같은 총의 부품을 보는 효과 추가(예: 부품이 많을수록 세지는 "문어발")
 
-1. `Domain/Parts`에 `IRollableEffect` 구현을 만든다. `ApplyTo`에서 `sink is IPartBuildSink parts`일 때만 `parts.PartCount`나 `parts.CountTag(...)`를 보고 수정치를 더한다. 꼬리표를 알아야 하므로 Effects가 아니라 Parts에 둔다(03-architecture 3절).
+1. `Domain/Parts`에 `IRollableEffect` 구현을 만든다. `ApplyTo`에서 `sink is IPartBuildSink parts`일 때만 `parts.OtherPartCount`나 `parts.CountOtherTag(...)`를 보고 수정치를 더한다. 둘 다 자기 자신은 세지 않는다. 꼬리표를 알아야 하므로 Effects가 아니라 Parts에 둔다(03-architecture 3절).
 2. 설명기를 등록하고, 총 카드에 지금 상태를 보여 줄 필요가 있으면 `GunTextFormatter.AddConditionLines`에 한 갈래를 더한다.
-3. 계산기는 바꾸지 않는다. 부품 목록 전체를 세는 통로를 이미 준다.
+3. 계산기는 바꾸지 않는다. 지금 적용 중인 부품을 뺀 나머지를 세는 통로를 이미 준다.
+
+### 새 꼬리표 추가
+
+`PartTag`에 값을 더하면 `UiText.TagName`(꼬리표 이름)과 `UiText.GunNoun`(그 꼬리표가 가장 많을 때의 총 이름, R-35)에 한 줄씩 더한다. 총 이름을 빠뜨리면 `GunNamingTests.EveryTag_HasAGunNoun`이 실패한다.
 
 ### 새 적 행동 추가(예: 숨었다 튀어나오는 로봇)
 
@@ -750,10 +761,10 @@ sequenceDiagram
 | UC-01 런 시작 | `GameFlow.StartNewRun`, `RunSession` | `GameFlowTests.StartNewRun_ShowsStageSelect` |
 | UC-02 방 고르기, R-17 | `RouteGenerator`, `StageSelectState`, `BuiltInRooms`(방마다 잘 나오는 부품) | `RunSessionTests.Route_*`(보스 무작위 포함), `GameFlowTests.ChoosingCombatRoom_StartsCombat`, `ContentTests.EveryPart_IsFavoredBySomeCombatRoom` |
 | UC-03 전투, R-07~R-09 | `CombatWorld`, `GunMount`, `*Trigger` | `CombatWorldTests` 전체 |
-| UC-04 보상, R-10, R-11 | `RewardState`, `RunSession`, `OfferGenerator` | `RunSessionTests.AddJunk_*`, `TakeReward*`, `Offer_CannotBeResolvedTwice`, `OfferGeneratorTests`, `GameFlowTests.PendingReward_*` |
+| UC-04 보상, R-10, R-11 | `RewardState`, `RunSession`, `OfferGenerator`, `RewardScreen`(단축키) | `RunSessionTests.AddJunk_*`, `TakeReward*`, `Offer_CannotBeResolvedTwice`, `OfferGeneratorTests`, `GameFlowTests.PendingReward_*` |
 | UC-05 리롤, R-12 | `RunSession.TryReroll`, `EconomyRules.RerollCost` | `RunSessionTests.Reroll_*`, `EconomyTests.RerollCost_Escalates`, `GameFlowTests.RerollWithoutScrap_*` |
-| UC-06 상점, R-15 | `ShopState`, `RunSession.OpenShop/TryBuy*`, `ScreenModelFactory.CreateShop`(미리보기), `ShopScreen` | `RunSessionTests.Shop_*`, `GameFlowTests.ShopRoom_*`, `ScreenModelFactoryTests.Shop_*` |
-| UC-07 작업대, R-14 | `WorkbenchState`, `RunSession.Try*`, `ScreenModelFactory.CreateBagPreviews`, `WorkbenchScreen`(가방 가로 스크롤) | `RunSessionTests.Detach_*`, `ScrapFromBag_*`, `AttachFromBag_*`, `GameFlowTests.Workbench_Reinforce_*`, `ScreenModelFactoryTests.Workbench_*` |
+| UC-06 상점 | `ShopState`, `RunSession.OpenShop/TryBuyPart`, `EconomyRules.ShopPartCount`, `ScreenModelFactory.CreateShop`(미리보기), `ShopScreen`(단축키) | `RunSessionTests.Shop_*`, `GameFlowTests.ShopRoom_*`(3개 판매), `ScreenModelFactoryTests.Shop_*` |
+| UC-07 작업대, R-14 | `WorkbenchState`, `RunSession.TryAttachFromBag/TryScrapFromBag/TryReinforce`, `ScreenModelFactory.CreateBagPreviews`, `WorkbenchScreen`(가방 가로 스크롤, 단축키) | `RunSessionTests.ScrapFromBag_*`, `AttachFromBag_*`, `GameFlowTests.Workbench_Reinforce_*`, `ScreenModelFactoryTests.Workbench_*` |
 | UC-08 클리어, R-16 | `CombatState.Finish`, `RunSession.CompleteCurrentStage` | `GameFlowTests.ClearingStage_*`, `RunSessionTests.CompleteCombatStage_*` |
 | UC-09 런 끝 | `ResultState` | `GameFlowTests.PlayerDeath_ShowsDefeat`, `ClearingBossStage_*` |
 | UC-10 총 정보, R-27 | `GameFlow.ToggleGunInfo`, `GunInfoState`, `ScreenModelFactory.CreateGunInfo`, `GunInfoScreen`, `UnityInputSource.WasGunInfoPressed` | `GameFlowTests.GunInfo_*`, `PlayerDeath_ShowsDefeat` |
@@ -774,6 +785,9 @@ sequenceDiagram
 | R-31 강해지는 탄 | `GunStat.HeatDamageBonus/OverheatBurstBonus/BigShotBonus`, `GunMount.NextShotBoost`, `ShotBoost`, `Projectile.Boost`, `ShotBoostEstimate`, `ScreenModelFactory`(HUD), `CombatRenderer` | `SpecialPartTests.HeatDamage_*`, `OverheatBurst_*`, `BigShot_*`, `EmpoweredShots_*`, `HeatBonuses_*`, `HeatBonusEstimate_*`, `TextFormattingTests.SpecialShotStats_*`, `GunCard_ExplainsSpecialShots_*` |
 | R-32 벽 튕김 | `GunStat.WallBounce`, `Projectile.WallBounceLeft`, `CombatWorld.BounceOffWall` | `SpecialPartTests.WallBounce_*`, `StatsTests.GunStats_ClampsToLimits_*` |
 | R-33 같은 총의 부품을 보는 효과 | `IPartBuildSink`, `PerTagStatEffect`, `LeanBuildEffect`, `GunBuildCalculator`, `GunTextFormatter`(조건 줄·꺼짐 알림) | `SpecialPartTests.PerTag_*`, `LeanBuild_*`, `PartAwareEffects_*`, `TextFormattingTests.PartAwareEffects_*`, `GunCard_ShowsPartConditions_*` |
+| R-35 총 이름 | `GunNamer`, `GunDefinition.NamePrefix`, `UiText.GunNoun`, `GunTextFormatter.CreatePreview`(새 이름), `ScreenModelFactory`(HUD·결과) | `GunNamingTests` 전체 |
+| R-36 엘리트 | `CombatRules.Elite*`, `CombatWorld.SpawnElites`, `Enemy.MakeElite/IsElite`, `CombatEventType.EliteSpawned`, `CombatRenderer`(금색 고리·체력 막대), `HudViewModel.EliteAlive` | `EnemyBehaviorTests.Elites_*` |
+| 키보드 선택(요구사항 규칙 20) | `ImGuiScreenHost.ConsumeKey`, `ImGuiScreen`의 `KeyPressed/NumberPressed/ArrowPressed/ConfirmPressed`, 보상·작업대·상점의 `HandleKeys`, 방 고르기·결과 화면 | 없음(IMGUI라 플레이로 확인) |
 | R-34 보강 | `Gun.Reinforce`, `GunBuildCalculator`, `EconomyRules.ReinforceCost`, `RunSession.TryReinforce`, `WorkbenchState.OnReinforce`, `WorkbenchScreen` | `EconomyTests.ReinforceCost_*`, `RunSessionTests.Reinforce_*`, `GunBuildTests.Reinforce_*`, `GameFlowTests.Workbench_Reinforce_*` |
 | R-24 카드 분량, 붙이기 미리보기 | `PartTextFormatter.CreateCard`, `Gun.PreviewWith`, `GunTextFormatter.CreatePreview`, `RewardScreen`, `WorkbenchScreen`, `ShopScreen` | `ContentTests.EveryPart_HasAtMostThreeEffectLines`, `TextFormattingTests.RangedLine_*`, `GunPreview_*`, `GunBuildTests.PreviewWith_*` |
 | R-26 부품별 희귀도, R-14 가격 | `PartDefinition.Rarity`, `BuiltInRarities`, `EconomyRules.PriceOf` | `GunBuildTests.Rarity_DoesNotScaleEffects`, `EffectRangeTests.RolledValue_IsAppliedAsIs`, `EconomyTests.Price_FollowsRarityMultiplier`, `ContentTests.EveryPart_HasACatalogRarity_*` |

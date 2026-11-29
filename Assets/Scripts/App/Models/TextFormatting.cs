@@ -31,7 +31,6 @@ namespace TapedLoaded.App.Models
             {
                 case RunActionResult.Success: return string.Empty;
                 case RunActionResult.NotEnoughScrap: return "고철이 모자라요.";
-                case RunActionResult.NoScrewdriver: return "드라이버가 없어요. 고물상에서 살 수 있어요.";
                 case RunActionResult.InvalidSelection: return "고를 수 없는 항목이에요.";
                 case RunActionResult.AlreadyResolved: return "이미 처리했어요.";
                 case RunActionResult.SoldOut: return "이미 팔렸어요.";
@@ -105,6 +104,32 @@ namespace TapedLoaded.App.Models
             }
         }
 
+        /// <summary>그 꼬리표가 가장 많이 붙은 총의 이름 뒷부분(R-35). 예) 분열 → "산탄총"</summary>
+        public static string GunNoun(PartTag tag)
+        {
+            switch (tag)
+            {
+                case PartTag.Split: return "산탄총";
+                case PartTag.Explosive: return "폭탄총";
+                case PartTag.Pierce: return "관통총";
+                case PartTag.Homing: return "유도총";
+                case PartTag.Bounce: return "핀볼총";
+                case PartTag.Electric: return "전기총";
+                case PartTag.Sticky: return "끈끈이총";
+                case PartTag.Rapid: return "기관총";
+                case PartTag.Heavy: return "대포";
+                case PartTag.Cooling: return "냉각총";
+                case PartTag.Precision: return "저격총";
+                case PartTag.Velocity: return "레일건";
+                case PartTag.Reliability: return "튼튼총";
+                case PartTag.Fire: return "화염총";
+                case PartTag.Knockback: return "밀대총";
+                case PartTag.Critical: return "급소총";
+                case PartTag.Heat: return "화덕총";
+                default: return "고물총";
+            }
+        }
+
         /// <summary>
         /// 목적격 조사. 받침이 있으면 "을", 없으면 "를". 예) "주사위를", "고무줄을".
         /// 한글이나 숫자로 끝나지 않으면 "을(를)".
@@ -145,13 +170,13 @@ namespace TapedLoaded.App.Models
                 (effect, scale) => DescribeStat(effect.Modifier.Scaled(scale)),
                 (min, max, scale) => DescribeModifierRange(min.Modifier.Scaled(scale), max.Modifier.Scaled(scale)));
 
-            // R-33: 같은 총의 부품을 보는 효과. 자기 자신도 센다.
+            // R-33: 같은 총의 다른 부품을 보는 효과. 이 부품 자신은 세지 않는다.
             Register<PerTagStatEffect>(
-                (effect, scale) => $"이 총의 {UiText.TagName(effect.Tag)} 부품 하나마다 {DescribeModifier(effect.For(1, scale))} (자기 포함)",
+                (effect, scale) => $"같은 총의 다른 {UiText.TagName(effect.Tag)} 부품 하나마다 {DescribeModifier(effect.For(1, scale))}",
                 (min, max, scale) => DescribeModifierRange(min.For(1, scale), max.For(1, scale)));
 
             Register<LeanBuildEffect>(
-                (effect, scale) => $"이 총의 부품이 {effect.MaxParts}개 이하일 때 {DescribeModifier(effect.Modifier.Scaled(scale))} (자기 포함)",
+                (effect, scale) => $"같은 총의 다른 부품이 {effect.MaxOtherParts}개 이하일 때 {DescribeModifier(effect.Modifier.Scaled(scale))}",
                 (min, max, scale) => DescribeModifierRange(min.Modifier.Scaled(scale), max.Modifier.Scaled(scale)));
 
             Register<OnHitExplosionEffect>(
@@ -482,7 +507,7 @@ namespace TapedLoaded.App.Models
             return new GunCardViewModel
             {
                 Index = index,
-                Name = gun.Definition.DisplayName,
+                Name = GunNamer.NameOf(gun),
                 ColorHex = gun.Definition.ColorHex,
                 DpsText = "DPS " + TextUtil.Num(build.EstimatedDps, "0"),
                 StatLines = lines.ToArray(),
@@ -525,10 +550,13 @@ namespace TapedLoaded.App.Models
             if (after.IsOverloaded) load += $" · 과적! 연사 ×{TextUtil.Num(after.OverloadMultiplier, "0.00")}";
 
             string heat = HeatChange(before, after, out int heatTrend);
+            string name = GunNamer.NameOf(gun);
+            string renamed = GunNamer.NameWith(gun, part);
             return new GunPreviewViewModel
             {
                 GunIndex = index,
-                GunName = gun.Definition.DisplayName,
+                GunName = name,
+                NewName = renamed != name ? renamed : string.Empty,
                 ColorHex = gun.Definition.ColorHex,
                 DpsText = dps,
                 DpsTrend = trend,
@@ -595,26 +623,28 @@ namespace TapedLoaded.App.Models
 
         private static void AddConditionLines(Gun gun, PartInstance part, IReadOnlyList<IPartEffect> effects, int partCount, List<string> lines)
         {
+            int others = partCount - 1;
             for (int e = 0; e < effects.Count; e++)
             {
-                if (effects[e] is LeanBuildEffect lean && !lean.IsActive(partCount))
+                if (effects[e] is LeanBuildEffect lean && !lean.IsActive(others))
                 {
-                    lines.Add($"{part.DisplayName} 꺼짐: 부품 {partCount}개 (켜지려면 {lean.MaxParts}개 이하)");
+                    lines.Add($"{part.DisplayName} 꺼짐: 다른 부품 {others}개 (켜지려면 {lean.MaxOtherParts}개 이하)");
                 }
                 else if (effects[e] is PerTagStatEffect perTag)
                 {
-                    int count = CountTag(gun.Parts, perTag.Tag);
-                    lines.Add($"{part.DisplayName}: {UiText.TagName(perTag.Tag)} 부품 {count}개 → {PartTextFormatter.DescribeModifier(perTag.For(count))}");
+                    int count = CountOtherTag(gun.Parts, part, perTag.Tag);
+                    lines.Add($"{part.DisplayName}: 다른 {UiText.TagName(perTag.Tag)} 부품 {count}개 → {PartTextFormatter.DescribeModifier(perTag.For(count))}");
                 }
             }
         }
 
-        private static int CountTag(IReadOnlyList<PartInstance> parts, PartTag tag)
+        /// <summary>그 부품을 뺀 나머지 가운데 꼬리표가 있는 부품 수(R-33).</summary>
+        private static int CountOtherTag(IReadOnlyList<PartInstance> parts, PartInstance self, PartTag tag)
         {
             int count = 0;
             for (int i = 0; i < parts.Count; i++)
             {
-                if (parts[i].HasTag(tag)) count++;
+                if (!ReferenceEquals(parts[i], self) && parts[i].HasTag(tag)) count++;
             }
 
             return count;
@@ -722,36 +752,37 @@ namespace TapedLoaded.App.Models
 
         /// <summary>
         /// 부품을 하나 더 붙이면 꺼지는 부품 수 조건(R-33). 이미 붙은 부품이 꺼지면 "고무 패킹 꺼짐",
-        /// 새 부품 자신이 처음부터 꺼진 채라면 "고무 패킹 안 켜짐 (부품 4개)".
+        /// 새 부품 자신이 처음부터 꺼진 채라면 "고무 패킹 안 켜짐 (다른 부품 3개)".
+        /// 이미 붙은 부품에게는 다른 부품이 하나 늘고, 새 부품에게는 지금 붙은 부품이 모두 다른 부품이다.
         /// </summary>
         private static void AddSwitchOffNotes(Gun gun, PartInstance part, List<string> notes)
         {
-            int countBefore = gun.Parts.Count;
-            int countAfter = countBefore + 1;
+            int othersBefore = gun.Parts.Count - 1;
             for (int i = 0; i < gun.Parts.Count; i++)
             {
                 PartInstance attached = gun.Parts[i];
-                if (TurnsOff(attached, countBefore, countAfter)) notes.Add($"{attached.DisplayName} 꺼짐");
+                if (TurnsOff(attached, othersBefore, othersBefore + 1)) notes.Add($"{attached.DisplayName} 꺼짐");
             }
 
-            if (HasInactiveLean(part, countAfter)) notes.Add($"{part.DisplayName} 안 켜짐 (부품 {countAfter}개)");
+            int othersForNew = gun.Parts.Count;
+            if (HasInactiveLean(part, othersForNew)) notes.Add($"{part.DisplayName} 안 켜짐 (다른 부품 {othersForNew}개)");
         }
 
-        private static bool TurnsOff(PartInstance part, int countBefore, int countAfter)
+        private static bool TurnsOff(PartInstance part, int othersBefore, int othersAfter)
         {
             for (int i = 0; i < part.Benefits.Count; i++)
             {
-                if (part.Benefits[i] is LeanBuildEffect lean && lean.IsActive(countBefore) && !lean.IsActive(countAfter)) return true;
+                if (part.Benefits[i] is LeanBuildEffect lean && lean.IsActive(othersBefore) && !lean.IsActive(othersAfter)) return true;
             }
 
             return false;
         }
 
-        private static bool HasInactiveLean(PartInstance part, int partCount)
+        private static bool HasInactiveLean(PartInstance part, int otherPartCount)
         {
             for (int i = 0; i < part.Benefits.Count; i++)
             {
-                if (part.Benefits[i] is LeanBuildEffect lean && !lean.IsActive(partCount)) return true;
+                if (part.Benefits[i] is LeanBuildEffect lean && !lean.IsActive(otherPartCount)) return true;
             }
 
             return false;
@@ -767,11 +798,11 @@ namespace TapedLoaded.App.Models
         private static string OverheatText(GunBuild build) =>
             Overheats(build) ? $"{TextUtil.Num(build.SecondsToOverheat, "0")}초 뒤 과열" : "과열 없음";
 
-        /// <summary>총 카드의 열 줄. 열 수지 대신 과열까지 걸리는 시간을 쓴다. 예) "열: 계속 쏘면 28초 뒤 과열"</summary>
+        /// <summary>총 카드의 열 줄. 열 수지 대신 과열까지 걸리는 시간을 쓴다(계속 쏜다고 본다). 예) "열: 28초 뒤 과열", "열: 과열 없음 (여유 3.8/초)"</summary>
         private static string HeatLine(GunBuild build) =>
             Overheats(build)
-                ? "열: 계속 쏘면 " + OverheatText(build)
-                : $"열: 계속 쏴도 과열 없음 (여유 {TextUtil.Num(Headroom(build), "0.#")}/초)";
+                ? "열: " + OverheatText(build)
+                : $"열: 과열 없음 (여유 {TextUtil.Num(Headroom(build), "0.#")}/초)";
 
         /// <summary>
         /// 미리보기의 열 줄. trend는 나아지면 1, 나빠지면 -1, 그대로면 0.

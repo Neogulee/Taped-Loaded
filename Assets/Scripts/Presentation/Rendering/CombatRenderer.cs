@@ -38,6 +38,11 @@ namespace TapedLoaded.Presentation.Rendering
         private static readonly Color TelegraphColor = new Color(1f, 0.3f, 0.25f, 0.85f);
         private static readonly Color WallBounceColor = new Color(1f, 1f, 1f, 0.6f);
 
+        /// <summary>엘리트 표시(R-36): 금빛 고리와 머리 위 체력 막대.</summary>
+        private static readonly Color EliteColor = new Color(1f, 0.8f, 0.25f, 0.95f);
+        private static readonly Color EliteBarBack = new Color(0f, 0f, 0f, 0.6f);
+        private const float EliteBarHeight = 0.14f;
+
         private readonly List<TransientEffect> _effects = new List<TransientEffect>(MaxEffects);
         private readonly Dictionary<string, Color> _colors = new Dictionary<string, Color>();
 
@@ -56,6 +61,8 @@ namespace TapedLoaded.Presentation.Rendering
         private SpritePool _enemyShots;
         private SpritePool _telegraphLines;
         private SpritePool _telegraphRings;
+        private SpritePool _eliteRings;
+        private SpritePool _eliteBars;
         private float _hurtFlash;
 
         public void Initialize(Camera targetCamera, SpriteFactory sprites)
@@ -78,6 +85,8 @@ namespace TapedLoaded.Presentation.Rendering
 
             _pickups = new SpritePool(root, "Pickups", sprites.Square, material, 0);
             _enemies = new SpritePool(root, "Enemies", sprites.Circle, material, 10);
+            _eliteRings = new SpritePool(root, "EliteRings", sprites.Ring, material, 11);
+            _eliteBars = new SpritePool(root, "EliteBars", sprites.Square, material, 12);
             _player = CreateSingle(root, "Player", sprites.Circle, material, 20);
             _guns = new SpritePool(root, "Guns", sprites.Square, material, 21);
             _projectiles = new SpritePool(root, "Projectiles", sprites.Circle, material, 30);
@@ -170,6 +179,9 @@ namespace TapedLoaded.Presentation.Rendering
                     case CombatEventType.WallBounce:
                         AddRing(e.Position, 0.5f, WallBounceColor, 0.12f);
                         break;
+                    case CombatEventType.EliteSpawned:
+                        AddRing(e.Position, 3.5f, EliteColor, 0.6f);
+                        break;
                 }
             }
         }
@@ -237,6 +249,8 @@ namespace TapedLoaded.Presentation.Rendering
         private void DrawEnemies()
         {
             _enemies.Begin();
+            _eliteRings.Begin();
+            _eliteBars.Begin();
             IReadOnlyList<Enemy> enemies = _world.Enemies;
             for (int i = 0; i < enemies.Count; i++)
             {
@@ -257,9 +271,33 @@ namespace TapedLoaded.Presentation.Rendering
                 if (enemy.IsBurning) color = Color.Lerp(color, BurnTint, 0.35f + 0.25f * Mathf.PingPong(Time.time * 6f, 1f));
                 if (enemy.HitFlashTimer > 0f) color = Color.Lerp(color, Color.white, 0.75f);
                 Place(_enemies.Next(), enemy.Position, size, color);
+                if (enemy.IsElite) DrawEliteMarks(enemy);
             }
 
             _enemies.End();
+            _eliteRings.End();
+            _eliteBars.End();
+        }
+
+        /// <summary>R-36: 엘리트는 금빛 고리가 숨 쉬듯 커졌다 작아지고, 머리 위에 체력 막대가 뜬다.</summary>
+        private void DrawEliteMarks(Enemy enemy)
+        {
+            float pulse = 1f + 0.06f * Mathf.Sin(Time.time * 5f);
+            Place(_eliteRings.Next(), enemy.Position, (enemy.Radius * 2f + 0.35f) * pulse, EliteColor);
+
+            float width = enemy.Radius * 2f;
+            float ratio = enemy.MaxHealth > 0f ? Mathf.Clamp01(enemy.Health / enemy.MaxHealth) : 0f;
+            var center = new Vector2(enemy.Position.X, enemy.Position.Y + enemy.Radius + 0.35f);
+            PlaceBar(_eliteBars.Next(), center, width, EliteBarBack);
+            PlaceBar(_eliteBars.Next(), new Vector2(center.x - width * (1f - ratio) * 0.5f, center.y), width * ratio, EliteColor);
+        }
+
+        private static void PlaceBar(SpriteRenderer sprite, Vector2 center, float width, Color color)
+        {
+            sprite.transform.position = center;
+            sprite.transform.rotation = Quaternion.identity;
+            sprite.transform.localScale = new Vector3(Mathf.Max(0.001f, width), EliteBarHeight, 1f);
+            sprite.color = color;
         }
 
         /// <summary>공격 예고(R-30): 돌진·침은 방향 선, 소환·흡입은 고리. 진행할수록 진해진다.</summary>

@@ -101,9 +101,6 @@ namespace TapedLoaded.Tests
             Assert.AreNotSame(before, gun.Build);
             Assert.Greater(gun.Version, version);
             Assert.AreEqual(15f, gun.Build.Stats.Damage, 1e-4f);
-
-            gun.DetachAt(0);
-            Assert.AreEqual(10f, gun.Build.Stats.Damage, 1e-4f);
         }
 
         [Test]
