@@ -180,6 +180,9 @@ namespace TapedLoaded.App.Models
         /// <summary>총마다 보강 버튼. 순서는 <see cref="Guns"/>와 같다.</summary>
         public ReinforceOptionViewModel[] Reinforce { get; set; } = Array.Empty<ReinforceOptionViewModel>();
 
+        /// <summary>[가방 번호][총 번호] 붙이기 미리보기. 보상 화면과 같은 내용이다.</summary>
+        public GunPreviewViewModel[][] BagPreviews { get; set; } = Array.Empty<GunPreviewViewModel[]>();
+
         public PartCardViewModel[] Bag { get; set; } = Array.Empty<PartCardViewModel>();
 
         public int Scrap { get; set; }
@@ -202,6 +205,9 @@ namespace TapedLoaded.App.Models
         public bool Sold { get; set; }
 
         public bool Affordable { get; set; }
+
+        /// <summary>사서 총마다 붙였을 때의 미리보기([총 번호]). 팔린 부품은 비어 있다.</summary>
+        public GunPreviewViewModel[] Previews { get; set; } = Array.Empty<GunPreviewViewModel>();
     }
 
     public sealed class ShopViewModel
@@ -215,8 +221,6 @@ namespace TapedLoaded.App.Models
         public int Scrap { get; set; }
 
         public int Screwdrivers { get; set; }
-
-        public GunCardViewModel[] Guns { get; set; } = Array.Empty<GunCardViewModel>();
 
         public string Message { get; set; }
     }

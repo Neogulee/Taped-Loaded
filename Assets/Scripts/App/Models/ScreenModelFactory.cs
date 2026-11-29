@@ -118,6 +118,19 @@ namespace TapedLoaded.App.Models
             };
         }
 
+        /// <summary>가방 부품마다 총 3자루에 붙였을 때의 미리보기. 순서는 가방과 같다.</summary>
+        public GunPreviewViewModel[][] CreateBagPreviews(RunSession run)
+        {
+            IReadOnlyList<PartInstance> items = run.Bag.Items;
+            var previews = new GunPreviewViewModel[items.Count][];
+            for (int i = 0; i < previews.Length; i++)
+            {
+                previews[i] = CreatePreviews(run, items[i]);
+            }
+
+            return previews;
+        }
+
         /// <summary>이 부품을 총 3자루에 각각 붙였을 때의 미리보기.</summary>
         public GunPreviewViewModel[] CreatePreviews(RunSession run, PartInstance part)
         {
@@ -136,6 +149,7 @@ namespace TapedLoaded.App.Models
             Guns = CreateGunCards(run),
             Reinforce = CreateReinforceOptions(run),
             Bag = CreateBagCards(run),
+            BagPreviews = CreateBagPreviews(run),
             Scrap = run.Wallet.Scrap,
             Screwdrivers = run.Tools.Screwdrivers,
             NextStageNumber = run.StageIndex + 1,
@@ -176,6 +190,7 @@ namespace TapedLoaded.App.Models
                     Price = item.Price,
                     Sold = item.IsSold,
                     Affordable = !item.IsSold && run.Wallet.CanAfford(item.Price),
+                    Previews = item.IsSold ? Array.Empty<GunPreviewViewModel>() : CreatePreviews(run, item.Part),
                 };
             }
 
@@ -187,7 +202,6 @@ namespace TapedLoaded.App.Models
                 CanAffordScrewdriver = run.Wallet.CanAfford(screwdriverPrice),
                 Scrap = run.Wallet.Scrap,
                 Screwdrivers = run.Tools.Screwdrivers,
-                Guns = CreateGunCards(run),
                 Message = message,
             };
         }

@@ -207,21 +207,23 @@ namespace TapedLoaded.Presentation.UI
 
         /// <summary>
         /// "이 총에 붙이면" 미리보기 내용. 총 이름 → DPS 변화(크게) → 열 → 적재 → 그 밖의 변화.
-        /// 안 바뀌는 열 줄은 흐리게 그려서 바뀌는 것에 눈이 가게 한다. 바탕 버튼은 호출하는 쪽이 먼저 그린다.
+        /// 안 바뀌는 열 줄은 흐리게 그려서 바뀌는 것에 눈이 가게 한다. 바탕(버튼이나 상자)은 호출하는 쪽이 먼저 그린다.
         /// </summary>
-        public static void GunPreview(Rect rect, GunPreviewViewModel preview, ImGuiStyles styles)
+        /// <param name="footer">오른쪽 아래 안내. 누르면 붙는 칸이면 "여기에 붙이기", 보기만 하는 칸이면 null.</param>
+        public static void GunPreview(Rect rect, GunPreviewViewModel preview, ImGuiStyles styles, string footer = "여기에 붙이기")
         {
             GUI.Label(new Rect(rect.x, rect.y, rect.width, 24f), Colored(preview.GunName, preview.ColorHex), styles.Header);
 
+            bool hasFooter = !string.IsNullOrEmpty(footer);
             string dpsHex = preview.DpsTrend > 0 ? BenefitHex : preview.DpsTrend < 0 ? DrawbackHex : TextHex;
-            float bottom = rect.yMax - 18f;
+            float bottom = hasFooter ? rect.yMax - 18f : rect.yMax;
             float y = rect.y + 28f;
             y = StackLabel(rect, y, Colored(preview.DpsText, dpsHex), styles.Body, bottom);
             y = StackLabel(rect, y, Colored(preview.HeatText, HeatHex(preview.HeatTrend, preview.HeatWarning)), styles.Small, bottom);
             y = StackLabel(rect, y, preview.Overloaded ? Colored(preview.LoadText, DrawbackHex) : preview.LoadText, styles.Small, bottom);
             if (!string.IsNullOrEmpty(preview.ExtraText)) StackLabel(rect, y, Colored(preview.ExtraText, HintHex), styles.Small, bottom);
 
-            GUI.Label(new Rect(rect.x, rect.yMax - 18f, rect.width, 18f), Colored("여기에 붙이기", MutedHex), styles.SmallRight);
+            if (hasFooter) GUI.Label(new Rect(rect.x, rect.yMax - 18f, rect.width, 18f), Colored(footer, MutedHex), styles.SmallRight);
         }
 
         /// <summary>

@@ -506,9 +506,9 @@ classDiagram
 
 - **상태 객체가 곧 프레젠터다(MVP · Passive View).** 상태는 화면 모델을 만들어 뷰에 넘기고, 뷰는 그리기만 한다. 사용자의 결정은 리스너 인터페이스로 상태에 돌아온다. 뷰 쪽에는 로직이 없어서 IMGUI를 다른 UI로 바꿔도 흐름은 그대로다.
 - **화면별로 인터페이스를 나눈다(ISP).** 보상 뷰는 보상 화면에 필요한 것만 안다.
-- **미리보기는 도메인이 계산하고, 문구는 App이 만든다.** `Gun.PreviewWith(part)`는 총을 바꾸지 않고 "붙였다고 가정한 빌드"를 돌려준다(Information Expert, 부작용 없음). `GunTextFormatter.CreatePreview`가 전후를 비교해 "DPS 25 → 31 (+24%)", "열: 28초 뒤 과열 → 3초 뒤 과열" 같은 문구로 만든다. 열은 열 수지(+3.6/초) 대신 과열까지 걸리는 시간으로 쓴다(R-05). 줄마다 나아짐·나빠짐·그대로를 함께 넘겨서 뷰가 색만 고르게 한다(그대로인 줄은 흐리게). 보상 화면은 이 미리보기를 붙이기 버튼에 그대로 담아서, 숫자를 보고 바로 누르게 한다.
+- **미리보기는 도메인이 계산하고, 문구는 App이 만든다.** `Gun.PreviewWith(part)`는 총을 바꾸지 않고 "붙였다고 가정한 빌드"를 돌려준다(Information Expert, 부작용 없음). `GunTextFormatter.CreatePreview`가 전후를 비교해 "DPS 25 → 31 (+24%)", "열: 28초 뒤 과열 → 3초 뒤 과열" 같은 문구로 만든다. 열은 열 수지(+3.6/초) 대신 과열까지 걸리는 시간으로 쓴다(R-05). 줄마다 나아짐·나빠짐·그대로를 함께 넘겨서 뷰가 색만 고르게 한다(그대로인 줄은 흐리게). 보상 화면과 작업대 가방은 이 미리보기를 붙이기 버튼에 그대로 담아서, 숫자를 보고 바로 누르게 한다. 상점은 같은 미리보기를 보기만 하는 칸으로 보여 준다(산 부품은 가방으로 가고 작업대에서 붙인다). 미리보기를 만드는 코드는 셋이 같은 `ScreenModelFactory.CreatePreviews` 하나다.
 - **적중 효과 이름도 등록식이다.** 총 카드는 "적중 효과: 폭발 ×2 · 화상"처럼 이름을 쓴다. `GunTextFormatter.RegisterTrigger<T>(이름)`으로 종류별 이름을 등록하므로 새 적중 효과가 생겨도 문구 코드를 고치지 않는다.
-- **고른 카드는 뷰의 상태다.** 카드를 고르는 건 결정이 아니라 둘러보기라서 리스너로 알리지 않는다. 결정(어느 총에 붙임·가방·리롤·건너뛰기)만 `IRewardListener`로 간다.
+- **고른 카드는 뷰의 상태다.** 카드를 고르는 건 결정이 아니라 둘러보기라서 리스너로 알리지 않는다. 결정(어느 총에 붙임·가방·리롤·건너뛰기·분해·사기)만 리스너로 간다. 작업대는 고른 카드를 부품 번호로 기억해서, 붙이거나 분해해 그 카드가 빠지면 그 자리(끝이었으면 마지막) 카드로 옮겨 간다.
 - **총 정보는 아무 상태 위에나 얹는다(R-27).** 키 입력은 `GameFlow.Tick`이 상태보다 먼저 확인해서 `GunInfoState`를 넣거나 뺀다. 그래서 전투·보상·작업대·상점·방 고르기가 각자 키를 처리할 필요가 없다. 떠 있는 동안 아래 상태는 `Tick`을 받지 않으므로 전투를 멈추는 코드도 따로 없다. 총 정보는 런을 읽기만 한다.
 - **문구는 App에서 만든다.** 도메인에는 화면 문구가 없다(부품 이름 같은 콘텐츠 데이터만 있다). 효과 설명은 `PartTextFormatter`가 효과 타입별 설명기를 등록받아 만든다. 새 효과는 `Register`로 설명기만 추가하면 된다.
 - **규칙 숫자가 든 문구는 규칙에서 읽는다.** "과열이 풀리면 다음 3발", "4발마다 큰 탄"의 숫자는 `GunRules`에서 온다. `GameFlow`가 런 규칙을 `ScreenModelFactory`에 넘기고, 거기서 `PartTextFormatter`가 받는다. 규칙을 바꾸면 문구도 따라 바뀐다.
@@ -752,8 +752,8 @@ sequenceDiagram
 | UC-03 전투, R-07~R-09 | `CombatWorld`, `GunMount`, `*Trigger` | `CombatWorldTests` 전체 |
 | UC-04 보상, R-10, R-11 | `RewardState`, `RunSession`, `OfferGenerator` | `RunSessionTests.AddJunk_*`, `TakeReward*`, `Offer_CannotBeResolvedTwice`, `OfferGeneratorTests`, `GameFlowTests.PendingReward_*` |
 | UC-05 리롤, R-12 | `RunSession.TryReroll`, `EconomyRules.RerollCost` | `RunSessionTests.Reroll_*`, `EconomyTests.RerollCost_Escalates`, `GameFlowTests.RerollWithoutScrap_*` |
-| UC-06 상점, R-15 | `ShopState`, `RunSession.OpenShop/TryBuy*` | `RunSessionTests.Shop_*`, `GameFlowTests.ShopRoom_*` |
-| UC-07 작업대, R-14 | `WorkbenchState`, `RunSession.Try*` | `RunSessionTests.Detach_*`, `ScrapFromBag_*`, `AttachFromBag_*`, `GameFlowTests.Workbench_Reinforce_*` |
+| UC-06 상점, R-15 | `ShopState`, `RunSession.OpenShop/TryBuy*`, `ScreenModelFactory.CreateShop`(미리보기), `ShopScreen` | `RunSessionTests.Shop_*`, `GameFlowTests.ShopRoom_*`, `ScreenModelFactoryTests.Shop_*` |
+| UC-07 작업대, R-14 | `WorkbenchState`, `RunSession.Try*`, `ScreenModelFactory.CreateBagPreviews`, `WorkbenchScreen`(가방 가로 스크롤) | `RunSessionTests.Detach_*`, `ScrapFromBag_*`, `AttachFromBag_*`, `GameFlowTests.Workbench_Reinforce_*`, `ScreenModelFactoryTests.Workbench_*` |
 | UC-08 클리어, R-16 | `CombatState.Finish`, `RunSession.CompleteCurrentStage` | `GameFlowTests.ClearingStage_*`, `RunSessionTests.CompleteCombatStage_*` |
 | UC-09 런 끝 | `ResultState` | `GameFlowTests.PlayerDeath_ShowsDefeat`, `ClearingBossStage_*` |
 | UC-10 총 정보, R-27 | `GameFlow.ToggleGunInfo`, `GunInfoState`, `ScreenModelFactory.CreateGunInfo`, `GunInfoScreen`, `UnityInputSource.WasGunInfoPressed` | `GameFlowTests.GunInfo_*`, `PlayerDeath_ShowsDefeat` |
@@ -775,7 +775,7 @@ sequenceDiagram
 | R-32 벽 튕김 | `GunStat.WallBounce`, `Projectile.WallBounceLeft`, `CombatWorld.BounceOffWall` | `SpecialPartTests.WallBounce_*`, `StatsTests.GunStats_ClampsToLimits_*` |
 | R-33 같은 총의 부품을 보는 효과 | `IPartBuildSink`, `PerTagStatEffect`, `LeanBuildEffect`, `GunBuildCalculator`, `GunTextFormatter`(조건 줄·꺼짐 알림) | `SpecialPartTests.PerTag_*`, `LeanBuild_*`, `PartAwareEffects_*`, `TextFormattingTests.PartAwareEffects_*`, `GunCard_ShowsPartConditions_*` |
 | R-34 보강 | `Gun.Reinforce`, `GunBuildCalculator`, `EconomyRules.ReinforceCost`, `RunSession.TryReinforce`, `WorkbenchState.OnReinforce`, `WorkbenchScreen` | `EconomyTests.ReinforceCost_*`, `RunSessionTests.Reinforce_*`, `GunBuildTests.Reinforce_*`, `GameFlowTests.Workbench_Reinforce_*` |
-| R-24 카드 분량, 붙이기 미리보기 | `PartTextFormatter.CreateCard`, `Gun.PreviewWith`, `GunTextFormatter.CreatePreview`, `RewardScreen` | `ContentTests.EveryPart_HasAtMostThreeEffectLines`, `TextFormattingTests.RangedLine_*`, `GunPreview_*`, `GunBuildTests.PreviewWith_*` |
+| R-24 카드 분량, 붙이기 미리보기 | `PartTextFormatter.CreateCard`, `Gun.PreviewWith`, `GunTextFormatter.CreatePreview`, `RewardScreen`, `WorkbenchScreen`, `ShopScreen` | `ContentTests.EveryPart_HasAtMostThreeEffectLines`, `TextFormattingTests.RangedLine_*`, `GunPreview_*`, `GunBuildTests.PreviewWith_*` |
 | R-26 부품별 희귀도, R-14 가격 | `PartDefinition.Rarity`, `BuiltInRarities`, `EconomyRules.PriceOf` | `GunBuildTests.Rarity_DoesNotScaleEffects`, `EffectRangeTests.RolledValue_IsAppliedAsIs`, `EconomyTests.Price_FollowsRarityMultiplier`, `ContentTests.EveryPart_HasACatalogRarity_*` |
 | NFR-02 결정성 | `SplitMix64Random`, `RunSession` | `RunSessionTests.SameSeed_ProducesSameRouteAndOffers` |
 | NFR-03 테스트 가능성 | 순수 C# 계층 전체 | Unity 없이 도는 EditMode 테스트 전체 |
