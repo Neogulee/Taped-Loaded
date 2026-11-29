@@ -21,7 +21,7 @@
 ## 이 환경의 한계와 도구
 
 - C# 컴파일러가 없다. C#을 고친 뒤에는 `python3 tools/check_csharp.py`로 새 지적이 0인지 보고, 컴파일과 테스트는 사용자가 Unity에서 확인해야 한다고 알린다. 이 점검기는 `static` 메서드 안에서 인스턴스 멤버를 부르는 실수(CS0120)를 못 잡는다. `static`을 붙이거나 뗄 때는 본문을 직접 본다.
-- 그림 생성은 Retro Diffusion API를 쓴다. 키는 환경변수 `RETRO_DIFFUSION_API_KEY`(Cursor Runtime Secret)로 들어온다. 주인공·보스의 방향별 그림이나 애니메이션처럼 PixelLab이 나은 것에는 `PIXELLAB_API_KEY`도 있다(API v2 `https://api.pixellab.ai/v2`, `Authorization: Bearer`). 생성은 돈이 드니 `check_cost`로 값을 먼저 사용자에게 보여 준다. 계획과 API 요약은 05-roadmap "남은 것" 5번.
+- 그림 생성은 Retro Diffusion API를 쓴다. 키는 환경변수 `RETRO_DIFFUSION_API_KEY`(Cursor Runtime Secret)로 들어온다. 주인공·보스의 방향별 그림이나 애니메이션처럼 PixelLab이 나은 것에는 `PIXELLAB_API_KEY`도 있다(API v2 `https://api.pixellab.ai/v2`, `Authorization: Bearer`). 생성은 돈이 드니 `check_cost`로 값을 먼저 사용자에게 보여 준다. 계획과 API 요약은 05-roadmap "남은 것" 5번. 뽑기는 `tools/art/generate.py`(`--yes` 없이 돌리면 값만 본다). Retro Diffusion API는 달러 잔액만 쓰고 웹의 무료 크레딧은 못 쓴다.
 - Mermaid 다이어그램을 고치면 `python3 tools/check_mermaid.py`를 돌린다.
 - 효과음을 고치면 `tools/sfx/`를 쓴다: `recipes.py`에서 고쳐 `preview.py`로 듣고, `SoundBank.cs`에 옮긴 뒤 `verify_cs.py`로 대조한다.
 - 도구 설명과 알려진 오탐 유형은 `tools/README.md`에 있다.

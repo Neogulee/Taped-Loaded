@@ -1,7 +1,7 @@
 # tools
 
 Unity 밖에서 쓰는 개발 도구. 모두 Python 3.9 이상이고, Unity는 이 폴더를 읽지 않는다(Assets 밖).
-결과물(`tools/out/`, `tools/sfx/out/`)은 git에 올리지 않는다.
+결과물(`tools/out/`, `tools/sfx/out/`, `tools/art/out/`)은 git에 올리지 않는다.
 
 | 도구 | 언제 | 하는 일 |
 |---|---|---|
@@ -9,6 +9,7 @@ Unity 밖에서 쓰는 개발 도구. 모두 Python 3.9 이상이고, Unity는 �
 | `check_mermaid.py` | 설계 문서의 다이어그램을 고친 뒤 | `docs/ooad/*.md`, `README.md`의 Mermaid 블록이 그려지는지 본다 |
 | `sfx/preview.py` | 효과음을 고치거나 들어 볼 때 | Unity 없이 같은 소리를 wav/mp3로 만든다. 크기 표와 제안 크기도 보여 준다 |
 | `sfx/verify_cs.py` | `SoundBank.cs`를 고친 뒤 | C# 레시피·크기 표가 파이썬 판(`sfx/recipes.py`)과 같은지 대조한다 |
+| `art/generate.py` | 그림을 새로 뽑을 때 | 값을 먼저 보여 주고, `--yes`면 PixelLab이나 Retro Diffusion으로 뽑아 `Assets/Art/Resources/Art/`에 `.meta`와 함께 넣는다 |
 
 ## C# 정적 점검
 
@@ -60,6 +61,23 @@ python3 tools/sfx/verify_cs.py          # SoundBank.cs ↔ recipes.py 대조. �
 4. `verify_cs.py`로 두 쪽이 표본 하나까지 같은지 확인한다.
 
 `SoundSynth.cs`의 계산 자체를 바꾸면 `sfx/synth.py`도 똑같이 바꾼다. 필요한 것: numpy, scipy. matplotlib(스펙트로그램)과 ffmpeg(mp3)는 있으면 쓴다.
+
+## 그림(art)
+
+`art/recipes.py`에 그림 목록(id·크기·대상 설명)과 공통 화풍 문구를, `art/generate.py`에 두 제공자 호출을 둔다.
+id는 게임이 찾는 이름이다: `player`, `junk`, 적은 `EnemyDefinition.Id`. 필요한 것: Pillow(`pip install pillow`).
+
+```sh
+python3 tools/art/generate.py pixellab                    # 값과 잔액만(청구 없음)
+python3 tools/art/generate.py pixellab drone --yes        # 드론만 뽑기
+python3 tools/art/generate.py retrodiffusion --yes        # rd_lite__topdown, 장당 $0.05
+python3 tools/art/generate.py retrodiffusion --style rd_pro__topdown   # 장당 $0.18
+```
+
+- 키는 환경변수 `PIXELLAB_API_KEY`, `RETRO_DIFFUSION_API_KEY`.
+- PixelLab은 `create-image-pixen`을 쓴다. 미리 값을 묻는 API가 없어서 잔액만 보여 준다. 재 보니 체험판에서 그림 한 장에 생성 1회였다.
+- Retro Diffusion은 `check_cost`로 값을 본다. **API는 미리 넣은 달러 잔액만 쓴다.** 웹사이트의 무료 크레딧(`credits`)은 API에서 못 쓰고, 잔액이 0이면 `would_use: blocked`, 실제 요청은 `insufficient_balance`로 실패한다(청구 없음).
+- 원본과 8배 확대판은 `tools/art/out/<제공자>/`에 남는다(git에 안 올린다). 게임에 넣는 판은 반투명을 끊고 투명 바깥을 잘라 정사각형으로 맞춘 것이다. `.meta`는 점 필터·압축 없음으로 쓰고, 이미 있으면 guid를 지킨다.
 
 ## 테스트 개수 세기
 
