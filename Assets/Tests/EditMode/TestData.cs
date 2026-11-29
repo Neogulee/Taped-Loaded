@@ -146,13 +146,10 @@ namespace TapedLoaded.Tests
         }
     }
 
-    /// <summary>
-    /// 테스트용 작은 콘텐츠. 적이 안 나오는 방 셋, 상점, 약한 보스.
-    /// withCombatRooms가 false면 경로에 상점만 나온다.
-    /// </summary>
+    /// <summary>테스트용 작은 콘텐츠. 적이 안 나오는 방 셋, 약한 보스.</summary>
     internal sealed class TestCatalog : IContentCatalog
     {
-        public TestCatalog(bool withCombatRooms = true)
+        public TestCatalog()
         {
             PartA = TestData.Part("part_a", 1f, 9, new[] { PartTag.Split }, new IPartEffect[] { new StatEffect(StatModifier.Flat(GunStat.ProjectileCount, 1f)) });
             PartB = TestData.Part("part_b", 1f, 9, new[] { PartTag.Explosive }, new IPartEffect[] { new OnHitExplosionEffect(0.5f, 1f) });
@@ -168,16 +165,13 @@ namespace TapedLoaded.Tests
             Parts = new[] { PartA, PartB, PartC, PartD, PartE, PartF };
             Rarities = new[] { RarityDefinition.Default };
 
-            CombatRooms = withCombatRooms
-                ? new[]
-                {
-                    Room("room_1", PartA),
-                    Room("room_2", PartB),
-                    Room("room_3", PartC),
-                }
-                : Array.Empty<RoomDefinition>();
+            CombatRooms = new[]
+            {
+                Room("room_1", PartA),
+                Room("room_2", PartB),
+                Room("room_3", PartC),
+            };
 
-            ShopRoom = new RoomDefinition("shop", "상점", string.Empty, RoomKind.Shop, LootTable.Empty, SpawnTable.None);
             BossRooms = new[] { new RoomDefinition("boss_room", "보스 방", string.Empty, RoomKind.Boss, LootTable.Empty, SpawnTable.None, Boss) };
         }
 
@@ -202,8 +196,6 @@ namespace TapedLoaded.Tests
         public IReadOnlyList<RarityDefinition> Rarities { get; }
 
         public IReadOnlyList<RoomDefinition> CombatRooms { get; }
-
-        public RoomDefinition ShopRoom { get; }
 
         public IReadOnlyList<RoomDefinition> BossRooms { get; }
 

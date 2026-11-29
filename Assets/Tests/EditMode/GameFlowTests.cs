@@ -241,13 +241,18 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
-        public void ShopRoom_OpensShop_AndLeavingGoesToWorkbench()
+        public void Workbench_VisitsShop_AndLeavingReturnsWithoutUsingAStage()
         {
-            GameFlow flow = NewFlow(new TestCatalog(withCombatRooms: false));
-
+            // UC-06, R-38: 스테이지를 끝낸 작업대에서 고물상에 들렀다 돌아온다. 다음 방을 고를 때까지 진열대는 그대로다.
+            GameFlow flow = NewFlow(new TestCatalog());
             _views.StageSelect.Listener.OnChooseRoute(0);
+            TickUntil(flow, () => flow.CurrentState is WorkbenchState);
+            Assert.IsTrue(_views.Workbench.Model.ShopOpen);
+
+            _views.Workbench.Listener.OnVisitShop();
             Assert.IsInstanceOf<ShopState>(flow.CurrentState);
             Assert.IsTrue(_views.Shop.Visible);
+            Assert.AreEqual(SoundCue.Confirm, _views.Sounds.Last);
 
             Assert.AreEqual(3, _views.Shop.Model.Items.Length, "드라이버를 뺀 자리까지 부품 3개");
             _views.Shop.Listener.OnBuyPart(0);
@@ -256,8 +261,18 @@ namespace TapedLoaded.Tests
 
             _views.Shop.Listener.OnLeave();
             Assert.IsInstanceOf<WorkbenchState>(flow.CurrentState);
+            Assert.IsFalse(_views.Shop.Visible);
             Assert.AreEqual(SoundCue.Confirm, _views.Sounds.Last);
-            Assert.AreEqual(1, flow.Run.StageIndex);
+            Assert.AreEqual(1, flow.Run.StageIndex, "고물상은 스테이지를 쓰지 않는다");
+            Assert.AreEqual(1, _views.Workbench.Model.Bag.Length);
+
+            _views.Workbench.Listener.OnVisitShop();
+            Assert.IsTrue(_views.Shop.Model.Items[0].Sold, "다시 들러도 같은 진열대");
+
+            _views.Shop.Listener.OnLeave();
+            _views.Workbench.Listener.OnContinue();
+            Assert.IsInstanceOf<StageSelectState>(flow.CurrentState);
+            Assert.AreEqual(2, _views.StageSelect.Model.StageNumber);
         }
 
         [Test]

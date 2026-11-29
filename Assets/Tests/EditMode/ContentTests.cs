@@ -105,10 +105,8 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
-        public void ShopAndBossRooms_AreWellFormed()
+        public void BossRooms_AreWellFormed()
         {
-            Assert.AreEqual(RoomKind.Shop, _catalog.ShopRoom.Kind);
-
             // 보스 셋(로봇 경비견, 로봇청소기, 3D 프린터) 중 하나가 마지막 스테이지에 나온다.
             Assert.GreaterOrEqual(_catalog.BossRooms.Count, 3);
             var bosses = new HashSet<string>();

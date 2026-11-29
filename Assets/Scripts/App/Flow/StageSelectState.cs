@@ -1,5 +1,4 @@
 using TapedLoaded.App.Views;
-using TapedLoaded.Domain.Map;
 using TapedLoaded.Domain.Runs;
 
 namespace TapedLoaded.App.Flow
@@ -26,8 +25,7 @@ namespace TapedLoaded.App.Flow
                 return;
             }
 
-            if (Run.CurrentNode.Kind == RoomKind.Shop) Flow.ChangeState(new ShopState(Flow));
-            else Flow.ChangeState(new CombatState(Flow));
+            Flow.ChangeState(new CombatState(Flow));
         }
 
         private void Refresh() => Views.StageSelect.Show(Models.CreateStageSelect(Run), this);

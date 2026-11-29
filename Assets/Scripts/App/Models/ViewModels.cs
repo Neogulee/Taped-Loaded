@@ -188,6 +188,9 @@ namespace TapedLoaded.App.Models
 
         public int Scrap { get; set; }
 
+        /// <summary>고물상에 들를 수 있는지(R-38). 스테이지를 끝낸 뒤 작업대에서는 늘 열려 있다.</summary>
+        public bool ShopOpen { get; set; }
+
         public int NextStageNumber { get; set; }
 
         public int TotalStages { get; set; }

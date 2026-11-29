@@ -150,6 +150,7 @@ namespace TapedLoaded.App.Models
             Bag = CreateBagCards(run),
             BagPreviews = CreateBagPreviews(run),
             Scrap = run.Wallet.Scrap,
+            ShopOpen = run.CanVisitShop,
             NextStageNumber = run.StageIndex + 1,
             TotalStages = run.TotalStages,
             Message = message,

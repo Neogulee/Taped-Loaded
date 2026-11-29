@@ -4,10 +4,10 @@ using TapedLoaded.Domain.Rewards;
 
 namespace TapedLoaded.Domain.Map
 {
+    /// <summary>방 종류. 상점은 방이 아니라 스테이지 사이에 들른다(R-38).</summary>
     public enum RoomKind
     {
         Combat,
-        Shop,
         Boss,
     }
 

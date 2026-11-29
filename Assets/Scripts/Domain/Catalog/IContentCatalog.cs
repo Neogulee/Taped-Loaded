@@ -22,8 +22,6 @@ namespace TapedLoaded.Domain.Catalog
 
         IReadOnlyList<RoomDefinition> CombatRooms { get; }
 
-        RoomDefinition ShopRoom { get; }
-
         /// <summary>마지막 스테이지에 나올 수 있는 보스 방. 런마다 하나를 무작위로 고른다(R-17).</summary>
         IReadOnlyList<RoomDefinition> BossRooms { get; }
     }

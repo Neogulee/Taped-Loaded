@@ -121,6 +121,7 @@
 [member?] Scripts/Presentation/UI/ImGuiScreens.cs: .Repaint
 [member?] Scripts/Presentation/UI/ImGuiScreens.cs: .Return
 [member?] Scripts/Presentation/UI/ImGuiScreens.cs: .RightArrow
+[member?] Scripts/Presentation/UI/ImGuiScreens.cs: .S
 [member?] Scripts/Presentation/UI/ImGuiScreens.cs: .ScrollWheel
 [member?] Scripts/Presentation/UI/ImGuiScreens.cs: .Use
 [member?] Scripts/Presentation/UI/ImGuiScreens.cs: .delta
@@ -172,7 +173,6 @@
 [using] Scripts/Domain/Combat/CombatEvent.cs uses 'Type' without using System
 [visibility] Scripts/App/Models/ViewModels.cs: Bag needs using ['TapedLoaded.Domain.Inventory']
 [visibility] Scripts/App/Views/ViewContracts.cs: Shop needs using ['TapedLoaded.Domain.Shops']
-[visibility] Scripts/Domain/Map/RoomDefinition.cs: Shop needs using ['TapedLoaded.Domain.Shops']
 [visibility] Scripts/Presentation/Audio/SoundBank.cs: Bag needs using ['TapedLoaded.Domain.Inventory']
 [visibility] Scripts/Presentation/Audio/SoundBank.cs: EnemyShot needs using ['TapedLoaded.Domain.Combat']
 [visibility] Scripts/Presentation/Audio/SoundBank.cs: Pickup needs using ['TapedLoaded.Domain.Combat']

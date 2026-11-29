@@ -12,18 +12,13 @@ namespace TapedLoaded.Domain.Map
 
         public int OptionsPerStage { get; set; } = 3;
 
-        public float ShopChance { get; set; } = 0.35f;
-
-        /// <summary>상점이 나올 수 있는 첫 스테이지 번호(0부터).</summary>
-        public int FirstShopStage { get; set; } = 1;
-
         /// <summary>생존 스테이지 길이(초).</summary>
         public float StageDurationSeconds { get; set; } = 60f;
 
         public bool IsBossStage(int stageIndex) => stageIndex >= TotalStages - 1;
     }
 
-    /// <summary>다음 방 후보를 만든다(UC-02).</summary>
+    /// <summary>다음 방 후보를 만든다(UC-02). 후보는 전투 방이나 보스 방이다. 상점은 스테이지 사이에 들른다(R-38).</summary>
     public sealed class RouteGenerator
     {
         private readonly MapRules _rules;
@@ -36,9 +31,7 @@ namespace TapedLoaded.Domain.Map
         public List<StageNode> Generate(
             int stageIndex,
             IReadOnlyList<RoomDefinition> combatRooms,
-            RoomDefinition shopRoom,
             IReadOnlyList<RoomDefinition> bossRooms,
-            bool previousWasShop,
             IRandom random)
         {
             if (combatRooms == null) throw new ArgumentNullException(nameof(combatRooms));
@@ -52,24 +45,13 @@ namespace TapedLoaded.Domain.Map
                 return nodes;
             }
 
-            bool includeShop = shopRoom != null
-                && stageIndex >= _rules.FirstShopStage
-                && !previousWasShop
-                && random.NextFloat() < _rules.ShopChance;
-
-            int combatSlots = MathUtil.Max(1, _rules.OptionsPerStage - (includeShop ? 1 : 0));
             var order = new List<int>(combatRooms.Count);
             for (int i = 0; i < combatRooms.Count; i++) order.Add(i);
             Shuffle(order, random);
 
-            for (int i = 0; i < combatSlots && i < order.Count; i++)
+            for (int i = 0; i < _rules.OptionsPerStage && i < order.Count; i++)
             {
                 nodes.Add(new StageNode(combatRooms[order[i]], stageIndex));
-            }
-
-            if (includeShop || (nodes.Count == 0 && shopRoom != null))
-            {
-                nodes.Insert(random.NextInt(0, nodes.Count + 1), new StageNode(shopRoom, stageIndex));
             }
 
             return nodes;
