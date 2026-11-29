@@ -172,7 +172,7 @@ classDiagram
 - **빌드는 값처럼 다룬다.** `GunBuild`는 만들어진 뒤 바뀌지 않는다. 부품이 바뀌면 `Gun`이 빌드를 버리고(`Version` 증가) 필요할 때 새로 계산한다. 전투 쪽은 `Version`만 보고 새 빌드를 받는다.
 - **효과는 빌드 내부를 모른다.** 효과는 `IBuildSink`에 "이 수정치를 더해 줘", "이 적중 효과를 달아 줘"라고만 말한다. 그래서 새 효과 종류를 추가해도 `Gun`과 `GunBuildCalculator`는 그대로다(OCP).
 - **효과와 부작용을 나눠 둔다.** 카드는 둘을 초록 줄과 빨간 줄로 나눠 보여 주고(R-24), 미리보기는 부작용을 하나도 빠뜨리지 않아야 한다(R-25). 같은 `StatEffect`라도 어느 목록에 있느냐로 뜻이 갈린다.
-- **희귀도는 종류에 붙는다(R-26).** `RarityDefinition`은 `PartDefinition`이 가지고, `PartInstance.Rarity`는 그 값을 넘겨줄 뿐이다. 희귀도는 빌드 계산에 들어가지 않으므로 `GunBuildCalculator`와 효과들은 희귀도를 모른다. 희귀도를 쓰는 곳은 뽑기(`OfferGenerator.WeightOf`), 가격(`EconomyRules.PriceOf`), 화면 색뿐이다. 예전의 부품 상태(녹슨~새)는 같은 부품을 위아래로만 줄 세워서 고민이 없었고, 같은 부품끼리의 차이는 이미 범위 굴림이 맡고 있어서 없앴다.
+- **희귀도는 종류에 붙는다(R-26).** `RarityDefinition`은 `PartDefinition`이 가지고, `PartInstance.Rarity`는 그 값을 넘겨줄 뿐이다. 희귀도는 빌드 계산에 들어가지 않으므로 `GunBuildCalculator`와 효과들은 희귀도를 모른다. 희귀도를 쓰는 곳은 뽑기(`OfferGenerator.WeightOf`), 부품 값(`EconomyRules.ValueOf`), 화면 색뿐이다. 예전의 부품 상태(녹슨~새)는 같은 부품을 위아래로만 줄 세워서 고민이 없었고, 같은 부품끼리의 차이는 이미 범위 굴림이 맡고 있어서 없앴다.
 - **배수형 수정치의 크기 조절**은 `StatModifier.Scaled`가 맡는다. "1에서 벗어난 정도"를 키우므로 ×0.6을 1.4배 하면 ×0.44가 된다. 지금 콘텐츠는 배율 1만 쓰지만(R-02 없앰) 강화 같은 규칙을 위해 `IPartEffect.ApplyTo(sink, scale)`의 배율과 함께 남겨 둔다.
 - **예상 DPS는 적중 효과가 자기 몫을 적는다(R-28).** `GunBuild`는 빌드를 만들 때 `DamageEstimate`에 탄 피해를 넣고, 적중 효과 중 `IDamageEstimating`을 구현한 것(폭발, 화상)에게 자기 몫을 적게 한다. 연쇄·둔화·밀치기는 한 마리 기준으로 피해를 더하지 않으므로 구현하지 않는다(ISP). 화상이 겹치지 않는다는 규칙은 `DamageEstimate.AddBurn`이 전투 규칙과 똑같이(가장 센 것만) 따른다. `IBuildSink`와 같은 모으는 그릇(Collecting Parameter)이라, 새 피해 효과도 이 계산을 고치지 않고 끼어든다. 값은 빌드를 만들 때 한 번만 계산한다. HUD가 매 프레임 읽기 때문이다.
 - **범위는 정의에, 굴린 값은 인스턴스에(Type Object).** `PartDefinition`은 줄마다 `EffectRange`(최소·최대)를 갖고, `PartInstance`는 만들어질 때 한 번 굴린 실제 효과를 갖는다(R-20). 빌드 계산은 인스턴스의 굴린 효과만 보므로 `GunBuildCalculator`는 범위를 모른다.
@@ -374,6 +374,7 @@ classDiagram
         +TryScrapFromBag(int) RunActionResult
         +ReinforceCostOf(int) int
         +TryReinforce(int) RunActionResult
+        +bool CanVisitShop
         +OpenShop() Shop
         +TryBuyPart(Shop, int) RunActionResult
         +CompleteCurrentStage() int
@@ -395,7 +396,9 @@ classDiagram
     class EconomyRules {
         +RerollCost(int) int
         +int ShopPartCount
+        +float ShopPriceRatio
         +ReinforceCost(int) int
+        +ValueOf(PartInstance) int
         +PriceOf(PartInstance) int
         +SellValueOf(PartInstance) int
     }
@@ -413,7 +416,7 @@ classDiagram
     RunSession ..> RouteGenerator
     RunSession ..> EconomyRules
     RunSession ..> RewardOffer : 생성·확정
-    RunSession ..> Shop : 생성·판매
+    RunSession o-- "0..1" Shop : 스테이지 사이 진열대
     Loadout *-- "3" Gun
 ```
 
@@ -421,7 +424,8 @@ classDiagram
 
 - **결제와 상태 변경을 한곳에서.** 리롤은 "고철 차감 + 후보 교체", 상점 구매는 "고철 차감 + 팔림 표시 + 가방에 넣기"처럼 여러 객체를 함께 바꾼다. 이런 행동은 모두 `RunSession`을 거치게 해서 불변식(I-01~I-03, I-05)을 지킨다. `RewardOffer`의 상태 변경 메서드가 `internal`인 이유다. 다른 어셈블리는 결제를 건너뛸 수 없다.
 - **실패는 예외가 아니라 결과값.** 고철 부족, 이미 팔린 상품처럼 플레이어가 충분히 할 수 있는 실수는 `RunActionResult`로 돌려준다. 예외는 계약 위반(잘못된 인덱스로 내부 메서드 호출 등)에만 쓴다.
-- **가격 공식은 `EconomyRules`에만.** 리롤·부품 가격·판매가·보강 공식과 상점 부품 수가 흩어지지 않게 했다(Information Expert).
+- **가격 공식은 `EconomyRules`에만.** 리롤·부품 값·상점가·분해 가치·보강 공식과 상점 부품 수가 흩어지지 않게 했다(Information Expert). 상점가와 분해 가치는 둘 다 부품 값(`ValueOf`)에 비율을 곱하므로, 상점 물가는 `ShopPriceRatio` 하나로 맞추고 분해 가치는 건드리지 않는다(R-14).
+- **고물상은 방이 아니라 스테이지 사이에 연다(R-38).** `RunSession`이 스테이지 사이 진열대를 들고 있다가 `ChooseRoute`에서 버린다. 그래서 상점 화면을 몇 번 열고 닫아도 `OpenShop`이 같은 `Shop`을 돌려주고(나갔다 들어오는 것으로 물건을 다시 뽑을 수 없다), 지난 진열대로 사려는 호출은 `TryBuyPart`가 `InvalidSelection`으로 막는다. 들를 수 있는지(`CanVisitShop`)도 런이 정하고, 작업대 화면은 그 값으로 버튼을 켤지만 정한다. 방 종류에서 상점을 빼서 경로·전투 준비·클리어 보상에 있던 "상점 방이면" 분기가 모두 없어졌다.
 - **보강도 결제와 변경을 한 번에(R-34).** `RunSession.TryReinforce`가 값(그 총의 보강 횟수로 정해짐)을 치르고 `Gun.Reinforce`를 부른다. 고철이 모자라면 아무것도 바꾸지 않고 `NotEnoughScrap`을 돌려준다.
 
 ## 4. 애플리케이션 계층
@@ -657,7 +661,6 @@ classDiagram
 stateDiagram-v2
     [*] --> StageSelect : StartNewRun
     StageSelect --> Combat : 전투·보스 방
-    StageSelect --> Shop : 상점 방
     state Combat {
         [*] --> Fighting
         Fighting --> Reward : 보상 대기(Push)
@@ -665,10 +668,13 @@ stateDiagram-v2
     }
     Combat --> Workbench : 클리어
     Combat --> Result : 사망 / 보스 처치
+    Workbench --> Shop : 고물상 들르기
     Shop --> Workbench : 나가기
     Workbench --> StageSelect : 다음 방으로
     Result --> StageSelect : 다시 시작
 ```
+
+고물상(R-38)은 작업대에서만 들어가고, 나오면 작업대로 돌아온다. 위에 얹지 않고 상태를 바꾸는(`ChangeState`) 까닭은 작업대가 들고 있을 것이 없어서다. 작업대는 들어올 때마다 런에서 화면 모델을 새로 만들고, 진열대는 런이 들고 있다.
 
 보상은 전투를 끝내지 않고 위에 얹힌다. 그래서 상태를 스택으로 관리한다(푸시다운 오토마타). 아래에 깔린 전투는 `Tick`을 받지 않으므로 자동으로 멈추고, 보상이 빠지면 `OnUncovered`에서 바뀐 빌드를 다시 받는다.
 
@@ -901,13 +907,13 @@ sequenceDiagram
 | 유스케이스·규칙 | 클래스 | 테스트 |
 |---|---|---|
 | UC-01 런 시작 | `GameFlow.StartNewRun`, `RunSession` | `GameFlowTests.StartNewRun_ShowsStageSelect` |
-| UC-02 방 고르기, R-17 | `RouteGenerator`, `StageSelectState`, `BuiltInRooms`(방마다 잘 나오는 부품) | `RunSessionTests.Route_*`(보스 무작위 포함), `GameFlowTests.ChoosingCombatRoom_StartsCombat`, `ContentTests.EveryPart_IsFavoredBySomeCombatRoom` |
+| UC-02 방 고르기, R-17 | `RouteGenerator`, `StageSelectState`, `BuiltInRooms`(방마다 잘 나오는 부품) | `RunSessionTests.Route_*`(보스 전까지 전투 방만, 보스 무작위), `GameFlowTests.ChoosingCombatRoom_StartsCombat`, `ContentTests.EveryPart_IsFavoredBySomeCombatRoom` |
 | UC-03 전투, R-07~R-09 | `CombatWorld`, `GunMount`, `*Trigger` | `CombatWorldTests` 전체 |
 | UC-04 보상, R-10, R-11 | `RewardState`, `RunSession`, `OfferGenerator`, `RewardScreen`(단축키) | `RunSessionTests.AddJunk_*`, `TakeReward*`, `Offer_CannotBeResolvedTwice`, `OfferGeneratorTests`, `GameFlowTests.PendingReward_*` |
 | UC-05 리롤, R-12 | `RunSession.TryReroll`, `EconomyRules.RerollCost` | `RunSessionTests.Reroll_*`, `EconomyTests.RerollCost_Escalates`, `GameFlowTests.RerollWithoutScrap_*` |
-| UC-06 상점 | `ShopState`, `RunSession.OpenShop/TryBuyPart`, `EconomyRules.ShopPartCount`, `ScreenModelFactory.CreateShop`(미리보기), `ShopScreen`(단축키) | `RunSessionTests.Shop_*`, `GameFlowTests.ShopRoom_*`(3개 판매), `ScreenModelFactoryTests.Shop_*` |
+| UC-06 상점, R-38 고물상 들르기 | `ShopState`, `WorkbenchState.OnVisitShop`, `RunSession.CanVisitShop/OpenShop/TryBuyPart`, `EconomyRules.ShopPartCount`, `ScreenModelFactory.CreateShop`(미리보기), `WorkbenchViewModel.ShopOpen`, `WorkbenchScreen`(고물상 들르기 [S]), `ShopScreen`(단축키) | `RunSessionTests.Shop_*`(스테이지 사이에만 열림, 다음 방을 고를 때까지 같은 진열대, 지난 진열대로는 못 삼), `GameFlowTests.Workbench_VisitsShop_*`(3개 판매, 스테이지를 쓰지 않음, 다시 들러도 같은 진열대), `ScreenModelFactoryTests.Shop_*` |
 | UC-07 작업대, R-14 | `WorkbenchState`, `RunSession.TryAttachFromBag/TryScrapFromBag/TryReinforce`, `ScreenModelFactory.CreateBagPreviews`, `WorkbenchScreen`(가방 가로 스크롤, 단축키) | `RunSessionTests.ScrapFromBag_*`, `AttachFromBag_*`, `GameFlowTests.Workbench_Reinforce_*`, `ScreenModelFactoryTests.Workbench_*` |
-| UC-08 클리어, R-16 | `CombatState.Finish`, `RunSession.CompleteCurrentStage` | `GameFlowTests.ClearingStage_*`, `RunSessionTests.CompleteCombatStage_*` |
+| UC-08 클리어, R-16 | `CombatState.Finish`, `RunSession.CompleteCurrentStage` | `GameFlowTests.ClearingStage_*`, `RunSessionTests.CompleteStage_PaysClearReward` |
 | UC-09 런 끝 | `ResultState` | `GameFlowTests.PlayerDeath_ShowsDefeat`, `ClearingBossStage_*` |
 | UC-10 총 정보, R-27 | `GameFlow.ToggleGunInfo`, `GunInfoState`, `ScreenModelFactory.CreateGunInfo`, `GunInfoScreen`, `UnityInputSource.WasGunInfoPressed` | `GameFlowTests.GunInfo_*`, `PlayerDeath_ShowsDefeat` |
 | R-01 스탯 | `StatSheet`, `StatModifier`, `PartInstance` | `StatsTests`, `GunBuildTests` |
@@ -934,6 +940,6 @@ sequenceDiagram
 | 키보드 선택(요구사항 규칙 20) | `ImGuiScreenHost.ConsumeKey`, `ImGuiScreen`의 `KeyPressed/NumberPressed/ArrowPressed/ConfirmPressed`, 보상·작업대·상점의 `HandleKeys`, 방 고르기·결과 화면 | 없음(IMGUI라 플레이로 확인) |
 | R-34 보강 | `Gun.Reinforce`, `GunBuildCalculator`, `EconomyRules.ReinforceCost`, `RunSession.TryReinforce`, `WorkbenchState.OnReinforce`, `WorkbenchScreen` | `EconomyTests.ReinforceCost_*`, `RunSessionTests.Reinforce_*`, `GunBuildTests.Reinforce_*`, `GameFlowTests.Workbench_Reinforce_*` |
 | R-24 카드 분량, 붙이기 미리보기 | `PartTextFormatter.CreateCard`, `Gun.PreviewWith`, `GunTextFormatter.CreatePreview`, `RewardScreen`, `WorkbenchScreen`, `ShopScreen` | `ContentTests.EveryPart_HasAtMostThreeEffectLines`, `TextFormattingTests.RangedLine_*`, `GunPreview_*`, `GunBuildTests.PreviewWith_*` |
-| R-26 부품별 희귀도, R-14 가격 | `PartDefinition.Rarity`, `BuiltInRarities`, `EconomyRules.PriceOf` | `GunBuildTests.Rarity_DoesNotScaleEffects`, `EffectRangeTests.RolledValue_IsAppliedAsIs`, `EconomyTests.Price_FollowsRarityMultiplier`, `ContentTests.EveryPart_HasACatalogRarity_*` |
+| R-26 부품별 희귀도, R-14 가격 | `PartDefinition.Rarity`, `BuiltInRarities`, `EconomyRules.ValueOf/PriceOf/SellValueOf`, `EconomyRules.ShopPriceRatio` | `GunBuildTests.Rarity_DoesNotScaleEffects`, `EffectRangeTests.RolledValue_IsAppliedAsIs`, `EconomyTests.ShopPrice_*`(희귀도 배율 뒤 0.6, 분해 가치와 부품 값 사이), `EconomyTests.SellValue_*`, `ContentTests.EveryPart_HasACatalogRarity_*` |
 | NFR-02 결정성 | `SplitMix64Random`, `RunSession` | `RunSessionTests.SameSeed_ProducesSameRouteAndOffers` |
 | NFR-03 테스트 가능성 | 순수 C# 계층 전체 | Unity 없이 도는 EditMode 테스트 전체 |

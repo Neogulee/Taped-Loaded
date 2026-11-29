@@ -25,7 +25,7 @@ namespace TapedLoaded.Domain.Runs
         private readonly OfferGenerator _offers;
         private readonly RouteGenerator _routes;
         private List<StageNode> _routeOptions;
-        private bool _previousWasShop;
+        private Shop _shop;
 
         public RunSession(IContentCatalog catalog, GameRules rules, ulong seed)
         {
@@ -85,13 +85,7 @@ namespace TapedLoaded.Domain.Runs
             EnsureInProgress();
             if (_routeOptions == null)
             {
-                _routeOptions = _routes.Generate(
-                    StageIndex,
-                    Catalog.CombatRooms,
-                    Catalog.ShopRoom,
-                    Catalog.BossRooms,
-                    _previousWasShop,
-                    _random);
+                _routeOptions = _routes.Generate(StageIndex, Catalog.CombatRooms, Catalog.BossRooms, _random);
             }
 
             return _routeOptions;
@@ -103,6 +97,7 @@ namespace TapedLoaded.Domain.Runs
             if (CurrentNode != null) return RunActionResult.AlreadyResolved;
             if (index < 0 || index >= options.Count) return RunActionResult.InvalidSelection;
             CurrentNode = options[index];
+            _shop = null;
             return RunActionResult.Success;
         }
 
@@ -111,7 +106,7 @@ namespace TapedLoaded.Domain.Runs
         public CombatSetup CreateCombatSetup()
         {
             EnsureInProgress();
-            Guard.That(CurrentNode != null && CurrentNode.Kind != RoomKind.Shop, "전투 방이 선택되지 않았습니다.");
+            Guard.That(CurrentNode != null, "방이 선택되지 않았습니다.");
 
             RoomDefinition room = CurrentNode.Room;
             StageGoal goal = room.Kind == RoomKind.Boss
@@ -132,7 +127,7 @@ namespace TapedLoaded.Domain.Runs
         }
 
         /// <summary>
-        /// 현재 방을 끝낸다. 전투 방이면 클리어 보상을 주고(R-16), 보스 방이면 승리한다.
+        /// 현재 방을 끝낸다. 클리어 보상을 주고(R-16), 보스 방이면 승리한다.
         /// 받은 고철 양을 돌려준다.
         /// </summary>
         public int CompleteCurrentStage()
@@ -141,15 +136,10 @@ namespace TapedLoaded.Domain.Runs
             Guard.That(CurrentNode != null, "끝낼 방이 없습니다.");
 
             RoomKind kind = CurrentNode.Kind;
-            int reward = 0;
-            if (kind != RoomKind.Shop)
-            {
-                reward = Rules.Economy.StageClearReward(StageIndex);
-                Wallet.Earn(reward);
-                Statistics.StagesCleared++;
-            }
+            int reward = Rules.Economy.StageClearReward(StageIndex);
+            Wallet.Earn(reward);
+            Statistics.StagesCleared++;
 
-            _previousWasShop = kind == RoomKind.Shop;
             CurrentNode = null;
             _routeOptions = null;
 
@@ -314,10 +304,36 @@ namespace TapedLoaded.Domain.Runs
 
         // ───────────────────────── 상점(UC-06) ─────────────────────────
 
+        /// <summary>R-38: 스테이지를 끝낸 뒤 다음 방을 고르기 전까지 고물상에 들를 수 있다. 첫 스테이지 전에는 닫혀 있다.</summary>
+        public bool CanVisitShop => Status == RunStatus.InProgress && CurrentNode == null && StageIndex > 0;
+
+        /// <summary>
+        /// R-38: 이번 스테이지 사이의 진열대. 처음 들를 때 채우고, 다음 방을 고를 때까지 같은 것을 돌려준다.
+        /// 그래서 나갔다 들어와도 물건이 바뀌지 않는다(산 것은 팔린 채로 남는다).
+        /// </summary>
         public Shop OpenShop()
         {
             EnsureInProgress();
+            Guard.That(CanVisitShop, "고물상은 스테이지를 끝낸 뒤 다음 방을 고르기 전까지만 열려 있습니다.");
+            if (_shop == null) _shop = StockShop();
+            return _shop;
+        }
 
+        public RunActionResult TryBuyPart(Shop shop, int itemIndex)
+        {
+            if (shop == null || shop != _shop || !shop.IsValidIndex(itemIndex)) return RunActionResult.InvalidSelection;
+
+            ShopItem item = shop.Items[itemIndex];
+            if (item.IsSold) return RunActionResult.SoldOut;
+            if (!Wallet.TrySpend(item.Price)) return RunActionResult.NotEnoughScrap;
+
+            item.MarkSold();
+            Bag.Add(item.Part);
+            return RunActionResult.Success;
+        }
+
+        private Shop StockShop()
+        {
             // 상점은 방 편향 없이, 희귀도는 2스테이지 뒤의 분포로 뽑는다(R-18).
             IReadOnlyList<PartDefinition> pool = Catalog.Parts;
             int rarityStage = StageIndex + Rules.Economy.ShopRarityStageBonus;
@@ -333,19 +349,6 @@ namespace TapedLoaded.Domain.Runs
             }
 
             return new Shop(items);
-        }
-
-        public RunActionResult TryBuyPart(Shop shop, int itemIndex)
-        {
-            if (shop == null || !shop.IsValidIndex(itemIndex)) return RunActionResult.InvalidSelection;
-
-            ShopItem item = shop.Items[itemIndex];
-            if (item.IsSold) return RunActionResult.SoldOut;
-            if (!Wallet.TrySpend(item.Price)) return RunActionResult.NotEnoughScrap;
-
-            item.MarkSold();
-            Bag.Add(item.Part);
-            return RunActionResult.Success;
         }
 
         private void EnsureInProgress()

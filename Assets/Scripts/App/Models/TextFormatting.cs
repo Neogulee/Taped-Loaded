@@ -43,7 +43,6 @@ namespace TapedLoaded.App.Models
             switch (kind)
             {
                 case RoomKind.Combat: return "전투";
-                case RoomKind.Shop: return "상점";
                 case RoomKind.Boss: return "보스";
                 default: return kind.ToString();
             }

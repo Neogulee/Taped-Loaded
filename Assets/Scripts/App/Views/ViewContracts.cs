@@ -181,6 +181,9 @@ namespace TapedLoaded.App.Views
         /// <summary>고철로 이 총의 적재 한도를 늘린다(R-34).</summary>
         void OnReinforce(int gunIndex);
 
+        /// <summary>고물상에 들른다(R-38). 나오면 작업대로 돌아온다.</summary>
+        void OnVisitShop();
+
         void OnContinue();
     }
 

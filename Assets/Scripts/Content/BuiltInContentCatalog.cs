@@ -23,7 +23,6 @@ namespace TapedLoaded.Content
             Parts = parts.All;
             Rarities = rarities.All;
             CombatRooms = BuiltInRooms.CreateCombatRooms(parts, enemies);
-            ShopRoom = BuiltInRooms.CreateShop();
             BossRooms = BuiltInRooms.CreateBossRooms(enemies);
         }
 
@@ -34,8 +33,6 @@ namespace TapedLoaded.Content
         public IReadOnlyList<RarityDefinition> Rarities { get; }
 
         public IReadOnlyList<RoomDefinition> CombatRooms { get; }
-
-        public RoomDefinition ShopRoom { get; }
 
         public IReadOnlyList<RoomDefinition> BossRooms { get; }
     }

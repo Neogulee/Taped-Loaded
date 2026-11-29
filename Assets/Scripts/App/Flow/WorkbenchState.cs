@@ -4,7 +4,10 @@ using TapedLoaded.Domain.Runs;
 
 namespace TapedLoaded.App.Flow
 {
-    /// <summary>UC-07 작업대 정비. 스테이지 사이에서 가방 부품을 붙이거나 분해하고, 고철로 총을 보강한다. 붙인 부품은 떼지 않는다.</summary>
+    /// <summary>
+    /// UC-07 작업대 정비. 스테이지 사이에서 가방 부품을 붙이거나 분해하고, 고철로 총을 보강한다. 붙인 부품은 떼지 않는다.
+    /// 여기서 고물상에 들렀다 돌아올 수 있다(UC-06, R-38).
+    /// </summary>
     public sealed class WorkbenchState : GameStateBase, IWorkbenchListener
     {
         private readonly string _header;
@@ -26,6 +29,18 @@ namespace TapedLoaded.App.Flow
         public void OnScrap(int bagIndex) => Handle(Run.TryScrapFromBag(bagIndex), SoundCue.ScrapGained);
 
         public void OnReinforce(int gunIndex) => Handle(Run.TryReinforce(gunIndex), SoundCue.Reinforced);
+
+        public void OnVisitShop()
+        {
+            if (!Run.CanVisitShop)
+            {
+                Sounds.Play(SoundCue.Denied);
+                return;
+            }
+
+            Sounds.Play(SoundCue.Confirm);
+            Flow.ChangeState(new ShopState(Flow));
+        }
 
         public void OnContinue()
         {

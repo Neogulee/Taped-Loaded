@@ -48,6 +48,8 @@ namespace TapedLoaded.Tests
         public void Shop_PreviewsUnsoldParts_AndDropsThePreviewOnceSold()
         {
             RunSession run = NewRun();
+            run.ChooseRoute(0);
+            run.CompleteCurrentStage();
             Shop shop = run.OpenShop();
 
             ShopViewModel before = _models.CreateShop(run, shop, null);

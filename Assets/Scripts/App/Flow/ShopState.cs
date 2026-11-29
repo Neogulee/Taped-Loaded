@@ -5,7 +5,7 @@ using TapedLoaded.Domain.Shops;
 
 namespace TapedLoaded.App.Flow
 {
-    /// <summary>UC-06 상점 이용. 나가면 스테이지 하나를 쓴 것으로 치고 작업대로 간다.</summary>
+    /// <summary>UC-06 상점 이용. 작업대에서 들어오고, 나가면 작업대로 돌아간다. 스테이지를 쓰지 않는다(R-38).</summary>
     public sealed class ShopState : GameStateBase, IShopListener
     {
         private Shop _shop;
@@ -30,7 +30,6 @@ namespace TapedLoaded.App.Flow
         public void OnLeave()
         {
             Sounds.Play(SoundCue.Confirm);
-            Run.CompleteCurrentStage();
             Flow.ChangeState(new WorkbenchState(Flow, "고물상에서 나왔어요."));
         }
 

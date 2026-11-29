@@ -24,8 +24,8 @@ namespace TapedLoaded.Domain.Shops
     }
 
     /// <summary>
-    /// 고물상 한 번 방문분의 진열대. 부품 몇 개(EconomyRules.ShopPartCount)와 팔렸는지만 든다.
-    /// 값 치르기와 가방에 넣기는 RunSession이 한다.
+    /// 스테이지 사이 한 번분의 고물상 진열대(R-38). 그 사이에는 몇 번 들러도 같은 진열대다.
+    /// 부품 몇 개(EconomyRules.ShopPartCount)와 팔렸는지만 든다. 값 치르기와 가방에 넣기는 RunSession이 한다.
     /// </summary>
     public sealed class Shop
     {

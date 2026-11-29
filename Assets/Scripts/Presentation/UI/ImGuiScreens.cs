@@ -492,7 +492,7 @@ namespace TapedLoaded.Presentation.UI
     }
 
     /// <summary>
-    /// UC-07 작업대. 위에 총 3자루(요약·붙은 부품·보강), 아래에 가방.
+    /// UC-07 작업대. 위에 총 3자루(요약·붙은 부품·보강), 아래에 가방, 맨 아래 줄에 분해·고물상 들르기(R-38)·다음 방으로.
     /// 가방 카드는 가로로 늘어놓고 넘치면 그 줄만 가로로 스크롤한다(마우스 휠도 가로로 움직인다).
     /// 카드를 고르면 그 부품을 총마다 붙였을 때의 미리보기가 총 칸 아래에 나오고, 그 칸을 누르면 붙는다(보상 화면과 같은 방식).
     /// 붙인 부품은 떼지 않는다. 총 칸은 판단에 필요한 것(DPS·열·적재·부품)만 짧게 보이고, 자세한 건 총 정보(Tab)에 있다.
@@ -590,7 +590,18 @@ namespace TapedLoaded.Presentation.UI
             }
 
             GUILayout.Space(ColumnGap);
-            GUILayout.Label(ImGuiDraw.Colored("Tab: 총 정보", ImGuiDraw.MutedHex), styles.SmallCenter, GUILayout.Width(width), GUILayout.Height(ActionHeight));
+            if (m.ShopOpen)
+            {
+                if (GUILayout.Button("고물상 들르기 [S]", styles.Button, GUILayout.Width(width), GUILayout.Height(ActionHeight)))
+                {
+                    Defer(() => listener.OnVisitShop());
+                }
+            }
+            else
+            {
+                GUILayout.Space(width);
+            }
+
             GUILayout.Space(ColumnGap);
             if (GUILayout.Button($"다음 방으로 (스테이지 {m.NextStageNumber}/{m.TotalStages}) [Enter]", styles.BigButton, GUILayout.Width(width), GUILayout.Height(ActionHeight)))
             {
@@ -603,12 +614,18 @@ namespace TapedLoaded.Presentation.UI
             GUILayout.EndArea();
         }
 
-        /// <summary>←/→ 가방 카드 고르기, 1·2·3 그 총에 붙이기, X 분해, Enter/Space 다음 방으로.</summary>
+        /// <summary>←/→ 가방 카드 고르기, 1·2·3 그 총에 붙이기, X 분해, S 고물상 들르기, Enter/Space 다음 방으로.</summary>
         private void HandleKeys(WorkbenchViewModel m, IWorkbenchListener listener)
         {
             if (ConfirmPressed())
             {
                 Defer(() => listener.OnContinue());
+                return;
+            }
+
+            if (m.ShopOpen && KeyPressed(KeyCode.S))
+            {
+                Defer(() => listener.OnVisitShop());
                 return;
             }
 
@@ -674,6 +691,8 @@ namespace TapedLoaded.Presentation.UI
             GUILayout.BeginHorizontal();
             GUILayout.Label($"가방 ({m.Bag.Length})", styles.Header, GUILayout.ExpandWidth(false));
             if (m.Bag.Length > 1) GUILayout.Label(ImGuiDraw.Colored("  ←/→ 카드 고르기", ImGuiDraw.MutedHex), styles.Small);
+            GUILayout.FlexibleSpace();
+            GUILayout.Label(ImGuiDraw.Colored("Tab: 총 정보", ImGuiDraw.MutedHex), styles.SmallRight, GUILayout.ExpandWidth(false));
             GUILayout.EndHorizontal();
             if (m.Bag.Length == 0)
             {

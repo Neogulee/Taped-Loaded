@@ -151,10 +151,6 @@ namespace TapedLoaded.Content
                 floorColorHex: "#302C1E"),
         };
 
-        public static RoomDefinition CreateShop() =>
-            new RoomDefinition("junk_dealer", "고물상", "쓸 만한 부품을 몇 개 팔아요.", RoomKind.Shop,
-                LootTable.Empty, SpawnTable.None);
-
         /// <summary>보스 방 셋. 마지막 스테이지에서 하나가 무작위로 나온다(R-17).</summary>
         public static IReadOnlyList<RoomDefinition> CreateBossRooms(BuiltInEnemies enemies) => new[]
         {

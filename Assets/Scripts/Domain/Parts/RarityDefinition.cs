@@ -39,7 +39,7 @@ namespace TapedLoaded.Domain.Parts
         /// <summary>0이 가장 흔하다. 화면이 색을 고를 때도 쓴다.</summary>
         public int Rank { get; }
 
-        /// <summary>상점 가격 = 부품 기본 가격 × 이 배율(R-14).</summary>
+        /// <summary>부품 값 = 부품 기본 가격 × 이 배율(R-14). 상점가와 분해 가치가 부품 값에서 나온다.</summary>
         public float PriceMultiplier { get; }
 
         public float BaseDropWeight { get; }

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
@@ -135,6 +136,9 @@ namespace TapedLoaded.Tests
         public void Shop_SellsDistinctParts_AndPreventsDoubleBuying()
         {
             RunSession run = NewRun(100);
+            run.ChooseRoute(0);
+            run.CompleteCurrentStage();
+            int scrap = run.Wallet.Scrap;
             Shop shop = run.OpenShop();
 
             Assert.AreEqual(run.Rules.Economy.ShopPartCount, shop.Items.Count);
@@ -142,9 +146,36 @@ namespace TapedLoaded.Tests
 
             int price = shop.Items[0].Price;
             Assert.AreEqual(RunActionResult.Success, run.TryBuyPart(shop, 0));
-            Assert.AreEqual(100 - price, run.Wallet.Scrap);
+            Assert.AreEqual(scrap - price, run.Wallet.Scrap);
             Assert.IsTrue(run.Bag.Contains(shop.Items[0].Part));
             Assert.AreEqual(RunActionResult.SoldOut, run.TryBuyPart(shop, 0));
+        }
+
+        [Test]
+        public void Shop_OpensOnlyBetweenStages_AndKeepsItsStockUntilTheNextRoom()
+        {
+            // R-38: 첫 스테이지 전과 방 안에서는 닫혀 있고, 스테이지를 끝내면 열린다.
+            // 다음 방을 고를 때까지는 같은 진열대이고, 그 뒤에는 새로 채운다. 지난 진열대로는 살 수 없다.
+            RunSession run = NewRun(100);
+            Assert.IsFalse(run.CanVisitShop, "첫 스테이지 전");
+            Assert.Throws<InvalidOperationException>(() => run.OpenShop());
+
+            run.ChooseRoute(0);
+            Assert.IsFalse(run.CanVisitShop, "방 안");
+            run.CompleteCurrentStage();
+            Assert.IsTrue(run.CanVisitShop, "스테이지를 끝낸 뒤");
+
+            Shop first = run.OpenShop();
+            Assert.AreEqual(RunActionResult.Success, run.TryBuyPart(first, 0));
+            Assert.AreSame(first, run.OpenShop(), "나갔다 들어와도 같은 진열대");
+            Assert.IsTrue(run.OpenShop().Items[0].IsSold);
+
+            run.ChooseRoute(0);
+            Assert.AreEqual(RunActionResult.InvalidSelection, run.TryBuyPart(first, 1), "방을 고르면 지난 진열대는 닫힌다");
+            run.CompleteCurrentStage();
+            Shop second = run.OpenShop();
+            Assert.AreNotSame(first, second);
+            Assert.IsFalse(second.Items.Any(item => item.IsSold));
         }
 
         [Test]
@@ -170,12 +201,20 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
-        public void Route_FirstStageNeverOffersShop()
+        public void Route_OffersOnlyCombatRoomsUntilTheBoss()
         {
-            for (ulong seed = 1; seed <= 40; seed++)
+            // R-38: 상점은 방이 아니라 스테이지 사이에 들르므로, 보스 전까지 후보는 모두 전투 방이다.
+            for (ulong seed = 1; seed <= 20; seed++)
             {
-                RunSession run = new RunSession(_catalog, TestData.RichRules(), seed);
-                Assert.IsTrue(run.GetRouteOptions().All(node => node.Kind == RoomKind.Combat), $"seed {seed}");
+                var run = new RunSession(_catalog, TestData.RichRules(), seed);
+                while (!run.Rules.Map.IsBossStage(run.StageIndex))
+                {
+                    IReadOnlyList<StageNode> options = run.GetRouteOptions();
+                    Assert.AreEqual(run.Rules.Map.OptionsPerStage, options.Count, $"seed {seed}, stage {run.StageIndex}");
+                    Assert.IsTrue(options.All(node => node.Kind == RoomKind.Combat), $"seed {seed}, stage {run.StageIndex}");
+                    run.ChooseRoute(0);
+                    run.CompleteCurrentStage();
+                }
             }
         }
 
@@ -213,7 +252,7 @@ namespace TapedLoaded.Tests
             var seen = new HashSet<string>();
             for (ulong seed = 1; seed <= 40; seed++)
             {
-                List<StageNode> nodes = generator.Generate(0, _catalog.CombatRooms, _catalog.ShopRoom, rooms, false, new SplitMix64Random(seed));
+                List<StageNode> nodes = generator.Generate(0, _catalog.CombatRooms, rooms, new SplitMix64Random(seed));
                 Assert.AreEqual(1, nodes.Count);
                 seen.Add(nodes[0].Room.Id);
             }
@@ -222,16 +261,14 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
-        public void CompleteCombatStage_PaysClearReward_ShopDoesNot()
+        public void CompleteStage_PaysClearReward()
         {
-            var run = new RunSession(new TestCatalog(withCombatRooms: false), TestData.RichRules(0), 5);
-            Assert.AreEqual(RoomKind.Shop, run.GetRouteOptions()[0].Kind);
+            RunSession run = NewRun(0);
             run.ChooseRoute(0);
-            Assert.AreEqual(0, run.CompleteCurrentStage());
+            int reward = run.Rules.Economy.StageClearReward(0);
 
-            var combatRun = NewRun(0);
-            combatRun.ChooseRoute(0);
-            Assert.AreEqual(combatRun.Rules.Economy.StageClearReward(0), combatRun.CompleteCurrentStage());
+            Assert.AreEqual(reward, run.CompleteCurrentStage());
+            Assert.AreEqual(reward, run.Wallet.Scrap);
         }
 
         [Test]
