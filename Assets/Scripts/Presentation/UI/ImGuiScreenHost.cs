@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using TapedLoaded.Presentation.Audio;
 using UnityEngine;
 
 namespace TapedLoaded.Presentation.UI
@@ -11,6 +12,7 @@ namespace TapedLoaded.Presentation.UI
     /// 나중에 UGUI나 UI Toolkit으로 바꿀 때는 같은 뷰 인터페이스를 구현한 다른 클래스로 교체하면 된다.
     /// 선택 화면의 단축키도 여기서 거른다: 새로 누른 키만 화면에 넘기고, 누르고 있는 동안 반복되는 입력은 버린다.
     /// 그래야 이동하려고 누르던 키나 한 번 누른 숫자 키가 다음 화면까지 이어서 눌리지 않는다.
+    /// M 키(소리 끄고 켜기)는 어느 화면에서든 여기서 받는다.
     /// </summary>
     public sealed class ImGuiScreenHost : MonoBehaviour
     {
@@ -28,6 +30,7 @@ namespace TapedLoaded.Presentation.UI
         private ImGuiStyles _styles;
         private Font _font;
         private float _scale = 1f;
+        private ISoundSwitch _sound;
 
         public HudScreen Hud { get; private set; }
 
@@ -43,11 +46,15 @@ namespace TapedLoaded.Presentation.UI
 
         public GunInfoScreen GunInfo { get; private set; }
 
-        public void Configure(Font font, float scale)
+        /// <summary>소리 스위치. 없으면 null이고, 그때는 M 키도 안내도 없다.</summary>
+        public ISoundSwitch Sound => _sound;
+
+        public void Configure(Font font, float scale, ISoundSwitch sound = null)
         {
             _font = font;
             _scale = Mathf.Clamp(scale, 0.5f, 3f);
             _styles = null;
+            _sound = sound;
 
             Hud = new HudScreen(this);
             StageSelect = new StageSelectScreen(this);
@@ -115,6 +122,7 @@ namespace TapedLoaded.Presentation.UI
         {
             if (Hud == null) return;
             TrackKeys(Event.current);
+            if (_sound != null && ConsumeKey(KeyCode.M)) _sound.ToggleMute();
             if (_styles == null) _styles = new ImGuiStyles(_font);
             _styles.Apply();
 

@@ -1,3 +1,4 @@
+using TapedLoaded.App.Views;
 using TapedLoaded.Domain.Combat;
 using TapedLoaded.Domain.Common;
 using TapedLoaded.Domain.Runs;
@@ -113,6 +114,7 @@ namespace TapedLoaded.App.Flow
                 return;
             }
 
+            Sounds.Play(SoundCue.StageCleared);
             Flow.ChangeState(new WorkbenchState(Flow, $"스테이지 클리어! 고철 +{reward}"));
         }
 

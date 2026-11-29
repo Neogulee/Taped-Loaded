@@ -18,7 +18,9 @@ namespace TapedLoaded.App.Flow
 
         public void OnChooseRoute(int index)
         {
-            if (Run.ChooseRoute(index) != RunActionResult.Success)
+            RunActionResult result = Run.ChooseRoute(index);
+            PlayResult(result, SoundCue.Confirm);
+            if (result != RunActionResult.Success)
             {
                 Refresh();
                 return;

@@ -519,6 +519,104 @@ classDiagram
 - **규칙 숫자가 든 문구는 규칙에서 읽는다.** "과열이 풀리면 다음 3발", "4발마다 큰 탄"의 숫자는 `GunRules`에서 온다. `GameFlow`가 런 규칙을 `ScreenModelFactory`에 넘기고, 거기서 `PartTextFormatter`가 받는다. 규칙을 바꾸면 문구도 따라 바뀐다.
 - **부품 조건은 총 카드가 풀어 쓴다(R-33).** 총 카드는 "멀티탭: 다른 전기 부품 2개 → 피해 +28%", "고무 패킹 꺼짐: 다른 부품 3개 (켜지려면 2개 이하)"처럼 지금 상태를 적고, 미리보기는 붙이면 꺼지는 부품을 맨 앞에 "고무 패킹 꺼짐"으로, 붙이는 부품이 처음부터 꺼져 있으면 "고무 패킹 안 켜짐 (다른 부품 3개)"으로 적는다. 셀 때 자기 자신을 빼므로 카드에 "자기 포함" 같은 단서가 필요 없다. DPS가 왜 떨어지는지 숫자만으로는 안 보이기 때문이다. 강해지는 탄도 최대치와 평균을 같이 적는다. 식은 총이라 안 붙으면 카드와 미리보기 모두 그 이유("식은 총이라 0", "과열 안 돼서 0")를 쓴다. 미리보기 DPS가 그대로인 까닭이 바로 보여야 하기 때문이다.
 
+### 4.1 효과음
+
+```mermaid
+classDiagram
+    direction LR
+    class ICombatView {
+        <<interface>>
+        +Bind(CombatWorld)
+        +Unbind()
+        +Present(IReadOnlyList~CombatEvent~)
+    }
+    class CombatViewGroup {
+        +CombatViewGroup(params ICombatView[])
+    }
+    class CombatRenderer
+    class CombatAudio {
+        -PlayShot(CombatEvent)
+        -PlayPickup()
+        -PlayAt(Sfx, Vec2, float, float)
+    }
+    class ISoundEffects {
+        <<interface>>
+        +Play(SoundCue)
+    }
+    class SoundCue {
+        <<enumeration>>
+        Confirm
+        Denied
+        RewardOffered
+        PartAttached
+        PartBagged
+        Rerolled
+        ScrapGained
+        Reinforced
+        Bought
+        StageCleared
+        Victory
+        Defeat
+    }
+    class SilentSoundEffects
+    class FlowSounds
+    class GameStateBase {
+        <<abstract>>
+        #ISoundEffects Sounds
+        #PlayResult(RunActionResult, SoundCue)
+    }
+    class ISoundSwitch {
+        <<interface>>
+        +bool Muted
+        +ToggleMute()
+    }
+    class SfxPlayer {
+        +Play(Sfx, float, float, float)
+    }
+    class SoundBank {
+        +SfxSettings this[Sfx]
+    }
+    class SfxSettings {
+        +AudioClip Clip
+        +float Volume
+        +float MinInterval
+        +int MaxVoices
+    }
+    class SoundSynth {
+        +Tone(Wave, ...) SoundSynth
+        +Noise(...) SoundSynth
+        +Render() float[]
+    }
+    class SoftClipper
+    class ImGuiScreenHost
+
+    ICombatView <|.. CombatViewGroup
+    ICombatView <|.. CombatRenderer
+    ICombatView <|.. CombatAudio
+    CombatViewGroup o-- "2" ICombatView
+    ISoundEffects <|.. SilentSoundEffects
+    ISoundEffects <|.. FlowSounds
+    GameStateBase --> ISoundEffects : 신호를 보낸다
+    ISoundEffects ..> SoundCue
+    ISoundSwitch <|.. SfxPlayer
+    CombatAudio --> SfxPlayer
+    FlowSounds --> SfxPlayer
+    SfxPlayer --> SoundBank
+    SoundBank *-- SfxSettings
+    SoundBank ..> SoundSynth : 시작할 때 만든다
+    SfxPlayer ..> SoftClipper : 듣는 쪽에 붙인다
+    ImGuiScreenHost --> ISoundSwitch : M 키
+```
+
+- **소리는 두 길로 온다.** 전투 소리는 그림처럼 전투 이벤트만 보고 낸다. `CombatAudio`는 또 하나의 `ICombatView`이고, `CombatViewGroup`(Composite)이 렌더러와 함께 같은 이벤트를 받게 한다. 그래서 `CombatState`는 소리가 있는지 모른다. 화면 흐름 소리는 상태 객체가 낸다. 붙이기가 됐는지, 고철이 모자라 거절됐는지는 `RunSession`의 결과를 받은 상태 객체만 알기 때문이다. 상태는 `PlayResult(결과, 성공 신호)`로 성공이면 그 행동의 신호를, 실패면 `Denied`를 보낸다. 신호는 소리 이름이 아니라 뜻(`SoundCue`)이라서, 어떤 소리를 낼지는 `FlowSounds`가 정한다. 흐름 테스트는 가짜 효과음으로 어떤 신호가 어떤 순서로 났는지 확인한다.
+- **소리가 없어도 돈다(Null Object).** `GameViews`의 효과음 자리는 비워 두면 `SilentSoundEffects`가 들어간다. 기존 테스트와 다른 뷰는 그대로다.
+- **쏨은 전투가 남긴다.** 총소리를 내려면 "총이 쐈다"를 알아야 한다. `CombatWorld`는 한 번 쏠 때마다(여러 발이어도 한 번) `GunFired` 이벤트를 남기고, 값에 그 한 번의 피해 합을 담는다. `CombatAudio`는 그 값으로 가벼움(12 미만)·보통·묵직(45 이상) 총소리를 고른다. 전투는 소리를 모르고 사실만 남긴다.
+- **소리는 코드로 만든다(SpriteFactory와 같은 방식).** `SoundSynth`는 파형(사인·사각·삼각·톱니·잡음) 목소리를 겹쳐 표본을 만드는 순수 계산이다. 음높이는 처음에서 끝까지 지수로 미끄러지고, 크기는 짧게 올랐다가 거듭제곱 곡선으로 줄어든다. 테이프 찢는 소리는 거친 잡음을 무작위로 끊어 내고(grain), 전기는 음높이를 무작위로 흔든다(jitter). 잡음도 정해진 씨앗을 써서 늘 같은 소리가 난다. `SoundBank`가 레시피와 크기·빈도를 한곳에 두고 시작할 때 AudioClip 28개를 만든다. 나중에 진짜 소리 파일로 바꿀 때도 `SoundBank`만 바뀐다.
+- **크기는 귀 기준으로 맞췄다.** 소리마다 사람 귀에 들리는 크기(A 가중)를 재서, 자주 나는 총·맞음·줍기는 작게(−30dB 안팎), 다침과 화면 흐름 소리는 크게(−18~−23dB) 맞췄다. 전투가 가장 바쁠 때(초당 총 18번·맞음 30번·줍기 10번 등)를 같은 계산의 파이썬 판으로 흉내 내 섞어 보면 출력 최댓값이 0.86이었다. 그래도 넘칠 때를 대비해 AudioListener에 `SoftClipper`를 붙여 0.7 위를 둥글게 누른다.
+- **같은 소리가 몰리면 거른다.** `SfxPlayer`는 소리마다 최소 간격(예: 맞음 0.035초)과 동시 개수(예: 3)를 지킨다. 간격 안에 다시 오면 버리고, 개수가 차면 그 소리 중 가장 오래된 것을 끊는다. 산탄 한 방에 적 여섯이 맞아도 맞는 소리는 한 번이다. 음높이를 조금씩 흔들어(±4~5%) 같은 소리가 반복돼도 덜 기계적으로 들리게 했다.
+- **전투 소리는 플레이어 기준이다.** 왼쪽에서 난 일은 왼쪽에서 들리고(최대 60%), 6유닛보다 멀면 조금씩 작아진다. 총마다 음높이를 다르게(1, 1.06, 0.94) 해서 세 자루가 구별된다. 잡동사니를 0.6초 안에 연달아 주우면 장음계로 한 칸씩 올라간다.
+- **음소거는 화면 쪽 상태다.** 게임 규칙과 상관없으므로 App을 거치지 않는다. IMGUI 호스트가 M 키를 받아 `ISoundSwitch.ToggleMute`를 부르고, HUD가 "음소거 중 (M)"을 보인다. 껐는지는 PlayerPrefs에 남는다.
+
 ## 5. 화면 상태 기계
 
 ```mermaid
@@ -689,6 +787,8 @@ sequenceDiagram
 | MVP (Passive View) | 상태 객체 ↔ `I*View` / `I*Listener` | UI 기술과 흐름 분리, 가짜 뷰로 테스트 |
 | Object Pool | `CombatWorld`의 적·탄·잡동사니, `SpritePool` | GC 없이 수백 개 개체 |
 | Observer(이벤트 버퍼) | `CombatWorld.Events` → `ICombatView.Present` | 세계가 화면을 모르게 |
+| Composite | `CombatViewGroup` | 그림과 소리를 각자 만들어 전투 뷰 한 자리에 붙인다 |
+| Null Object | `SilentSoundEffects` | 효과음이 없어도 상태 객체가 null 검사 없이 신호를 보낸다 |
 | Composition Root | `GameBootstrapper` | 구체 클래스 조립을 한곳에 |
 | Value Object | `Vec2`, `StatModifier`, `HitInfo`, `CombatEvent`, 모든 `IPartEffect` | 불변 값으로 실수 방지. 굴린 효과도 새 인스턴스로 만든다 |
 | Type Object | `PartDefinition`(범위) ↔ `PartInstance`(굴린 값) | 종류의 데이터와 개체의 차이를 분리 |
@@ -705,7 +805,7 @@ sequenceDiagram
 | Polymorphism | 효과 종류별 분기 없이 `IPartEffect.ApplyTo`, `IHitTrigger.OnHit` 호출 |
 | Pure Fabrication | `GunBuildCalculator`, `OfferGenerator`, `ScreenModelFactory`, `SpatialHashGrid` |
 | Indirection | `IBuildSink`(효과 → 빌드), `IHitContext`(효과 → 전투) |
-| Protected Variations | 콘텐츠 출처(`IContentCatalog`), 입력(`IInputSource`), 무게 곡선, UI 기술 |
+| Protected Variations | 콘텐츠 출처(`IContentCatalog`), 입력(`IInputSource`), 무게 곡선, UI 기술, 효과음(`ISoundEffects`, `SoundBank`) |
 
 ## 9. SOLID 점검
 
@@ -715,7 +815,7 @@ sequenceDiagram
 | O | 새 부품 효과 = `IPartEffect` 구현 1개 + 설명기 등록. 총·전투·UI 코드 수정 없음 |
 | L | 모든 `IPartEffect`는 `ApplyTo`만 부르면 되고, 어떤 구현이든 빌드 계산 결과가 유효하다(스탯은 `GunStats`에서 범위 보장) |
 | I | 화면별 뷰 인터페이스, 효과용 좁은 `IBuildSink`/`IHitContext` |
-| D | App은 `IContentCatalog`·뷰 인터페이스·`IInputSource`에만 의존. 구체 구현은 합성 루트에서 주입 |
+| D | App은 `IContentCatalog`·뷰 인터페이스·`IInputSource`·`ISoundEffects`에만 의존. 구체 구현은 합성 루트에서 주입 |
 
 ## 10. 확장하는 방법
 
@@ -749,6 +849,13 @@ sequenceDiagram
 ### 콘텐츠를 ScriptableObject로 옮기기
 
 `IContentCatalog`를 구현한 `ScriptableObjectContentCatalog`를 Presentation(또는 새 어셈블리)에 만들고, `GameBootstrapper`에서 `BuiltInContentCatalog` 대신 넣는다. Domain·App은 바뀌지 않는다.
+
+### 새 효과음 추가
+
+1. `Sfx`에 이름을 하나 더하고, `SoundBank`에 레시피 메서드와 `Add(이름, 레시피, 크기, 최소 간격, 동시 개수)` 한 줄을 더한다. 빠뜨리면 시작할 때 경고가 남는다.
+2. 전투에서 나는 소리면 `CombatAudio`에서 해당 이벤트에 붙인다. 새 이벤트가 필요하면 `CombatEventType`에 더하고 `CombatWorld`에서 남긴다.
+3. 화면 흐름 소리면 `SoundCue`에 뜻을 하나 더하고, 그 일을 하는 상태 객체에서 `Sounds.Play`(또는 `PlayResult`)를 부르고, `FlowSounds`에서 소리를 고른다.
+4. 진짜 소리 파일로 바꿀 때는 `SoundBank.Add`가 레시피 대신 불러온 AudioClip을 쓰게 하면 된다. 나머지는 그대로다.
 
 ### UI를 UGUI나 UI Toolkit으로 바꾸기
 
@@ -787,6 +894,7 @@ sequenceDiagram
 | R-33 같은 총의 부품을 보는 효과 | `IPartBuildSink`, `PerTagStatEffect`, `LeanBuildEffect`, `GunBuildCalculator`, `GunTextFormatter`(조건 줄·꺼짐 알림) | `SpecialPartTests.PerTag_*`, `LeanBuild_*`, `PartAwareEffects_*`, `TextFormattingTests.PartAwareEffects_*`, `GunCard_ShowsPartConditions_*` |
 | R-35 총 이름 | `GunNamer`, `GunDefinition.NamePrefix`, `UiText.GunNoun`, `GunTextFormatter.CreatePreview`(새 이름), `ScreenModelFactory`(HUD·결과) | `GunNamingTests` 전체 |
 | R-36 엘리트 | `CombatRules.Elite*`, `CombatWorld.SpawnElites`, `Enemy.MakeElite/IsElite`, `CombatEventType.EliteSpawned`, `CombatRenderer`(금색 고리·체력 막대), `HudViewModel.EliteAlive` | `EnemyBehaviorTests.Elites_*` |
+| 효과음(요구사항 규칙 21, NFR-07) | `SoundCue`, `ISoundEffects`, `SilentSoundEffects`, `GameStateBase.PlayResult`, 상태 객체들, `CombatViewGroup`, `CombatEventType.GunFired`, `SoundSynth`, `SoundBank`, `SfxPlayer`, `SoftClipper`, `CombatAudio`, `FlowSounds` | `GameFlowTests.Sounds_FollowWhatHappened_FromRouteToReward`, 흐름 테스트마다 마지막 신호 확인(거절·클리어·보강·패배·사기·승리), `GameFlowTests.CombatViewGroup_PassesEveryCallToEachView`, `CombatWorldTests.GunFired_ComesOncePerVolley_WithTheVolleyDamage`. 소리 자체는 같은 계산을 파이썬으로 돌려 들어 보고 확인했다(유니티 테스트 없음) |
 | 키보드 선택(요구사항 규칙 20) | `ImGuiScreenHost.ConsumeKey`, `ImGuiScreen`의 `KeyPressed/NumberPressed/ArrowPressed/ConfirmPressed`, 보상·작업대·상점의 `HandleKeys`, 방 고르기·결과 화면 | 없음(IMGUI라 플레이로 확인) |
 | R-34 보강 | `Gun.Reinforce`, `GunBuildCalculator`, `EconomyRules.ReinforceCost`, `RunSession.TryReinforce`, `WorkbenchState.OnReinforce`, `WorkbenchScreen` | `EconomyTests.ReinforceCost_*`, `RunSessionTests.Reinforce_*`, `GunBuildTests.Reinforce_*`, `GameFlowTests.Workbench_Reinforce_*` |
 | R-24 카드 분량, 붙이기 미리보기 | `PartTextFormatter.CreateCard`, `Gun.PreviewWith`, `GunTextFormatter.CreatePreview`, `RewardScreen`, `WorkbenchScreen`, `ShopScreen` | `ContentTests.EveryPart_HasAtMostThreeEffectLines`, `TextFormattingTests.RangedLine_*`, `GunPreview_*`, `GunBuildTests.PreviewWith_*` |

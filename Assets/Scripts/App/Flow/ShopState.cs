@@ -29,12 +29,14 @@ namespace TapedLoaded.App.Flow
 
         public void OnLeave()
         {
+            Sounds.Play(SoundCue.Confirm);
             Run.CompleteCurrentStage();
             Flow.ChangeState(new WorkbenchState(Flow, "고물상에서 나왔어요."));
         }
 
         private void Handle(RunActionResult result)
         {
+            PlayResult(result, SoundCue.Bought);
             _message = result == RunActionResult.Success ? null : UiText.For(result);
             Refresh();
         }

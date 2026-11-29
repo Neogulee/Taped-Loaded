@@ -1,6 +1,7 @@
 using System;
 using TapedLoaded.App.Models;
 using TapedLoaded.App.Views;
+using TapedLoaded.Presentation.Audio;
 using UnityEngine;
 
 namespace TapedLoaded.Presentation.UI
@@ -143,6 +144,15 @@ namespace TapedLoaded.Presentation.UI
 
         public void Render(HudViewModel model) => _model = model;
 
+        /// <summary>왼쪽 패널 끝의 단축키 안내. 소리를 꺼 두었으면 눈에 띄게 알린다.</summary>
+        private string KeyHint()
+        {
+            ISoundSwitch sound = Host.Sound;
+            if (sound == null) return ImGuiDraw.Colored("Tab 총 정보", ImGuiDraw.MutedHex);
+            if (!sound.Muted) return ImGuiDraw.Colored("Tab 총 정보 · M 음소거", ImGuiDraw.MutedHex);
+            return ImGuiDraw.Colored("Tab 총 정보 · ", ImGuiDraw.MutedHex) + ImGuiDraw.Colored("음소거 중 (M)", ImGuiDraw.HintHex);
+        }
+
         public override void Draw(Rect area, ImGuiStyles styles)
         {
             HudViewModel m = _model;
@@ -156,7 +166,7 @@ namespace TapedLoaded.Presentation.UI
             ImGuiDraw.Bar(new Rect(22f, 68f, 310f, 8f), m.GoalProgress, GoalColor, BarBack);
             GUI.Label(new Rect(22f, 78f, 310f, 20f), m.GoalText, styles.Small);
             GUI.Label(new Rect(22f, 102f, 310f, 20f), $"고철 {m.Scrap} · 처치 {m.Kills}", styles.Small);
-            GUI.Label(new Rect(22f, 102f, 310f, 20f), ImGuiDraw.Colored("Tab 총 정보", ImGuiDraw.MutedHex), styles.SmallRight);
+            GUI.Label(new Rect(22f, 102f, 310f, 20f), KeyHint(), styles.SmallRight);
 
             // 위 가운데: 잡동사니 게이지와 보스 체력
             const float gaugeWidth = 420f;

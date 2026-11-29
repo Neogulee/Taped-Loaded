@@ -20,16 +20,22 @@ namespace TapedLoaded.App.Flow
 
         public override void Exit() => Views.Workbench.Hide();
 
-        public void OnAttachFromBag(int bagIndex, int gunIndex) => Handle(Run.TryAttachFromBag(bagIndex, gunIndex));
+        public void OnAttachFromBag(int bagIndex, int gunIndex) =>
+            Handle(Run.TryAttachFromBag(bagIndex, gunIndex), SoundCue.PartAttached);
 
-        public void OnScrap(int bagIndex) => Handle(Run.TryScrapFromBag(bagIndex));
+        public void OnScrap(int bagIndex) => Handle(Run.TryScrapFromBag(bagIndex), SoundCue.ScrapGained);
 
-        public void OnReinforce(int gunIndex) => Handle(Run.TryReinforce(gunIndex));
+        public void OnReinforce(int gunIndex) => Handle(Run.TryReinforce(gunIndex), SoundCue.Reinforced);
 
-        public void OnContinue() => Flow.ChangeState(new StageSelectState(Flow));
-
-        private void Handle(RunActionResult result)
+        public void OnContinue()
         {
+            Sounds.Play(SoundCue.Confirm);
+            Flow.ChangeState(new StageSelectState(Flow));
+        }
+
+        private void Handle(RunActionResult result, SoundCue success)
+        {
+            PlayResult(result, success);
             _message = result == RunActionResult.Success ? null : UiText.For(result);
             Refresh();
         }

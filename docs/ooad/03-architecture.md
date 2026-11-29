@@ -8,7 +8,7 @@
 flowchart TB
     subgraph Unity["Unity에 의존"]
         Editor["TapedLoaded.Editor<br/>씬 생성 · URP 설정"]
-        Presentation["TapedLoaded.Presentation<br/>부트스트랩 · 렌더링 · IMGUI · 입력"]
+        Presentation["TapedLoaded.Presentation<br/>부트스트랩 · 렌더링 · 효과음 · IMGUI · 입력"]
         Tests["TapedLoaded.Tests.EditMode<br/>NUnit 테스트"]
     end
     subgraph Pure["순수 C# (noEngineReferences)"]
@@ -40,7 +40,7 @@ flowchart TB
 | `TapedLoaded.Domain` | 게임 규칙 전부: 스탯 계산, 부품 효과, 무게·열기·고장, 경제, 보상, 상점, 경로, 전투 시뮬레이션 | 게임 규칙이 바뀔 때 |
 | `TapedLoaded.Content` | 기본 부품·총·적·방·희귀도 데이터 | 콘텐츠·밸런스가 바뀔 때 |
 | `TapedLoaded.App` | 화면 흐름(상태 스택), 뷰가 지켜야 할 계약, 도메인 → 화면 모델 변환과 문구(총 이름 짓기 `GunNamer` 포함, R-35) | 화면 구성이나 흐름이 바뀔 때 |
-| `TapedLoaded.Presentation` | Unity 쪽 구현: 조립, 입력, 스프라이트 렌더링, IMGUI 화면 | 그래픽·UI 기술이 바뀔 때 |
+| `TapedLoaded.Presentation` | Unity 쪽 구현: 조립, 입력, 스프라이트 렌더링, 코드로 만든 효과음, IMGUI 화면 | 그래픽·소리·UI 기술이 바뀔 때 |
 | `TapedLoaded.Editor` | 프로토타입 씬 생성, URP 에셋 생성·지정 | 에디터 작업 흐름이 바뀔 때 |
 | `TapedLoaded.Tests.EditMode` | 규칙·전투·흐름 테스트 | 위 모두 |
 
@@ -91,6 +91,15 @@ flowchart LR
 | Catalog | `IContentCatalog` |
 | Runs | `RunSession`, `GameRules`, `RunStatus`, `RunActionResult`, `RunStatistics` |
 
+Presentation은 폴더(네임스페이스)로 나눈다. 그림·소리·UI는 서로 모르고 각자 App의 계약을 구현한다. 예외는 하나로, UI가 M 키와 HUD 안내 때문에 Audio의 `ISoundSwitch`만 안다.
+
+| 폴더 | 주요 타입 |
+|---|---|
+| (바로 아래) | `GameBootstrapper`(합성 루트), `UnityInputSource` |
+| Rendering | `CombatRenderer`, `SpriteFactory`, `SpritePool`, `CameraRig` |
+| Audio | `SoundSynth`, `SoundBank`, `SfxPlayer`, `SoftClipper`, `CombatAudio`, `FlowSounds` |
+| UI | `ImGuiScreenHost`, `ImGuiScreen`과 화면들, `ImGuiStyles` |
+
 ## 4. 실행 모델
 
 ```mermaid
@@ -101,7 +110,9 @@ sequenceDiagram
     participant F as GameFlow
     participant C as CombatState
     participant W as CombatWorld
+    participant G as CombatViewGroup
     participant R as CombatRenderer
+    participant A as CombatAudio
     U->>B: Update()
     B->>H: FlushPendingActions()
     Note over H: 지난 프레임 OnGUI에서 눌린 버튼을 여기서 실행
@@ -110,16 +121,19 @@ sequenceDiagram
     F->>C: Tick(deltaTime)
     loop 누적 시간이 1/60초 이상인 동안
         C->>W: Step(1/60, 입력)
-        C->>R: Present(Events)
+        C->>G: Present(Events)
+        G->>R: Present(Events) — 연출 고리 등
+        G->>A: Present(Events) — 효과음
     end
     U->>R: LateUpdate() — 세계를 읽어서 그림
     U->>H: OnGUI() — 모델을 읽어서 그림
 ```
 
 - **고정 시간 간격**: 전투는 화면 프레임과 무관하게 1/60초씩 진행한다. 같은 시드와 같은 입력이면 결과가 같다.
-- **단방향 데이터**: 세계 → 이벤트·읽기 전용 접근 → 렌더러. 렌더러는 세계를 바꾸지 않는다.
+- **단방향 데이터**: 세계 → 이벤트·읽기 전용 접근 → 렌더러·전투 소리. 둘 다 세계를 바꾸지 않는다.
 - **입력 지연 실행**: IMGUI는 한 프레임에 OnGUI를 여러 번(레이아웃·그리기) 부른다. 그 사이에 화면이 바뀌면 레이아웃이 깨지므로, 버튼 결정은 큐에 넣었다가 다음 Update에서 실행한다.
 - **단축키**: 선택지 단축키(숫자·←/→·Enter 등)도 OnGUI의 KeyDown 이벤트로 받아 버튼과 같은 큐에 넣는다. 키를 누르고 있으면 KeyDown이 반복해서 오므로, `ImGuiScreenHost`가 눌려 있는 키를 기억해 두고 새로 눌린 한 번만 화면에 넘긴다(`ConsumeKey`). 창이 포커스를 잃으면 기억을 비운다.
+- **소리**: 전투 소리는 렌더러처럼 전투 이벤트만 보고 낸다(`CombatAudio`, `CombatViewGroup`으로 렌더러와 나란히 붙인다). 화면 흐름 소리는 상태 객체가 행동 결과를 보고 `ISoundEffects` 포트로 신호(`SoundCue`)를 보낸다. 소리는 시작할 때 코드로 만든 AudioClip을 AudioSource 24개로 돌려 쓴다. 출력 끝(AudioListener)에 붙은 `SoftClipper`는 오디오 스레드에서 돌기 때문에 유니티 API를 쓰지 않는다. M 키(음소거)는 IMGUI 호스트가 받는다.
 
 ## 5. 결정성(NFR-02)
 
@@ -131,7 +145,7 @@ flowchart LR
     R -->|스테이지마다 Fork| CR["전투 난수"]
 ```
 
-전투 난수를 따로 떼어 내서(Fork), 전투에서 난수를 몇 번 쓰든 다음 보상·경로 후보는 흔들리지 않는다. 강해지는 탄(R-31)과 벽 튕김(R-32)은 열·발 수·위치로만 정해지고 난수를 쓰지 않으므로, 그런 부품이 없는 판의 결과는 예전과 같다. 엘리트(R-36)는 전투 난수로 종류와 자리를 고르므로 버티기 방의 전투는 예전과 달라지지만, 보상·경로 후보는 그대로다.
+전투 난수를 따로 떼어 내서(Fork), 전투에서 난수를 몇 번 쓰든 다음 보상·경로 후보는 흔들리지 않는다. 강해지는 탄(R-31)과 벽 튕김(R-32)은 열·발 수·위치로만 정해지고 난수를 쓰지 않으므로, 그런 부품이 없는 판의 결과는 예전과 같다. 엘리트(R-36)는 전투 난수로 종류와 자리를 고르므로 버티기 방의 전투는 예전과 달라지지만, 보상·경로 후보는 그대로다. 효과음의 음높이 흔들기는 화면 쪽 난수를 따로 쓰므로 전투 난수를 건드리지 않고, 쏨(`GunFired`) 이벤트도 난수를 쓰지 않는다.
 
 ## 6. 성능 전략(NFR-01)
 
@@ -142,6 +156,7 @@ flowchart LR
 | 충돌 검사 O(탄 × 적) | `SpatialHashGrid`로 주변 칸만 검사 |
 | 빠른 탄이 작은 적을 통과 | 한 스텝 이동을 최대 4번으로 나눠 충돌 검사 |
 | 검색 버퍼 할당 | 용도별 버퍼를 미리 만들어 재사용(충돌·튕김·적중 효과·밀어내기) |
+| 효과음 폭주(한 스텝에 맞음 수십 개) | 같은 소리는 최소 간격과 동시 개수로 거르고, 목소리 24개를 돌려 쓴다(넘치면 가장 오래된 것을 끊는다). 소리는 시작할 때 한 번만 만든다(NFR-07) |
 
 ## 7. 호환성(NFR-06)
 
@@ -149,7 +164,7 @@ flowchart LR
 |---|---|
 | Unity 버전 | Unity 6(6000.0) 이상. URP 17이 필요해서다. 문법은 Unity가 지원하는 C# 9 이하만 쓴다(record·init·파일 범위 네임스페이스 없음) |
 | 입력 | `ENABLE_LEGACY_INPUT_MANAGER` / `ENABLE_INPUT_SYSTEM` 정의를 보고 켜진 쪽을 쓴다. 둘 다 못 쓰는 설정이면 시작할 때 경고를 남긴다 |
-| 패키지 | `Packages/manifest.json`에는 실제로 쓰는 것만 적는다: Test Framework, IMGUI 모듈, IDE 연동. URP는 버전을 손으로 적지 않고 `UrpSetup`이 에디터에 맞는 버전으로 설치한다. 내장 모듈 목록은 에디터 버전마다 달라서(예: VR 모듈은 6.3부터 obsolete이고 제거될 예정) 안 쓰는 모듈까지 적으면 새 버전에서 패키지를 못 찾을 수 있다. 오디오·물리 등은 필요할 때 Package Manager > Built-in에서 켠다 |
+| 패키지 | `Packages/manifest.json`에는 실제로 쓰는 것만 적는다: Test Framework, IMGUI 모듈, 오디오 모듈(효과음), IDE 연동. URP는 버전을 손으로 적지 않고 `UrpSetup`이 에디터에 맞는 버전으로 설치한다. 내장 모듈 목록은 에디터 버전마다 달라서(예: VR 모듈은 6.3부터 obsolete이고 제거될 예정) 안 쓰는 모듈까지 적으면 새 버전에서 패키지를 못 찾을 수 있다. 물리 등은 필요할 때 Package Manager > Built-in에서 켠다 |
 | 렌더 파이프라인 | URP + 2D 렌더러. Built-In Render Pipeline은 Unity 6.5부터 지원 중단이라 쓰지 않는다. 파이프라인 에셋은 GUID가 박힌 YAML이라 손으로 쓰지 않고, `UrpSetup`이 처음 열 때 URP 패키지가 없으면 Package Manager로 설치하고(버전은 에디터가 고른다), URP API로 에셋을 만들어 지정한다. URP 코드는 `TL_URP` 정의 안에 있어서 패키지가 없어도 컴파일된다(이미 다른 파이프라인이 지정돼 있으면 건드리지 않는다). 스프라이트는 `Sprite-Unlit-Default`를 쓰고, 셰이더가 빌드에서 빠져도 렌더러 기본 재질로 보인다 |
 | 한글 | IMGUI 기본 폰트는 OS 폰트로 대체된다. 네모로 보이면 `GameBootstrapper.uiFont`에 한글 폰트를 넣는다 |
 | 씬 | `Assets/Scenes/Prototype.unity` 하나. 카메라와 `GameBootstrapper`만 있고 나머지는 코드가 조립한다. 빌드 설정에 등록돼 있다. 같은 씬을 `Taped-Loaded > Create Prototype Scene`으로 다시 만들 수 있다 |

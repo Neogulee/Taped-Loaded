@@ -5,6 +5,7 @@ using TapedLoaded.App.Models;
 using TapedLoaded.App.Views;
 using TapedLoaded.Domain.Combat;
 using TapedLoaded.Domain.Common;
+using TapedLoaded.Domain.Guns;
 using TapedLoaded.Domain.Runs;
 
 namespace TapedLoaded.Tests
@@ -73,6 +74,44 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
+        public void Sounds_FollowWhatHappened_FromRouteToReward()
+        {
+            GameFlow flow = NewFlow(new TestCatalog());
+
+            _views.StageSelect.Listener.OnChooseRoute(0);
+            flow.Run.AddJunk(8);
+            flow.Tick(0.016f);
+            _views.Reward.Listener.OnTakeToGun(0, 1);
+
+            CollectionAssert.AreEqual(
+                new[] { SoundCue.Confirm, SoundCue.RewardOffered, SoundCue.PartAttached },
+                _views.Sounds.Played,
+                "방을 고르면 확인음, 보상이 뜨면 알림음, 붙이면 붙이는 소리");
+        }
+
+        [Test]
+        public void CombatViewGroup_PassesEveryCallToEachView()
+        {
+            var first = new FakeCombatView();
+            var second = new FakeCombatView();
+            var group = new CombatViewGroup(first, second);
+            var world = new CombatWorld(TestData.Setup(TestData.Loadout(new GunRules())), new SplitMix64Random(1));
+
+            group.Bind(world);
+            group.Present(world.Events);
+
+            Assert.AreSame(world, first.World);
+            Assert.AreSame(world, second.World);
+            Assert.AreEqual(1, first.PresentCalls);
+            Assert.AreEqual(1, second.PresentCalls);
+
+            group.Unbind();
+
+            Assert.IsNull(first.World);
+            Assert.IsNull(second.World);
+        }
+
+        [Test]
         public void RerollWithoutScrap_ShowsMessage_AndStaysOnReward()
         {
             GameRules rules = TestData.RichRules(0);
@@ -85,6 +124,7 @@ namespace TapedLoaded.Tests
 
             Assert.IsInstanceOf<RewardState>(flow.CurrentState);
             Assert.AreEqual(UiText.For(RunActionResult.NotEnoughScrap), _views.Reward.Model.Message);
+            Assert.AreEqual(SoundCue.Denied, _views.Sounds.Last, "거절되면 거절음");
         }
 
         [Test]
@@ -97,8 +137,10 @@ namespace TapedLoaded.Tests
 
             Assert.IsTrue(_views.Workbench.Visible);
             StringAssert.Contains("클리어", _views.Workbench.Model.Header);
+            Assert.AreEqual(SoundCue.StageCleared, _views.Sounds.Last);
 
             _views.Workbench.Listener.OnContinue();
+            Assert.AreEqual(SoundCue.Confirm, _views.Sounds.Last);
 
             Assert.IsInstanceOf<StageSelectState>(flow.CurrentState);
             Assert.AreEqual(2, _views.StageSelect.Model.StageNumber);
@@ -124,6 +166,7 @@ namespace TapedLoaded.Tests
             Assert.AreEqual(8, model.Reinforce[1].Cost);
             StringAssert.EndsWith("/ 6.0", model.Guns[0].LoadText);
             Assert.IsNull(model.Message);
+            Assert.AreEqual(SoundCue.Reinforced, _views.Sounds.Last);
         }
 
         [Test]
@@ -139,6 +182,7 @@ namespace TapedLoaded.Tests
             Assert.AreEqual(RunStatus.Defeat, flow.Run.Status);
             Assert.IsTrue(_views.Result.Visible);
             Assert.IsFalse(_views.Result.Model.Victory);
+            Assert.AreEqual(SoundCue.Defeat, _views.Sounds.Last);
             Assert.IsNull(_views.Combat.World, "전투 화면이 해제됐다");
 
             _input.PressGunInfo();
@@ -208,9 +252,11 @@ namespace TapedLoaded.Tests
             Assert.AreEqual(3, _views.Shop.Model.Items.Length, "드라이버를 뺀 자리까지 부품 3개");
             _views.Shop.Listener.OnBuyPart(0);
             Assert.AreEqual(1, flow.Run.Bag.Count, "산 부품은 가방으로 간다");
+            Assert.AreEqual(SoundCue.Bought, _views.Sounds.Last);
 
             _views.Shop.Listener.OnLeave();
             Assert.IsInstanceOf<WorkbenchState>(flow.CurrentState);
+            Assert.AreEqual(SoundCue.Confirm, _views.Sounds.Last);
             Assert.AreEqual(1, flow.Run.StageIndex);
         }
 
@@ -226,6 +272,8 @@ namespace TapedLoaded.Tests
 
             Assert.AreEqual(RunStatus.Victory, flow.Run.Status);
             Assert.IsTrue(_views.Result.Model.Victory);
+            Assert.AreEqual(SoundCue.Victory, _views.Sounds.Last);
+            CollectionAssert.DoesNotContain(_views.Sounds.Played, SoundCue.StageCleared, "마지막 스테이지는 클리어음 대신 승리음");
 
             RunSession finished = flow.Run;
             _views.Result.Listener.OnRestart();
@@ -260,8 +308,26 @@ namespace TapedLoaded.Tests
         public readonly FakeShopView Shop = new FakeShopView();
         public readonly FakeResultView Result = new FakeResultView();
         public readonly FakeGunInfoView GunInfo = new FakeGunInfoView();
+        public readonly FakeSounds Sounds = new FakeSounds();
 
-        public GameViews ToGameViews() => new GameViews(StageSelect, Combat, Hud, Reward, Workbench, Shop, Result, GunInfo);
+        public GameViews ToGameViews() => new GameViews(StageSelect, Combat, Hud, Reward, Workbench, Shop, Result, GunInfo, Sounds);
+    }
+
+    internal sealed class FakeSounds : ISoundEffects
+    {
+        public readonly List<SoundCue> Played = new List<SoundCue>();
+
+        /// <summary>마지막으로 낸 소리. 아직 없으면 실패한다.</summary>
+        public SoundCue Last
+        {
+            get
+            {
+                Assert.IsNotEmpty(Played, "아직 낸 소리가 없다");
+                return Played[Played.Count - 1];
+            }
+        }
+
+        public void Play(SoundCue cue) => Played.Add(cue);
     }
 
     internal sealed class FakeInput : IInputSource

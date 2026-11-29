@@ -29,6 +29,34 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
+        public void GunFired_ComesOncePerVolley_WithTheVolleyDamage()
+        {
+            // 효과음용 이벤트: 세 발이 한꺼번에 나가도 쏜 소리는 한 번, 값은 피해 합(10 × 3발).
+            Loadout loadout = TestData.Loadout(_gunRules, TestData.Gun(damage: 10f, fireRate: 1f, count: 3f));
+            var world = new CombatWorld(TestData.Setup(loadout), new SplitMix64Random(1));
+            world.SpawnEnemy(TestData.Enemy(health: 1000f), new Vec2(5f, 0f));
+
+            int fired = 0;
+            float value = 0f;
+            int gunIndex = -1;
+            for (int i = 0; i < 30; i++)
+            {
+                world.Step(TestData.Step, new CombatInput(Vec2.Zero));
+                foreach (CombatEvent e in world.Events)
+                {
+                    if (e.Type != CombatEventType.GunFired) continue;
+                    fired++;
+                    value = e.Value;
+                    gunIndex = e.GunIndex;
+                }
+            }
+
+            Assert.AreEqual(1, fired, "0.5초 동안 초당 1발 총은 한 번 쏜다");
+            Assert.AreEqual(30f, value, 1e-3f);
+            Assert.AreEqual(0, gunIndex);
+        }
+
+        [Test]
         public void Explosion_DamagesNeighbours_ByRatioOfHitDamage()
         {
             Loadout loadout = TestData.Loadout(_gunRules, TestData.Gun(damage: 10f, fireRate: 0.1f));

@@ -1,4 +1,5 @@
 using TapedLoaded.App.Views;
+using TapedLoaded.Domain.Runs;
 
 namespace TapedLoaded.App.Flow
 {
@@ -10,10 +11,18 @@ namespace TapedLoaded.App.Flow
         {
         }
 
-        public override void Enter() => Views.Result.Show(Models.CreateResult(Run), this);
+        public override void Enter()
+        {
+            Sounds.Play(Run.Status == RunStatus.Victory ? SoundCue.Victory : SoundCue.Defeat);
+            Views.Result.Show(Models.CreateResult(Run), this);
+        }
 
         public override void Exit() => Views.Result.Hide();
 
-        public void OnRestart() => Flow.StartNewRun();
+        public void OnRestart()
+        {
+            Sounds.Play(SoundCue.Confirm);
+            Flow.StartNewRun();
+        }
     }
 }

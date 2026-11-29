@@ -24,6 +24,9 @@ namespace TapedLoaded.Domain.Combat
 
         /// <summary>엘리트가 나왔다(R-36). 값은 최대 체력.</summary>
         EliteSpawned,
+
+        /// <summary>총이 한 번 쐈다. 여러 발이 한꺼번에 나가도 한 번이다. 값은 그 한 번의 피해 합(한 발 × 발 수 × 강화 배율). 효과음용.</summary>
+        GunFired,
     }
 
     /// <summary>

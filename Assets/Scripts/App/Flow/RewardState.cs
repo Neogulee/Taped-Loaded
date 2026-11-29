@@ -20,27 +20,30 @@ namespace TapedLoaded.App.Flow
         {
             _offer = Run.CreateRewardOffer();
             _message = null;
+            Sounds.Play(SoundCue.RewardOffered);
             Refresh();
         }
 
         public override void Exit() => Views.Reward.Hide();
 
         public void OnTakeToGun(int optionIndex, int gunIndex) =>
-            Resolve(Run.TakeRewardToGun(_offer, optionIndex, gunIndex));
+            Resolve(Run.TakeRewardToGun(_offer, optionIndex, gunIndex), SoundCue.PartAttached);
 
-        public void OnTakeToBag(int optionIndex) => Resolve(Run.TakeRewardToBag(_offer, optionIndex));
+        public void OnTakeToBag(int optionIndex) => Resolve(Run.TakeRewardToBag(_offer, optionIndex), SoundCue.PartBagged);
 
-        public void OnSkip() => Resolve(Run.SkipReward(_offer));
+        public void OnSkip() => Resolve(Run.SkipReward(_offer), SoundCue.ScrapGained);
 
         public void OnReroll()
         {
             RunActionResult result = Run.TryReroll(_offer);
+            PlayResult(result, SoundCue.Rerolled);
             _message = result == RunActionResult.Success ? null : UiText.For(result);
             Refresh();
         }
 
-        private void Resolve(RunActionResult result)
+        private void Resolve(RunActionResult result, SoundCue success)
         {
+            PlayResult(result, success);
             if (result == RunActionResult.Success)
             {
                 Flow.PopState();

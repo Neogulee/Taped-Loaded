@@ -3,6 +3,7 @@ using TapedLoaded.App.Flow;
 using TapedLoaded.App.Views;
 using TapedLoaded.Content;
 using TapedLoaded.Domain.Runs;
+using TapedLoaded.Presentation.Audio;
 using TapedLoaded.Presentation.Rendering;
 using TapedLoaded.Presentation.UI;
 using UnityEngine;
@@ -42,18 +43,25 @@ namespace TapedLoaded.Presentation
             var combatRenderer = rendererObject.AddComponent<CombatRenderer>();
             combatRenderer.Initialize(mainCamera, sprites);
 
-            _ui = gameObject.AddComponent<ImGuiScreenHost>();
-            _ui.Configure(uiFont, uiScale);
+            var soundObject = new GameObject("Sound");
+            soundObject.transform.SetParent(transform, false);
+            var sound = soundObject.AddComponent<SfxPlayer>();
+            sound.Initialize(new SoundBank(), mainCamera);
 
+            _ui = gameObject.AddComponent<ImGuiScreenHost>();
+            _ui.Configure(uiFont, uiScale, sound);
+
+            // 전투는 그림과 소리 두 뷰가 같은 이벤트를 받는다.
             var views = new GameViews(
                 _ui.StageSelect,
-                combatRenderer,
+                new CombatViewGroup(combatRenderer, new CombatAudio(sound)),
                 _ui.Hud,
                 _ui.Reward,
                 _ui.Workbench,
                 _ui.Shop,
                 _ui.Result,
-                _ui.GunInfo);
+                _ui.GunInfo,
+                new FlowSounds(sound));
 
             _flow = new GameFlow(
                 new BuiltInContentCatalog(),

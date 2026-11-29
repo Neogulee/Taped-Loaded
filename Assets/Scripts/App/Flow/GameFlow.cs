@@ -39,6 +39,12 @@ namespace TapedLoaded.App.Flow
 
         protected ScreenModelFactory Models => Flow.Models;
 
+        protected ISoundEffects Sounds => Views.Sounds;
+
+        /// <summary>행동 결과에 맞는 소리를 낸다. 성공이면 그 행동의 소리, 실패면 거절음.</summary>
+        protected void PlayResult(RunActionResult result, SoundCue success) =>
+            Sounds.Play(result == RunActionResult.Success ? success : SoundCue.Denied);
+
         public virtual void Enter()
         {
         }

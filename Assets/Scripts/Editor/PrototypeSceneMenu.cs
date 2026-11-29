@@ -27,6 +27,7 @@ namespace TapedLoaded.EditorTools
 
             var cameraObject = new GameObject("Main Camera") { tag = "MainCamera" };
             var mainCamera = cameraObject.AddComponent<Camera>();
+            cameraObject.AddComponent<AudioListener>();
             mainCamera.orthographic = true;
             mainCamera.orthographicSize = 9f;
             mainCamera.clearFlags = CameraClearFlags.SolidColor;
