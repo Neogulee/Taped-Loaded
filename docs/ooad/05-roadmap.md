@@ -63,6 +63,11 @@
 2. ~~**작업대·상점에도 미리보기.**~~ → v0.2에서 끝냈다(위).
 3. **적 종류 더.** 행동은 생겼다(R-30). 분열, 방패, 숨었다 튀어나오기 같은 행동을 더하고 방마다 적 구성을 다르게.
 4. **손맛.** 지금은 치명타 고리, 화상 깜빡임, 폭발 고리와 임시 효과음 정도다. 피격 숫자를 넣고, 효과음은 나중에 진짜 소리 파일로 바꾼다(`SoundBank`만 바뀐다). 배경 음악은 아직 없다.
+5. **AI 생성 그림(지금 하는 중).** 지금은 그림 에셋이 하나도 없고 `SpriteFactory`가 원·고리·네모·바닥 체크무늬를 코드로 만든다. Retro Diffusion으로 픽셀아트를 뽑아 넣기로 했다(PixelLab과 비교했고, 한 장짜리 그림을 싸게 많이 뽑고 화풍을 참고 그림으로 맞추기 좋아서 골랐다. 주인공·보스 애니메이션이 아쉬우면 PixelLab을 섞는다).
+   - **키**: Cursor Dashboard → Cloud Agents → Secrets에 Runtime Secret `RETRO_DIFFUSION_API_KEY`로 넣는다(값은 `rdpk-…`). 새로 시작한 에이전트에만 들어오니, 먼저 `test -n "$RETRO_DIFFUSION_API_KEY"`로 들어왔는지 본다.
+   - **API**: `POST https://api.retrodiffusion.ai/v2/inferences`, 헤더 `X-RD-Token`(+ 재시도 이중 청구를 막는 `Idempotency-Key`). 본문 `prompt`(대상만), `prompt_style`, `width`, `height`, `num_images`, `remove_bg`, `seed`. 돌아온 `task_id`로 `GET …/inferences/tasks/{id}`를 `status`가 끝날 때까지 본다. 결과는 `result.base64_images`(PNG). `check_cost: true`는 값만 알려 주고 청구하지 않는다. 잔액은 `GET …/inferences/credits`. 문서: <https://github.com/retro-diffusion/api-examples>, <https://www.retrodiffusion.ai/app/guide/api>
+   - **스타일 후보**: 적·주인공·잡동사니 `rd_pro__topdown`(12~256px, 한 번에 16장, 장당 약 $0.18), 아이콘 `rd_pro__inventory_items`(256×256 한 판) 또는 `rd_fast__game_asset`(장당 약 $0.03), 걷기 `rd_animation__four_angle_walking`(48×48).
+   - **할 일**: ① 사용자와 스프라이트 크기를 정한다(아직 안 정함). ② `tools/art/`에 `tools/sfx/`처럼 "이름·설명문·스타일·크기" 목록과 생성 스크립트를 두고, `check_cost`로 값을 먼저 보여 준 뒤 뽑는다. 결과는 `Assets/Art/`에 `.meta`와 함께 넣는다. ③ Rendering에 개체 종류 → 스프라이트 표를 두고, 그림이 없으면 지금 도형으로 돌아가게 한다(Presentation 안에서 끝난다). ④ 03-architecture·04-design·README에 반영.
 
 **확인 못 한 것**: 이 레포의 코드는 C# 컴파일러가 없는 환경에서 썼다. 정적 점검(`tools/check_csharp.py`)은 통과했지만 실제 컴파일과 테스트 실행은 Unity에서 확인해야 한다.
 
@@ -86,6 +91,7 @@
 | 총 교체·합체 | 없음(총은 늘 3자루) | 부품 30종 이후 |
 | 플레이어 몸 강화(체력·이속·줍는 범위) | 없음. 지금은 성장이 총에만 있다 | 제안: 작업대에서 고철로 사고, 보강(R-34)처럼 갈수록 비싸게. 총 하나를 방어구로 바꾸는 안은 부품마다 방어구용 효과를 따로 만들어야 해서 보류 |
 | 주인공·세계관 이름 | 가제(생쥐 땜장이, 폭주한 집 안 기계, 보스 셋) | 아트 방향 정할 때 |
+| 아트 방향 | 픽셀아트, Retro Diffusion으로 생성(남은 것 5) | 스프라이트 크기(16·32·48px)와 화풍 기준 그림 한 장을 사용자와 정한다 |
 
 ## 위험
 
