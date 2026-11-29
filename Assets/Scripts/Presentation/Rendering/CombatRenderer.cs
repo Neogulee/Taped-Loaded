@@ -106,8 +106,9 @@ namespace TapedLoaded.Presentation.Rendering
             _enemies = new SpritePool(root, "Enemies", sprites.Circle, material, 10);
             _eliteRings = new SpritePool(root, "EliteRings", sprites.Ring, material, 11);
             _eliteBars = new SpritePool(root, "EliteBars", sprites.Square, material, 12);
+            // 총은 몸에서 0.55유닛, 그림은 0.65유닛이라 몸을 덮는다. 주인공이 보이게 총을 뒤에 그린다.
+            _guns = new SpritePool(root, "Guns", sprites.Square, material, 19);
             _player = CreateSingle(root, "Player", sprites.Circle, material, 20);
-            _guns = new SpritePool(root, "Guns", sprites.Square, material, 21);
             _projectiles = new SpritePool(root, "Projectiles", sprites.Circle, material, 30);
             _enemyShots = new SpritePool(root, "EnemyShots", sprites.Circle, material, 31);
             _rings = new SpritePool(root, "Rings", sprites.Ring, material, 40);
