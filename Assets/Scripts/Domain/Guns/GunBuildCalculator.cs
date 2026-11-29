@@ -11,6 +11,7 @@ namespace TapedLoaded.Domain.Guns
     /// 빌드 계산 절차를 한곳에 모은 순수 객체(Pure Fabrication).
     /// 1) 기본 스탯과 보강(R-34)을 계산표에 넣고 2) 부품마다 효과를 적용하고 3) 계산한 뒤 4) 무게 페널티를 연사에 곱한다.
     /// 5) 마지막으로 강해지는 탄의 평균 배율(R-31)을 구해 예상 DPS에 넣는다.
+    /// 공격 방식(R-39)은 2)에서 먼저 붙인 방식 부품이 차지하고, 그 방식의 수정치 묶음도 2)에서 다른 부품과 같이 들어간다.
     /// 부품 효과는 같은 총의 다른 부품 수와 꼬리표를 볼 수 있다(R-33). 붙인 순서와 상관없이 총 전체를 세고, 효과를 적용하는 부품 자신은 뺀다.
     /// </summary>
     public static class GunBuildCalculator
@@ -56,7 +57,7 @@ namespace TapedLoaded.Domain.Guns
             values[(int)GunStat.FireRate] *= overload;
 
             var stats = new GunStats(values);
-            return new GunBuild(stats, sink.Triggers.ToArray(), totalWeight, capacity, overload, ShotBoostEstimate.For(stats, rules));
+            return new GunBuild(stats, sink.Triggers.ToArray(), totalWeight, capacity, overload, ShotBoostEstimate.For(stats, rules), sink.FireMode);
         }
 
         private sealed class BuildSink : IPartBuildSink
@@ -72,6 +73,16 @@ namespace TapedLoaded.Domain.Guns
 
             /// <summary>지금 효과를 적용하는 부품의 자리. 다른 부품을 셀 때 이 자리는 뺀다.</summary>
             public int Applying { get; set; } = -1;
+
+            /// <summary>방식 부품이 차지한 공격 방식(R-39). 없으면 보통 탄.</summary>
+            public FireMode FireMode { get; private set; } = FireMode.Bullet;
+
+            public bool TryClaimFireMode(FireMode mode)
+            {
+                if (mode == FireMode.Bullet || FireMode != FireMode.Bullet) return false;
+                FireMode = mode;
+                return true;
+            }
 
             public int OtherPartCount => Applying >= 0 && Applying < _parts.Count ? _parts.Count - 1 : _parts.Count;
 

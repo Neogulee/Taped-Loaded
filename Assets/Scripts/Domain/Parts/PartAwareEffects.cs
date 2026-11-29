@@ -16,6 +16,12 @@ namespace TapedLoaded.Domain.Parts
 
         /// <summary>이 총에 붙은 다른 부품 가운데 꼬리표가 있는 부품 수.</summary>
         int CountOtherTag(PartTag tag);
+
+        /// <summary>
+        /// R-39: 이 총의 공격 방식을 차지한다. 아직 방식이 없으면 정하고 true, 먼저 붙인 방식 부품이 이미 정했으면 false.
+        /// 부품은 붙인 차례대로 적용되므로 먼저 붙인 방식 부품이 이긴다.
+        /// </summary>
+        bool TryClaimFireMode(FireMode mode);
     }
 
     /// <summary>

@@ -103,6 +103,30 @@ namespace TapedLoaded.App.Models
             }
         }
 
+        /// <summary>공격 방식 이름(R-39).</summary>
+        public static string FireModeName(FireMode mode)
+        {
+            switch (mode)
+            {
+                case FireMode.Bullet: return "보통 탄";
+                case FireMode.Flame: return "화염 방사";
+                default: return mode.ToString();
+            }
+        }
+
+        /// <summary>
+        /// 방식 부품이 켜진 총의 이름 뒷부분(R-35, R-39). 방식은 꼬리표보다 앞선다. 예) 화염 방사 → "화염방사기".
+        /// 보통 탄이면 null(꼬리표로 짓는다).
+        /// </summary>
+        public static string FireModeGunNoun(FireMode mode)
+        {
+            switch (mode)
+            {
+                case FireMode.Flame: return "화염방사기";
+                default: return null;
+            }
+        }
+
         /// <summary>그 꼬리표가 가장 많이 붙은 총의 이름 뒷부분(R-35). 예) 분열 → "산탄총"</summary>
         public static string GunNoun(PartTag tag)
         {
@@ -177,6 +201,9 @@ namespace TapedLoaded.App.Models
             Register<LeanBuildEffect>(
                 (effect, scale) => $"같은 총의 다른 부품이 {effect.MaxOtherParts}개 이하일 때 {DescribeModifier(effect.Modifier.Scaled(scale))}",
                 (min, max, scale) => DescribeModifierRange(min.Modifier.Scaled(scale), max.Modifier.Scaled(scale)));
+
+            // R-39: 공격 방식. 묶음 가운데 카드에 적기로 한 앞의 몇 개만 쓴다. 나머지는 미리보기와 총 정보에 숫자로 보인다.
+            Register<FireModeEffect>((effect, scale) => DescribeFireMode(effect));
 
             Register<OnHitExplosionEffect>(
                 (effect, scale) =>
@@ -290,6 +317,17 @@ namespace TapedLoaded.App.Models
             }
 
             return DescribeModifier(modifier);
+        }
+
+        /// <summary>"공격 방식 → 화염 방사: 연사 ×8 · 피해 ×0.14 · 관통 +3"</summary>
+        public static string DescribeFireMode(FireModeEffect effect)
+        {
+            string text = "공격 방식 → " + UiText.FireModeName(effect.Mode);
+            if (effect.ShownOnCard == 0) return text;
+
+            var shown = new string[effect.ShownOnCard];
+            for (int i = 0; i < shown.Length; i++) shown[i] = DescribeModifier(effect.Modifiers[i]);
+            return text + ": " + string.Join(" · ", shown);
         }
 
         public static string DescribeModifier(StatModifier modifier)
@@ -479,6 +517,8 @@ namespace TapedLoaded.App.Models
                 ProjectileLine(stats),
             };
 
+            if (build.FireMode != FireMode.Bullet) lines.Add("공격 방식: " + UiText.FireModeName(build.FireMode));
+
             if (stats.CritChance > 0f)
             {
                 lines.Add($"치명타 확률 {TextUtil.Percent(stats.CritChance)} · 피해 {TextUtil.Num(stats.CritMultiplier * 100f, "0")}%");
@@ -611,6 +651,14 @@ namespace TapedLoaded.App.Models
         /// </summary>
         private static void AddConditionLines(Gun gun, List<string> lines)
         {
+            // R-39: 방식 부품은 먼저 붙인 하나만 켜진다.
+            int claiming = FireModeEffect.ClaimingIndex(gun.Parts);
+            for (int i = claiming + 1; claiming >= 0 && i < gun.Parts.Count; i++)
+            {
+                if (FireModeEffect.Of(gun.Parts[i]) == null) continue;
+                lines.Add($"{gun.Parts[i].DisplayName} 꺼짐: 공격 방식은 총마다 하나 (이미 {UiText.FireModeName(gun.Build.FireMode)})");
+            }
+
             int partCount = gun.Parts.Count;
             for (int i = 0; i < partCount; i++)
             {
@@ -693,6 +741,16 @@ namespace TapedLoaded.App.Models
         {
             var notes = new List<string>(4);
             AddSwitchOffNotes(gun, part, notes);
+
+            // R-39: 방식이 바뀌는 건 숫자보다 먼저 알려 준다. 이미 방식이 있는 총에서는 새 방식 부품이 켜지지 않는다.
+            if (FireModeEffect.Of(part) != null && before.FireMode != FireMode.Bullet)
+            {
+                notes.Add($"{part.DisplayName} 안 켜짐 (이미 {UiText.FireModeName(before.FireMode)})");
+            }
+            else if (after.FireMode != before.FireMode)
+            {
+                notes.Add("→ " + UiText.FireModeName(after.FireMode));
+            }
 
             // 미리보기는 새 부품을 맨 뒤에 붙여 계산하므로(Gun.PreviewWith) 늘어난 적중 효과는 목록 끝에 있다.
             for (int i = before.HitTriggers.Count; i < after.HitTriggers.Count; i++)

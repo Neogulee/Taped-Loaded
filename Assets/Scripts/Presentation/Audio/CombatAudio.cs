@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using TapedLoaded.App.Views;
 using TapedLoaded.Domain.Combat;
 using TapedLoaded.Domain.Common;
+using TapedLoaded.Domain.Effects;
 using UnityEngine;
 
 namespace TapedLoaded.Presentation.Audio
@@ -37,6 +38,11 @@ namespace TapedLoaded.Presentation.Audio
 
         private const float FalloffRange = 14f;
         private const float FalloffAmount = 0.45f;
+
+        /// <summary>화염 방사 한 번의 소리 크기와 음높이. 연사가 8배라 아주 작게, 낮게 낸다.</summary>
+        private const float FlameShotVolume = 0.3f;
+
+        private const float FlameShotPitch = 0.55f;
 
         private static readonly float[] GunPitches = { 1f, 1.06f, 0.94f };
 
@@ -121,9 +127,22 @@ namespace TapedLoaded.Presentation.Audio
 
         private void PlayShot(CombatEvent e)
         {
+            // 화염 방사(R-39)는 초당 열 번쯤 쏘므로 가벼운 총소리를 낮고 작게 낸다. 같은 소리 거르기(SoundBank)가 겹침을 줄인다.
+            if (IsFlame(e.GunIndex))
+            {
+                _player.Play(Sfx.ShotLight, FlameShotVolume, FlameShotPitch * Vary(0.08f));
+                return;
+            }
+
             Sfx sound = e.Value >= HeavyShotDamage ? Sfx.ShotHeavy : e.Value >= LightShotDamage ? Sfx.Shot : Sfx.ShotLight;
             float gunPitch = e.GunIndex >= 0 && e.GunIndex < GunPitches.Length ? GunPitches[e.GunIndex] : 1f;
             _player.Play(sound, 1f, gunPitch * Vary(0.04f));
+        }
+
+        private bool IsFlame(int gunIndex)
+        {
+            IReadOnlyList<GunMount> guns = _world.Guns;
+            return gunIndex >= 0 && gunIndex < guns.Count && guns[gunIndex].Build.FireMode == FireMode.Flame;
         }
 
         private void PlayPickup()

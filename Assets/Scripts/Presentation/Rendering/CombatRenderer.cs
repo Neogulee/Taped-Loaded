@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using TapedLoaded.App.Views;
 using TapedLoaded.Domain.Combat;
 using TapedLoaded.Domain.Common;
+using TapedLoaded.Domain.Effects;
 using UnityEngine;
 
 namespace TapedLoaded.Presentation.Rendering
@@ -60,6 +61,12 @@ namespace TapedLoaded.Presentation.Rendering
         private readonly Dictionary<string, Color> _colors = new Dictionary<string, Color>();
 
         private Camera _camera;
+        // 화염 방사(R-39) 불길 색: 갓 나온 속불 → 주황 → 사라지는 붉은 끝.
+        private static readonly Color FlameCoreColor = new Color(1f, 0.93f, 0.55f);
+        private static readonly Color FlameMidColor = new Color(1f, 0.55f, 0.15f);
+        private static readonly Color FlameTailColor = new Color(0.75f, 0.18f, 0.08f);
+        private const float FlameGunTint = 0.2f;
+
         private CombatWorld _world;
         private SpriteRenderer _floor;
         private readonly SpriteRenderer[] _walls = new SpriteRenderer[4];
@@ -438,7 +445,13 @@ namespace TapedLoaded.Presentation.Rendering
             {
                 Projectile projectile = projectiles[i];
                 if (!projectile.IsAlive) continue;
-                Color color = ColorOf(mounts[projectile.GunIndex].Gun.Definition.ColorHex);
+                GunMount mount = mounts[projectile.GunIndex];
+                Color color = ColorOf(mount.Gun.Definition.ColorHex);
+                if (mount.Build.FireMode == FireMode.Flame)
+                {
+                    DrawFlame(projectile, mount, color);
+                    continue;
+                }
 
                 // 강해진 탄(R-31)은 크기에 더해 밝게 칠해 한눈에 보이게 한다.
                 if (projectile.IsEmpowered) color = Color.Lerp(color, Color.white, 0.5f);
@@ -446,6 +459,23 @@ namespace TapedLoaded.Presentation.Rendering
             }
 
             _projectiles.End();
+        }
+
+        /// <summary>
+        /// 화염 방사(R-39)의 불길 한 줄기. 갓 나온 불길은 작고 노랗고, 사라질 때쯤 크고 붉고 옅다.
+        /// 맞는 크기(탄 크기)보다 조금 크게 그려서 줄기끼리 이어져 보이게 한다. 총 색은 살짝만 섞는다.
+        /// </summary>
+        private void DrawFlame(Projectile projectile, GunMount mount, Color gunColor)
+        {
+            float lifetime = mount.Build.Stats.ProjectileLifetime;
+            float age = lifetime > 0f ? Mathf.Clamp01(1f - projectile.Lifetime / lifetime) : 1f;
+            Color color = age < 0.5f
+                ? Color.Lerp(FlameCoreColor, FlameMidColor, age * 2f)
+                : Color.Lerp(FlameMidColor, FlameTailColor, (age - 0.5f) * 2f);
+            color = Color.Lerp(color, gunColor, FlameGunTint);
+            color.a = Mathf.Lerp(0.9f, 0.2f, age);
+            if (projectile.IsEmpowered) color = Color.Lerp(color, Color.white, 0.4f);
+            Place(_projectiles.Next(), projectile.Position, projectile.Radius * 2f * Mathf.Lerp(0.9f, 1.9f, age), color);
         }
 
         private void DrawEffects(float deltaTime)

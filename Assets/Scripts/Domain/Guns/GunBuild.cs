@@ -17,7 +17,8 @@ namespace TapedLoaded.Domain.Guns
             float totalWeight,
             float weightCapacity,
             float overloadMultiplier,
-            ShotBoostEstimate shotBoosts)
+            ShotBoostEstimate shotBoosts,
+            FireMode fireMode = FireMode.Bullet)
         {
             Stats = stats ?? throw new ArgumentNullException(nameof(stats));
             HitTriggers = hitTriggers ?? Array.Empty<IHitTrigger>();
@@ -25,6 +26,7 @@ namespace TapedLoaded.Domain.Guns
             WeightCapacity = weightCapacity;
             OverloadMultiplier = overloadMultiplier;
             ShotBoosts = shotBoosts;
+            FireMode = fireMode;
 
             DamageEstimate estimate = EstimateDamage(Stats, HitTriggers, shotBoosts.Total);
             EstimatedDps = estimate.Total;
@@ -32,6 +34,9 @@ namespace TapedLoaded.Domain.Guns
         }
 
         public GunStats Stats { get; }
+
+        /// <summary>공격 방식(R-39). 방식 부품이 없으면 보통 탄. 전투는 방식과 상관없이 탄으로 계산하고, 화면이 그리는 모양과 소리만 바꾼다.</summary>
+        public FireMode FireMode { get; }
 
         public IReadOnlyList<IHitTrigger> HitTriggers { get; }
 

@@ -72,6 +72,12 @@ namespace TapedLoaded.Tests
                     foreach (IPartEffect end in new[] { range.Min, range.Max })
                     {
                         if (end is StatEffect stat) Assert.IsFalse(retired.Contains(stat.Modifier.Stat), $"{part.Id}: {stat.Modifier.Stat}");
+
+                        // 공격 방식의 수정치 묶음(R-39)도 같다.
+                        if (end is FireModeEffect mode)
+                        {
+                            foreach (StatModifier modifier in mode.Modifiers) Assert.IsFalse(retired.Contains(modifier.Stat), $"{part.Id}: {modifier.Stat}");
+                        }
                     }
                 }
             }

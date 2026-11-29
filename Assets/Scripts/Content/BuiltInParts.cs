@@ -7,7 +7,7 @@ using TapedLoaded.Domain.Stats;
 namespace TapedLoaded.Content
 {
     /// <summary>
-    /// 기본 부품 43종(흔함 15 · 드묾 16 · 희귀 8 · 전설 4). 수치는 1차 값이다.
+    /// 기본 부품 44종(흔함 15 · 드묾 16 · 희귀 8 · 전설 5). 수치는 1차 값이다.
     /// 희귀도는 부품 종류마다 정해져 있고 수치를 곱하지 않는다(R-26).
     /// 효과 한 줄은 고정값이거나 범위(최소~최대)다. 범위는 부품을 얻을 때 굴린다(R-20).
     /// 카드를 한눈에 읽을 수 있게 부품 하나의 효과·부작용은 합쳐서 3줄까지만 둔다(R-24).
@@ -17,6 +17,7 @@ namespace TapedLoaded.Content
     /// 적재 5인 총에는 평균적인 부품(무게 1.3쯤)이 4개쯤 편하게 들어간다.
     /// 숫자만 올리는 부품 말고도 총의 리듬이나 조건을 바꾸는 부품이 있다: 뜨거울수록 세지거나(숯), 과열을 무기로 바꾸거나(압력솥 추),
     /// 몇 발마다 큰 탄을 쏘거나(태엽), 벽에 튕기거나(타이어), 부품이 적을 때만 켜지거나(고무 패킹), 같은 꼬리표를 모을수록 세진다(멀티탭).
+    /// 공격 방식을 통째로 바꾸는 부품도 있다(가스 토치: 화염 방사, R-39).
     /// 방 루트 테이블이 부품을 이름으로 참조할 수 있게 속성으로 꺼내 둔다.
     /// </summary>
     public sealed class BuiltInParts
@@ -319,6 +320,17 @@ namespace TapedLoaded.Content
                 Effects(Times(GunStat.Damage, 0.5f, 0.6f)),
                 legendary);
 
+            // ───────── 공격 방식: 탄의 꼴을 통째로 바꾼다(R-39). 한 총에 하나만 켜진다 ─────────
+
+            // 탄은 그대로 탄이라 다른 부품이 다 섞인다: 빨대는 불길을 늘리고, +자 배관은 불길을 세 갈래로, 고무 타이어는 벽에 튀는 불꽃으로.
+            // 연사 ×8 · 피해 ×0.14로 한 마리에게 가는 탄 피해는 거의 그대로(×1.12)이고, 굵고 느린 불길이 3마리를 더 지나간다.
+            // 발당 열기 ×0.125라 초당 열도 그대로다. 값은 사거리(10 → 4)로 치른다.
+            GasTorch = Part("gas_torch", "가스 토치", "요리용 가스 토치를 총구에 물렸다. 탄 대신 불길이 쉼 없이 뿜어진다. 대신 코앞까지만 닿는다.", 2.4f, 24,
+                Tags(PartTag.Fire),
+                Effects(Flamethrower(), Burn(1.2f, 1.6f, 1.5f)),
+                Effects(Times(GunStat.Range, 0.4f)),
+                legendary);
+
             All = new[]
             {
                 Toothpick, SewingNeedle, FridgeMagnet, Compass, Straw,
@@ -333,6 +345,7 @@ namespace TapedLoaded.Content
                 Magnifier, HexNut, RazorBlade, Glasses, Dice, WindUpKey,
                 Plunger, HairDryer,
                 PowerDrill, CarBattery, FireExtinguisher, BlenderBlade,
+                GasTorch,
             };
         }
 
@@ -422,6 +435,9 @@ namespace TapedLoaded.Content
 
         public PartDefinition BlenderBlade { get; }
 
+        /// <summary>공격 방식을 화염 방사로 바꾼다(R-39).</summary>
+        public PartDefinition GasTorch { get; }
+
         public IReadOnlyList<PartDefinition> All { get; }
 
         private static PartDefinition Part(
@@ -473,6 +489,22 @@ namespace TapedLoaded.Content
 
         private static EffectRange Knockback(float min, float max) =>
             Between(new OnHitKnockbackEffect(min), new OnHitKnockbackEffect(max));
+
+        // ───────── 공격 방식(R-39) ─────────
+
+        /// <summary>
+        /// 화염 방사. 카드에는 앞의 셋(연사·피해·관통)만 적고, 탄속·탄 크기·발당 열기는 미리보기와 총 정보에서 숫자로 보인다.
+        /// 방식은 굴리지 않는다(고정).
+        /// </summary>
+        private static EffectRange Flamethrower() => Fixed(new FireModeEffect(FireMode.Flame, new[]
+        {
+            StatModifier.Multiply(GunStat.FireRate, 8f),
+            StatModifier.Multiply(GunStat.Damage, 0.14f),
+            StatModifier.Flat(GunStat.Pierce, 3f),
+            StatModifier.Multiply(GunStat.ProjectileSpeed, 0.5f),
+            StatModifier.Multiply(GunStat.ProjectileRadius, 2.5f),
+            StatModifier.Multiply(GunStat.HeatPerShot, 0.125f),
+        }, 3));
 
         // ───────── 같은 총의 부품을 보는 효과(R-33) ─────────
 

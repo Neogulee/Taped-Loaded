@@ -111,6 +111,12 @@ classDiagram
         <<interface>>
         +int OtherPartCount
         +CountOtherTag(PartTag) int
+        +TryClaimFireMode(FireMode) bool
+    }
+    class FireModeEffect {
+        +FireMode Mode
+        +StatModifier[] Modifiers
+        +int ShownOnCard
     }
     class PerTagStatEffect {
         +PartTag Tag
@@ -164,6 +170,8 @@ classDiagram
     IBuildSink <|-- IPartBuildSink
     PerTagStatEffect ..> IPartBuildSink : 다른 부품의 꼬리표를 센다
     LeanBuildEffect ..> IPartBuildSink : 다른 부품 수를 본다
+    IPartEffect <|.. FireModeEffect
+    FireModeEffect ..> IPartBuildSink : 공격 방식을 차지한다
     IWeightPenaltyCurve <|.. QuadraticOverloadPenalty
 ```
 
@@ -182,6 +190,7 @@ classDiagram
 - **강해지는 탄은 크기는 스탯, 차례는 사격 상태(R-31).** "열 가득일 때 +80%", "과열 뒤 탄 +175%", "큰 탄 +140%"는 `GunStat`이라서 부품이 다른 스탯처럼 더하고, 범위 굴림·한도·미리보기를 그대로 탄다. 지금 열이 얼마인지, 과열 뒤 탄이 몇 발 남았는지, 몇 번째 발인지는 전투 중에만 있는 상태라 `GunMount`가 든다(아래 2절). 빌드는 정적인 값만 안다.
 - **평균 강화 배율은 열 흐름을 발 단위로 센다.** `ShotBoostEstimate`는 `GunMount`와 같은 열 규칙(발당 열기, 냉각, 과열·회복 비율, 과열 중 냉각 배율)으로 "식은 총으로 30초 계속 쏠 때"를 식으로 푼다. 시뮬레이션을 돌리지 않으므로 미리보기를 여러 개 만들어도 싸다. 대신 식이 실제와 어긋나지 않게 `SpecialPartTests.HeatBonusEstimate_MatchesFiringTheMountFor30Seconds`가 진짜 `GunMount`를 1/60초로 돌린 평균과 5% 안에서 맞는지 본다. 과열시키는 발이 딱 떨어지지 않아 평균 반 발 늦게 오는 것까지 넣었다.
 - **같은 총의 부품을 보는 효과는 넓힌 통로를 쓴다(R-33).** `PerTagStatEffect`·`LeanBuildEffect`는 `IBuildSink`가 `IPartBuildSink`이면 다른 부품 수·꼬리표를 세고, 아니면 아무것도 하지 않는다. 계산기는 부품마다 효과를 적용하기 전에 지금 몇 번째 부품인지(`Applying`)를 통로에 적어 두고, 통로는 그 자리만 빼고 부품 목록 전체를 센다. 그래서 자기 자신은 세지 않고, 같은 부품 둘은 서로를 세고, 붙인 순서는 결과를 바꾸지 않는다. 기존 효과와 `IBuildSink`는 바뀌지 않았다(OCP, ISP).
+- **공격 방식은 탄의 성질을 한꺼번에 바꾸는 효과다(R-39).** 화염 방사는 전투에 새 공격 판정(원뿔·광선)을 만들지 않고, 탄을 짧고 느리고 굵게 만들어 쉼 없이 쏘게 하는 수정치 묶음(`FireModeEffect.Modifiers`)이다. 그래서 `CombatWorld`·적중 효과·예상 DPS·강해지는 탄은 하나도 바뀌지 않았고, 다른 부품이 모두 그대로 섞인다(빨대는 불길을 늘리고, +자 배관은 세 갈래로, 고무 타이어는 벽에 튀는 불꽃으로). 진짜 원뿔 판정을 만들면 탄속·관통·튕김·탄 수 부품이 그 총에서 아무 일도 안 하고, "한 발" 기준 부품(태엽·압력솥 추)과 적중 효과의 빈도를 다시 정해야 해서 이쪽을 골랐다. 방식은 `IPartBuildSink.TryClaimFireMode`로 먼저 붙인 부품이 차지하고(효과는 붙인 차례대로 적용된다), 결과는 `GunBuild.FireMode`에 담긴다. 화면(`CombatRenderer`·`CombatAudio`)은 이 값만 보고 탄을 불길로 그리고 낮고 작은 총소리를 낸다. 카드 한 줄에는 묶음의 앞 몇 개(`ShownOnCard`)만 적고, 나머지는 미리보기와 총 정보에 숫자로 보인다(R-24, R-25). 총 카드와 미리보기는 꺼진 방식 부품을 고무 패킹처럼 "꺼짐"·"안 켜짐"으로 적는다.
 - **붙인 부품은 떼지 않는다(v0.2).** 드라이버(`ToolKit`), `Gun.DetachAt`, `RunSession`의 떼기·드라이버 사기, 결과값 `NoScrewdriver`를 모두 지웠다. 고장처럼 데이터로 끌 수 있는 엔진 규칙(2절)과 달리 떼기는 화면·결제·불변식(I-04)에 걸친 플레이어 행동이라, 남겨 두면 지킬 코드만 늘어난다. 다시 넣는다면 3절의 원칙대로 결제와 변경을 한 번에 하는 `RunSession` 메서드 하나로 넣는다.
 - **보강은 계산표의 기본값 쪽이다(R-34).** `Gun.Reinforcements`만큼 적재 한도 고정값을 부품보다 먼저 넣는다. 횟수는 총이 들고, 값 치르기는 `RunSession`이 한다(3절). 보강하면 `Version`이 올라 빌드를 새로 받는다.
 
@@ -933,6 +942,7 @@ sequenceDiagram
 | R-31 강해지는 탄 | `GunStat.HeatDamageBonus/OverheatBurstBonus/BigShotBonus`, `GunMount.NextShotBoost`, `ShotBoost`, `Projectile.Boost`, `ShotBoostEstimate`, `ScreenModelFactory`(HUD), `CombatRenderer` | `SpecialPartTests.HeatDamage_*`, `OverheatBurst_*`, `BigShot_*`, `EmpoweredShots_*`, `HeatBonuses_*`, `HeatBonusEstimate_*`, `TextFormattingTests.SpecialShotStats_*`, `GunCard_ExplainsSpecialShots_*` |
 | R-32 벽 튕김 | `GunStat.WallBounce`, `Projectile.WallBounceLeft`, `CombatWorld.BounceOffWall` | `SpecialPartTests.WallBounce_*`, `StatsTests.GunStats_ClampsToLimits_*` |
 | R-33 같은 총의 부품을 보는 효과 | `IPartBuildSink`, `PerTagStatEffect`, `LeanBuildEffect`, `GunBuildCalculator`, `GunTextFormatter`(조건 줄·꺼짐 알림) | `SpecialPartTests.PerTag_*`, `LeanBuild_*`, `PartAwareEffects_*`, `TextFormattingTests.PartAwareEffects_*`, `GunCard_ShowsPartConditions_*` |
+| R-39 공격 방식 | `FireMode`, `FireModeEffect`, `IPartBuildSink.TryClaimFireMode`, `GunBuildCalculator`, `GunBuild.FireMode`, `BuiltInParts.GasTorch`, `GunTextFormatter`(방식 줄·꺼짐·안 켜짐), `GunNamer.FireModeOf`, `CombatRenderer.DrawFlame`, `CombatAudio.PlayShot` | `FireModeTests.ModePart_*`, `OnlyTheFirstModePart_IsOn`, `OtherParts_StillMix_*`, `ModeEffect_*`, `GasTorch_*`(탄 DPS·열 그대로, 사거리 ×0.4), `Flame_PassesThroughACrowd_*`(관통·짧은 사거리), `Texts_*`(카드·미리보기·이름·꺼짐), `ContentTests.Content_KeepsMalfunctionAndInaccuracyOff`(묶음도 본다). 불길 모양과 소리는 플레이로 확인 |
 | R-35 총 이름 | `GunNamer`, `GunDefinition.NamePrefix`, `UiText.GunNoun`, `GunTextFormatter.CreatePreview`(새 이름), `ScreenModelFactory`(HUD·결과) | `GunNamingTests` 전체 |
 | R-36 엘리트 | `CombatRules.Elite*`, `CombatWorld.SpawnElites`, `Enemy.MakeElite/IsElite`, `CombatEventType.EliteSpawned`, `CombatRenderer`(금색 고리·체력 막대), `HudViewModel.EliteAlive` | `EnemyBehaviorTests.Elites_*` |
 | 효과음(요구사항 규칙 21, NFR-07) | `SoundCue`, `ISoundEffects`, `SilentSoundEffects`, `GameStateBase.PlayResult`, 상태 객체들, `CombatViewGroup`, `CombatEventType.GunFired`, `SoundSynth`, `SoundBank`, `SfxPlayer`, `SoftClipper`, `CombatAudio`, `FlowSounds` | `GameFlowTests.Sounds_FollowWhatHappened_FromRouteToReward`, 흐름 테스트마다 마지막 신호 확인(거절·클리어·보강·패배·사기·승리), `GameFlowTests.CombatViewGroup_PassesEveryCallToEachView`, `CombatWorldTests.GunFired_ComesOncePerVolley_WithTheVolleyDamage`. 소리 자체는 같은 계산을 파이썬으로 돌려 들어 보고 확인했다(유니티 테스트 없음) |
