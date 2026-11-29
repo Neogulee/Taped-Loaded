@@ -636,7 +636,7 @@ namespace TapedLoaded.Presentation.UI
         }
 
         /// <summary>총 3자루: 이름·DPS, 피해·연사, 열, 적재(보강 횟수), 붙은 부품, 보강 버튼.</summary>
-        private static void DrawGuns(WorkbenchViewModel m, IWorkbenchListener listener, float width, ImGuiStyles styles)
+        private void DrawGuns(WorkbenchViewModel m, IWorkbenchListener listener, float width, ImGuiStyles styles)
         {
             GUILayout.BeginHorizontal();
             for (int g = 0; g < m.Guns.Length; g++)
