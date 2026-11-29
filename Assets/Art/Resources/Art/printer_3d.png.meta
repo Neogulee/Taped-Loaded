@@ -22,7 +22,6 @@ TextureImporter:
     normalMapFilter: 0
     flipGreenChannel: 0
   isReadable: 0
-<<<<<<< HEAD
   streamingMipmaps: 0
   streamingMipmapsPriority: 0
   vTOnly: 0
@@ -33,17 +32,6 @@ TextureImporter:
   seamlessCubemap: 0
   textureFormat: 1
   maxTextureSize: 2048
-=======
-  textureType: 8
-  textureShape: 1
-  spriteMode: 1
-  spritePixelsToUnits: 80
-  spritePivot: {x: 0.5, y: 0.5}
-  spriteMeshType: 1
-  alphaUsage: 1
-  alphaIsTransparency: 1
-  nPOTScale: 0
->>>>>>> 862feff2d78f46ed7afce201e5ba8161b49e4f2c
   textureSettings:
     serializedVersion: 2
     filterMode: 0

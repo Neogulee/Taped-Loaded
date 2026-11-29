@@ -9,12 +9,13 @@
     python3 tools/art/generate.py junk --yes                     # 시트(물건 여러 개 한 장)를 뽑는다
     python3 tools/art/generate.py --cut junk=0                   # 시트를 물건마다 잘라 본다
     python3 tools/art/generate.py --pick junk=0-2,0-5,0-7        # 잘린 물건을 골라 junk-1, junk-2 …로 넣는다
+    python3 tools/art/generate.py --metas                        # 넣은 그림의 .meta를 다시 쓴다(머지 충돌 표시가 남았을 때)
     python3 tools/art/generate.py --provider pixellab drone --yes
 
 생성은 돈(또는 체험 횟수)이 든다. --yes 없이 돌리면 값만 보여 주고 끝난다.
 스타일은 recipes.RETRO_DIFFUSION의 "styles"(그림마다)나 "style"(나머지)을 따르고, --style이 둘 다 덮는다.
 후보는 tools/art/out/<제공자>/<id>_<번호>.png로 쌓이고(git에 안 올린다), 번호는 이어서 붙는다.
-고를 때 투명 바깥을 잘라 정사각형으로 맞추고(타일은 그대로), 점 필터·압축 없음 .meta를 쓴다. 픽셀은 늘이거나 줄이지 않는다.
+고를 때 투명 바깥을 잘라 정사각형으로 맞추고(타일은 그대로), 점 필터·압축 없음 .meta를 Unity가 쓰는 모양 그대로 쓴다. 픽셀은 늘이거나 줄이지 않는다.
 시트에서 자른 물건만 예외다: 칸(recipes.SHEETS)보다 크면 칸에 맞게 줄이고(면적 평균 → 팔레트 → 안쪽 외곽선), 칸 가운데에 둔다.
 """
 
@@ -479,6 +480,8 @@ def tidy(image):
     return square
 
 
+# Unity(6000.5)가 다시 쓰는 모양 그대로다. 모양이 다르면 Unity가 열면서 고쳐 쓰고,
+# 그 사이 이쪽에서 같은 .meta를 고치면 머지 충돌이 난다.
 META_TEMPLATE = """fileFormatVersion: 2
 guid: {guid}
 TextureImporter:
@@ -486,17 +489,33 @@ TextureImporter:
   externalObjects: {{}}
   serializedVersion: 13
   mipmaps:
+    mipMapMode: 0
     enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
   isReadable: 0
-  textureType: 8
-  textureShape: 1
-  spriteMode: 1
-  spritePixelsToUnits: {ppu}
-  spritePivot: {{x: 0.5, y: 0.5}}
-  spriteMeshType: {mesh}
-  alphaUsage: 1
-  alphaIsTransparency: 1
-  nPOTScale: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
   textureSettings:
     serializedVersion: 2
     filterMode: 0
@@ -505,17 +524,78 @@ TextureImporter:
     wrapU: {wrap}
     wrapV: {wrap}
     wrapW: {wrap}
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 1
+  spriteExtrude: 1
+  spriteMeshType: {mesh}
+  alignment: 0
+  spritePivot: {{x: 0.5, y: 0.5}}
+  spritePixelsToUnits: {ppu}
+  spriteBorder: {{x: 0, y: 0, z: 0, w: 0}}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
   platformSettings:
   - serializedVersion: 4
     buildTarget: DefaultTexturePlatform
     maxTextureSize: 2048
+    resizeAlgorithm: 0
     textureFormat: -1
     textureCompression: 0
     compressionQuality: 50
     crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 0
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
   spriteSheet:
     serializedVersion: 2
     sprites: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 5e97eb03825dee720800000000000000
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable: {{}}
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
   userData: 
   assetBundleName: 
   assetBundleVariant: 
@@ -540,16 +620,28 @@ def write_asset(name, image, is_tile, source_path):
     ensure_folder_meta(ASSET_DIR)
     target = os.path.join(ASSET_DIR, name + ".png")
     image.save(target)
+    write_meta(target, image.width, is_tile)
+    print(f"  → {os.path.relpath(target, ROOT)} ({image.width}×{image.height}) ← {os.path.relpath(source_path, ROOT)}")
 
+
+def write_meta(target, size, is_tile):
+    """target 옆에 .meta를 쓴다. 이미 있으면(깨졌어도) guid를 지킨다."""
     meta = target + ".meta"
     guid = uuid.uuid4().hex
     if os.path.exists(meta):
         for line in open(meta):
             if line.startswith("guid:"):
                 guid = line.split(":", 1)[1].strip()
-    with open(meta, "w") as f:
-        f.write(META_TEMPLATE.format(guid=guid, ppu=image.width, mesh=0 if is_tile else 1, wrap=0 if is_tile else 1))
-    print(f"  → {os.path.relpath(target, ROOT)} ({image.width}×{image.height}) ← {os.path.relpath(source_path, ROOT)}")
+    with open(meta, "w", newline="\n") as f:
+        f.write(META_TEMPLATE.format(guid=guid, ppu=size, mesh=0 if is_tile else 1, wrap=0 if is_tile else 1))
+
+
+def rewrite_metas():
+    """Assets에 넣은 그림의 .meta를 모두 다시 쓴다. 머지 충돌 표시가 남았을 때 쓴다."""
+    for path in sorted(glob.glob(os.path.join(ASSET_DIR, "*.png"))):
+        name = os.path.splitext(os.path.basename(path))[0]
+        write_meta(path, Image.open(path).width, name in TILES)
+        print(f"  → {os.path.relpath(path, ROOT)}.meta")
 
 
 def install(asset_id, source_path):
@@ -604,8 +696,12 @@ def main():
     parser.add_argument("--prompt", default=None, help="--outpaint 설명. 비우면 recipes의 대상 설명")
     parser.add_argument("--reference", default=None, metavar="PNG", help="Retro Diffusion Pro에 줄 참고 그림(같은 모습을 지키게)")
     parser.add_argument("--cut", metavar="ID=번호", help="시트 후보를 물건마다 잘라 <id>_<번호>-<물건>.png로 둔다")
+    parser.add_argument("--metas", action="store_true", help="넣은 그림의 .meta를 모두 다시 쓴다(guid는 지킨다)")
     args = parser.parse_args()
 
+    if args.metas:
+        rewrite_metas()
+        return
     if args.pick:
         pick(args.provider, args.pick)
         return
