@@ -27,7 +27,13 @@ namespace TapedLoaded.Presentation.Rendering
         private const float ArtScale = 1.25f;
 
         /// <summary>잡동사니 도형(0.18)은 그림으로는 안 보일 만큼 작아서 그림일 때만 따로 키운다.</summary>
-        private const float PickupArtSize = 0.45f;
+        private const float PickupArtSize = 0.5f;
+
+        /// <summary>총 그림의 기본 크기. 도형(0.3)으로는 총 모양이 안 읽힌다. 부품 수에 따라 커지는 것은 도형과 같다.</summary>
+        private const float GunArtSize = 0.65f;
+
+        /// <summary>바닥 그림 한 장이 덮는 유닛 수(48px = 2유닛, 그림 기준 1유닛 = 24px).</summary>
+        private const float FloorTileUnits = 2f;
 
         private static readonly Color PlayerColor = new Color(0.95f, 0.93f, 0.88f);
         private static readonly Color HurtColor = new Color(1f, 0.35f, 0.3f);
@@ -73,7 +79,7 @@ namespace TapedLoaded.Presentation.Rendering
         private SpriteFactory _shapes;
         private ArtLibrary _art;
 
-        /// <summary>art가 null이거나 그 묶음에 그림이 없는 개체는 도형으로 그린다.</summary>
+        /// <summary>art가 null이거나 그림이 없는 개체는 도형으로 그린다.</summary>
         public void Initialize(Camera targetCamera, SpriteFactory sprites, ArtLibrary art = null)
         {
             _camera = targetCamera;
@@ -82,7 +88,9 @@ namespace TapedLoaded.Presentation.Rendering
             Material material = SpriteMaterials.CreateUnlit();
             Transform root = transform;
 
-            _floor = CreateSingle(root, "Floor", sprites.Floor, material, -100);
+            // 바닥 그림도 밝은 회색이라 도형 바둑판처럼 방 색을 곱해서 칠한다.
+            Sprite floorArt = art != null ? art.GetTile("floor", FloorTileUnits) : null;
+            _floor = CreateSingle(root, "Floor", floorArt != null ? floorArt : sprites.Floor, material, -100);
             _floor.drawMode = SpriteDrawMode.Tiled;
             _floor.size = new Vector2(80f, 80f);
             for (int i = 0; i < 4; i++)
@@ -266,6 +274,7 @@ namespace TapedLoaded.Presentation.Rendering
             _eliteRings.Begin();
             _eliteBars.Begin();
             IReadOnlyList<Enemy> enemies = _world.Enemies;
+            float playerX = _world.Player.Position.X;
             for (int i = 0; i < enemies.Count; i++)
             {
                 Enemy enemy = enemies[i];
@@ -294,6 +303,8 @@ namespace TapedLoaded.Presentation.Rendering
 
                 SpriteRenderer sprite = _enemies.Next();
                 sprite.sprite = art != null ? art : _shapes.Circle;
+                // 그림은 오른쪽이나 앞을 보게 그렸다. 주인공이 왼쪽에 있으면 뒤집어서 주인공 쪽을 보게 한다.
+                sprite.flipX = art != null && playerX < enemy.Position.X;
                 Place(sprite, enemy.Position, size, color);
                 if (enemy.IsElite) DrawEliteMarks(enemy);
             }
@@ -392,19 +403,24 @@ namespace TapedLoaded.Presentation.Rendering
         private void DrawGuns()
         {
             _guns.Begin();
+            Sprite art = ArtFor("gun");
             IReadOnlyList<GunMount> mounts = _world.Guns;
             Vec2 center = _world.Player.Position;
             for (int i = 0; i < mounts.Count; i++)
             {
                 GunMount mount = mounts[i];
+                // 총 그림은 밝은 회색이라 도형처럼 총 색을 곱하면 세 자루가 구별된다.
                 Color color = ColorOf(mount.Gun.Definition.ColorHex);
                 if (mount.IsOverheated) color = Color.Lerp(color, HotColor, 0.75f);
                 else color = Color.Lerp(color, HotColor, Mathf.Clamp01(mount.HeatRatio) * 0.5f);
                 if (mount.IsJammed && Mathf.Repeat(Time.time * 8f, 1f) < 0.5f) color = JamColor;
 
                 // 부품을 많이 붙일수록 총이 커 보인다. 덕지덕지 붙은 느낌.
-                float size = GunSize * (1f + 0.08f * Mathf.Min(mount.Gun.Parts.Count, 10));
-                Place(_guns.Next(), center + mount.Offset, size, color);
+                float size = (art != null ? GunArtSize : GunSize) * (1f + 0.08f * Mathf.Min(mount.Gun.Parts.Count, 10));
+                SpriteRenderer sprite = _guns.Next();
+                sprite.sprite = art != null ? art : _shapes.Square;
+                sprite.flipX = art != null && mount.Offset.X < 0f;
+                Place(sprite, center + mount.Offset, size, color);
             }
 
             _guns.End();

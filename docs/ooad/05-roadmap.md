@@ -54,8 +54,8 @@
   - **문구 다듬기**: "계속 쏴도 과열 없음" → "과열 없음", 부품 설명의 "놈" → "로봇", 덕테이프 → 접착제(탄에 바른 접착제로 맞은 로봇이 느려진다).
   - **작업대를 한 화면에**: 바깥 가로 스크롤바가 "다음 방으로" 버튼을 가리던 것을 없앴다. 총 칸을 줄여 1280×720에 다 들어간다. 가방만 가로로 스크롤한다.
 - **임시 효과음**(요구사항 규칙 21): 에셋 없이 코드로 만든 소리 28가지. 전투 16(총소리 셋, 맞음, 치명타, 부서짐 둘, 폭발, 전기, 튕김, 다침, 과열, 걸림, 줍기, 적 탄, 경보)과 화면 12(확인, 거절, 붙이기는 테이프 찢는 소리, 가방, 고철, 사기, 리롤, 보강, 보상 뜸, 클리어, 승리, 패배). 자주 나는 소리는 작게, 같은 소리가 몰리면 걸러서, 전투 소리는 좌우로 나눠 낸다. 잡동사니를 연달아 주우면 음이 오른다. M으로 음소거. 소리는 같은 계산의 파이썬 판으로 미리 들어 보고 크기를 맞췄다.
-- **AI 그림 시험판**(R-37): 주인공·적 5종·잡동사니를 PixelLab(API)과 Retro Diffusion(웹)으로 한 벌씩 뽑아 넣었다. 그림이 없는 개체는 도형 그대로다. G로 도형과 그림 묶음을 바꿔 가며 비교한다. 생성 도구는 `tools/art/`(아래 남은 것 5).
-- EditMode 테스트 73 → 149개.
+- **AI 그림**(R-37): PixelLab과 Retro Diffusion 시험판을 G로 바꿔 가며 비교한 끝에 Retro Diffusion Pro로 정하고, 주인공·적 5종·보스 셋·잡동사니·총·바닥 12장을 넣었다. 모두 같은 32색 팔레트이고 1유닛 = 24px 안팎이다. 총과 바닥은 밝은 회색으로 뽑아 총 색·방 색을 곱하고, 적은 주인공 쪽을 본다. G 키와 PixelLab 묶음은 없앴다. 탄·효과·벽·UI는 아직 도형이다. 생성 도구는 `tools/art/`(아래 남은 것 5).
+- EditMode 테스트 73 → 150개.
 
 **남은 것**
 
@@ -64,13 +64,21 @@
 2. ~~**작업대·상점에도 미리보기.**~~ → v0.2에서 끝냈다(위).
 3. **적 종류 더.** 행동은 생겼다(R-30). 분열, 방패, 숨었다 튀어나오기 같은 행동을 더하고 방마다 적 구성을 다르게.
 4. **손맛.** 지금은 치명타 고리, 화상 깜빡임, 폭발 고리와 임시 효과음 정도다. 피격 숫자를 넣고, 효과음은 나중에 진짜 소리 파일로 바꾼다(`SoundBank`만 바뀐다). 배경 음악은 아직 없다.
-5. **AI 생성 그림(지금 하는 중).** 지금은 그림 에셋이 하나도 없고 `SpriteFactory`가 원·고리·네모·바닥 체크무늬를 코드로 만든다. Retro Diffusion으로 픽셀아트를 뽑아 넣기로 했다(PixelLab과 비교했고, 한 장짜리 그림을 싸게 많이 뽑고 화풍을 참고 그림으로 맞추기 좋아서 골랐다. 주인공·보스 애니메이션이 아쉬우면 PixelLab을 섞는다).
+5. **AI 생성 그림.** 주인공·적·보스·잡동사니·총·바닥은 Retro Diffusion 그림이다(아래 3차). 탄·적 탄·효과 고리·벽은 아직 `SpriteFactory`가 코드로 만든 도형이다. Retro Diffusion으로 정한 까닭: 사용자가 PixelLab 시험판을 보고 디테일이 많고 AI 티가 심하다고 했고, Retro Diffusion은 팔레트를 주고 작게 뽑으면 덩어리가 또렷한 그림을 장당 $0.18에 낸다. 주인공·보스 애니메이션이 아쉬우면 PixelLab을 섞는다.
    - **키**: Cursor Dashboard → Cloud Agents → Secrets에 Runtime Secret `RETRO_DIFFUSION_API_KEY`로 넣는다(값은 `rdpk-…`). 새로 시작한 에이전트에만 들어오니, 먼저 `test -n "$RETRO_DIFFUSION_API_KEY"`로 들어왔는지 본다. PixelLab 키도 `PIXELLAB_API_KEY`로 넣어 두었다(API v2 `https://api.pixellab.ai/v2`, 헤더 `Authorization: Bearer …`, 방향 8개 캐릭터 `POST /create-character-v3`, 애니메이션 `POST /animate-with-text-v3`, 문서 <https://api.pixellab.ai/v2/docs>).
-   - **API**: `POST https://api.retrodiffusion.ai/v2/inferences`, 헤더 `X-RD-Token`(+ 재시도 이중 청구를 막는 `Idempotency-Key`). 본문 `prompt`(대상만), `prompt_style`, `width`, `height`, `num_images`, `remove_bg`, `seed`. 돌아온 `task_id`로 `GET …/inferences/tasks/{id}`를 `status`가 끝날 때까지 본다. 결과는 `result.base64_images`(PNG). `check_cost: true`는 값만 알려 주고 청구하지 않는다. 잔액은 `GET …/inferences/credits`. 문서: <https://github.com/retro-diffusion/api-examples>, <https://www.retrodiffusion.ai/app/guide/api>
-   - **스타일 후보**: 적·주인공·잡동사니 `rd_pro__topdown`(12~256px, 한 번에 16장, 장당 약 $0.18), 아이콘 `rd_pro__inventory_items`(256×256 한 판) 또는 `rd_fast__game_asset`(장당 약 $0.03), 걷기 `rd_animation__four_angle_walking`(48×48).
-   - **할 일**: ① 사용자와 스프라이트 크기를 정한다(시험판은 일반 적·주인공 32px, 쇠공 48px, 보스 64px, 잡동사니 16px로 뽑았다. 720p에서 1유닛 = 40px이고 그림은 몸 지름 × 1.25로 그린다). ~~② `tools/art/` 목록과 생성 스크립트~~ → 했다. ~~③ 개체 id → 스프라이트, 없으면 도형~~ → 했다(`ArtLibrary`, R-37). ~~④ 문서 반영~~ → 했다. ⑤ ~~Retro Diffusion 묶음을 뽑는다~~ → 웹에서 뽑아 넣었다(아래 2차). PixelLab과 G로 비교하고 화풍을 고른다. ⑥ 고른 쪽으로 나머지(경비견·3D 프린터·먼지 뭉치, 총, 탄, 바닥)를 뽑고 비교용 G 키를 없앤다.
-   - **시험판(1차)**: PixelLab `create-image-pixen`(high top-down, 검은 외곽선, medium detail)으로 7장을 뽑아 넣었다: 주인공, 미니 청소봇, 드론, 경비 로봇, 쇠공 로봇, 보스 로봇청소기, 잡동사니. 체험판 생성 40회 중 8회를 썼다(시험 1장 포함). 장당 20초쯤 걸렸고, 외곽선이 또렷해 32px에서도 잘 읽히며 콘텐츠 색(`ColorHex`)과도 맞는다. 보스는 원반 위에 로봇이 올라탄 모양으로 나왔다. Retro Diffusion은 **API 잔액이 $0이라 못 뽑았다.** 계정의 무료 크레딧 50은 웹사이트 전용이고 API는 미리 넣은 달러만 쓴다(`would_use: blocked`, 실제 요청은 `insufficient_balance`로 청구 없이 실패). 같은 7장이 `rd_lite__topdown`으로 $0.35, `rd_pro__topdown`으로 $1.26이다. 잔액을 넣으면 `python3 tools/art/generate.py retrodiffusion --yes` 한 줄로 같은 목록이 뽑혀 G로 바로 비교된다.
-   - **시험판(2차)**: 그래서 사용자가 웹(RD Lite, Top-down)에서 같은 대상 설명·크기로 7장을 뽑았다. 흰 바탕으로 와서 가장자리에서 이어진 흰색(RGB 모두 235 이상)만 지운 뒤 같은 다듬기로 `retrodiffusion` 묶음에 넣었다. 눈으로 본 차이: Retro Diffusion은 진짜 위에서 본 모양(드론 X자, 청소기 원반)이고 단순하지만 외곽선이 약해 회색 개체(미니 청소봇·주인공)가 바닥에 묻힌다. 잡동사니 16px은 알아보기 어렵다. 보스는 얼굴이 있는 청소기라 더 귀엽고 읽기 쉽다. PixelLab은 검은 외곽선과 진한 색으로 바닥 위에서 더 잘 보이고 캐릭터성이 있지만, 비스듬히 본 모양이라 드론처럼 작은 것은 어수선하다. 결정은 게임 안에서 G로 본 뒤 내린다.
+   - **API**: `POST https://api.retrodiffusion.ai/v2/inferences`, 헤더 `X-RD-Token`(+ 재시도 이중 청구를 막는 `Idempotency-Key`). 본문 `prompt`(대상만), `prompt_style`, `width`, `height`, `num_images`, `remove_bg`, `seed`. 돌아온 `task_id`로 `GET …/inferences/tasks/{id}`를 `status`가 끝날 때까지 본다. 결과는 `result.base64_images`(PNG). `check_cost: true`는 값만 알려 주고 청구하지 않는다. 잔액은 `GET …/inferences/credits`. 실패한 요청은 청구가 저절로 취소된다. 고치기 도구는 `POST …/v2/edit/tools/{도구}/tasks` → `GET …/v2/edit/tasks/{id}`이고 값은 `…/estimate`로 먼저 본다: 넓혀 그리기 `outpainting` $0.12(결과가 `output_urls`로만 올 때가 많다), 배경 지우기 `background_remover` $0.01, 팔레트 맞추기 `palette_converter` $0.001. 문서: <https://github.com/retro-diffusion/api-examples>, <https://www.retrodiffusion.ai/app/guide/api>
+   - **스타일**: 쓴 것은 그림 `rd_pro__simple`, 3D 프린터만 `rd_pro__topdown`, 바닥 `rd_tile__single_tile`(16~64px, 장당 $0.06). 다음 후보는 부품 아이콘 `rd_pro__inventory_items`(256×256 한 판) 또는 `rd_fast__game_asset`(장당 약 $0.03), 걷기 `rd_animation__four_angle_walking`(48×48).
+   - **할 일**: ~~① 스프라이트 크기~~ → 1유닛 = 24px로 정했다(한 변 ≈ 반지름 × 60px. 720p에서 1유닛 = 40px이고 그림은 몸 지름 × 1.25로 그린다). ~~② `tools/art/` 목록과 생성 스크립트~~ → 했다. ~~③ 개체 id → 스프라이트, 없으면 도형~~ → 했다(`ArtLibrary`, R-37). ~~④ 문서 반영~~ → 했다. ~~⑤ PixelLab과 G로 비교하고 화풍을 고른다~~ → Retro Diffusion으로 정했다. ~~⑥ 나머지(경비견·3D 프린터·먼지 뭉치, 총, 바닥)를 뽑고 G 키를 없앤다~~ → 했다(3차). ⑦ 플레이로 크기와 읽힘을 본다(어두운 작업실 바닥 위의 보라색 프린터, 회색 미니 청소봇·먼지 뭉치). ⑧ 탄·적 탄·효과·벽 그림. ⑨ 부품 카드 아이콘. ⑩ 걷기·공격 애니메이션.
+   - **시험판(1차)**: PixelLab `create-image-pixen`(high top-down, 검은 외곽선, medium detail)으로 7장을 뽑아 넣었다: 주인공, 미니 청소봇, 드론, 경비 로봇, 쇠공 로봇, 보스 로봇청소기, 잡동사니. 체험판 생성 40회 중 8회를 썼다(시험 1장 포함). 장당 20초쯤 걸렸고, 외곽선이 또렷해 32px에서도 잘 읽히며 콘텐츠 색(`ColorHex`)과도 맞는다. 보스는 원반 위에 로봇이 올라탄 모양으로 나왔다. Retro Diffusion은 **API 잔액이 $0이라 못 뽑았다.** 계정의 무료 크레딧 50은 웹사이트 전용이고 API는 미리 넣은 달러만 쓴다(`would_use: blocked`, 실제 요청은 `insufficient_balance`로 청구 없이 실패). 같은 7장이 `rd_lite__topdown`으로 $0.35, `rd_pro__topdown`으로 $1.26이다. ~~잔액을 넣으면 `python3 tools/art/generate.py retrodiffusion --yes` 한 줄로 같은 목록이 뽑혀 G로 바로 비교된다~~ → 도구는 이제 후보를 쌓고 `--pick`으로 고르며, G 키는 없앴다(3차).
+   - **시험판(2차)**: 그래서 사용자가 웹(RD Lite, Top-down)에서 같은 대상 설명·크기로 7장을 뽑았다. 흰 바탕으로 와서 가장자리에서 이어진 흰색(RGB 모두 235 이상)만 지운 뒤 같은 다듬기로 `retrodiffusion` 묶음에 넣었다. 눈으로 본 차이: Retro Diffusion은 진짜 위에서 본 모양(드론 X자, 청소기 원반)이고 단순하지만 외곽선이 약해 회색 개체(미니 청소봇·주인공)가 바닥에 묻힌다. 잡동사니 16px은 알아보기 어렵다. 보스는 얼굴이 있는 청소기라 더 귀엽고 읽기 쉽다. PixelLab은 검은 외곽선과 진한 색으로 바닥 위에서 더 잘 보이고 캐릭터성이 있지만, 비스듬히 본 모양이라 드론처럼 작은 것은 어수선하다. ~~결정은 게임 안에서 G로 본 뒤 내린다~~ → 사용자가 PixelLab은 디테일이 많고 AI 티가 심하다고 해서 Retro Diffusion으로 정했다(3차).
+   - **본편(3차)**: Retro Diffusion Pro로 그림마다 후보 2장씩 뽑아 골랐다. 시험판(1·2차)은 장당 색이 34~67개였는데, ENDESGA 32 팔레트(`input_palette`)를 주고 1유닛 = 24px로 작게 뽑으니 6~20색이 되어 덩어리가 또렷해졌다. 작은 그림은 `rd_pro__simple`이 가장 깔끔했다. 큰 그림은 `rd_pro__simple`이 몸을 화면 밖으로 잘랐고(경비견 두 장 모두 머리), `rd_pro__topdown`은 경비견 대신 방 한 칸을 통째로 그렸다(배경 지우기로도 안 지워졌다). 3D 프린터는 `rd_pro__topdown` 96px로 잘 나왔다. 손본 것:
+     - 경비견: 머리가 잘린 후보를 흰 바탕에 얹어 `outpainting`으로 오른쪽 24px을 넓혀 그리게 했다. 머리와 붉은 눈이 같은 화풍으로 이어졌다. 이제 `generate.py --outpaint`로 한다.
+     - 주인공: "tinkerer", "tool belt"를 넣으면 옆에 작업대를 같이 그려서 설명에서 뺐다.
+     - 먼지 뭉치: 바닥 한 조각이 같이 나와서 회색 덩어리만 남기고 외곽선을 다시 둘렀다.
+     - 로봇청소기: API로는 바탕이 안 지워져서 2차의 웹 그림을 팔레트에 맞춰 썼다.
+     - 잡동사니: 두 장 모두 어두운 갈색이라 어두운 바닥에서 안 보였다. 같은 모양을 팔레트의 금색 쪽으로 옮기고 외곽선을 둘렀다.
+     - 바닥: 이음매 없는 타일 두 장 중 벽돌 무늬를 골랐다. 방 색을 곱하면 은은하게 보인다. 다른 한 장은 거의 잡음이었다.
+   - **쓴 돈**: API 잔액 $5.00 중 $4.39(그림 25장 $4.26, 넓혀 그리기 $0.12, 배경 지우기 $0.01). 남은 잔액 $0.61. 3D 프린터 한 번은 시간 초과(504)로 실패해 청구가 취소됐다. PixelLab은 체험판 생성 40회 중 8회를 썼다.
 
 **확인 못 한 것**: 이 레포의 코드는 C# 컴파일러가 없는 환경에서 썼다. 정적 점검(`tools/check_csharp.py`)은 통과했지만 실제 컴파일과 테스트 실행은 Unity에서 확인해야 한다.
 
@@ -93,8 +101,8 @@
 | 남은 고철 이자 | 없음 | 경제 밸런스와 함께 |
 | 총 교체·합체 | 없음(총은 늘 3자루) | 부품 30종 이후 |
 | 플레이어 몸 강화(체력·이속·줍는 범위) | 없음. 지금은 성장이 총에만 있다 | 제안: 작업대에서 고철로 사고, 보강(R-34)처럼 갈수록 비싸게. 총 하나를 방어구로 바꾸는 안은 부품마다 방어구용 효과를 따로 만들어야 해서 보류 |
-| 주인공·세계관 이름 | 가제(생쥐 땜장이, 폭주한 집 안 기계, 보스 셋) | 아트 방향 정할 때 |
-| 아트 방향 | 픽셀아트. PixelLab·Retro Diffusion 시험판이 7장씩 들어가 있고 G로 비교한다(남은 것 5) | 두 묶음을 게임 안에서 보고 제공자·스프라이트 크기·화풍 기준 그림을 사용자와 정한다 |
+| 주인공·세계관 이름 | 가제(생쥐 땜장이, 폭주한 집 안 기계, 보스 셋) | 아트 방향은 정했으니 다음 플레이테스트 때 |
+| ~~아트 방향~~ | 정했다: 픽셀아트, Retro Diffusion Pro, ENDESGA 32 팔레트, 1유닛 = 24px(남은 것 5) | 탄·아이콘·애니메이션도 같은 기준으로 뽑는다 |
 
 ## 위험
 
