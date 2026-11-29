@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using NUnit.Framework;
 using TapedLoaded.Content;
@@ -16,7 +17,7 @@ namespace TapedLoaded.Tests
         public void EveryEnemy_AndThePlayerSide_HaveArt()
         {
             var enemies = new BuiltInEnemies();
-            var ids = new List<string> { "player", "junk", "gun", "floor" };
+            var ids = new List<string> { "player", "gun", "floor" };
             EnemyDefinition[] all =
             {
                 enemies.MiniCleaner, enemies.Drone, enemies.SecurityBot, enemies.BallBot, enemies.DustBunny,
@@ -28,6 +29,19 @@ namespace TapedLoaded.Tests
             {
                 Assert.IsNotNull(Resources.Load<Texture2D>("Art/" + id), ArtFolder + "/" + id + ".png가 없다");
             }
+        }
+
+        /// <summary>잡동사니는 물건 여러 가지(junk-1, junk-2 …) 가운데 하나로 그린다. 한 가지뿐이면 "잡동사니"로 안 읽혔다.</summary>
+        [Test]
+        public void Junk_HasSeveralLooks()
+        {
+            int looks = 0;
+            foreach (Texture2D texture in Resources.LoadAll<Texture2D>("Art"))
+            {
+                if (texture.name.StartsWith("junk-", StringComparison.Ordinal)) looks++;
+            }
+
+            Assert.GreaterOrEqual(looks, 2, ArtFolder + "에 junk-1.png, junk-2.png …가 있어야 한다");
         }
 
         /// <summary>.meta가 깨지면(머지 충돌 표시 등) Unity는 말없이 기본 설정으로 들인다. 그러면 2의 거듭제곱으로 맞추고 압축해서 22px 그림이 16px로 뭉개진다.</summary>

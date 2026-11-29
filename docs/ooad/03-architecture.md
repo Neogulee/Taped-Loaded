@@ -93,7 +93,7 @@ flowchart LR
 
 Presentation은 폴더(네임스페이스)로 나눈다. 그림·소리·UI는 서로 모르고 각자 App의 계약을 구현한다. 예외는 하나로, UI가 M 키와 HUD 안내 때문에 Audio의 `ISoundSwitch`만 안다.
 
-그림 에셋은 `Assets/Art/Resources/Art/<id>.png`에 둔다. 코드에서 이름(id)으로 찾으려고 Resources를 쓴다. 씬이나 프리팹에 그림을 걸지 않아서 `GameBootstrapper` 하나로 게임이 서는 지금 구조가 그대로다.
+그림 에셋은 `Assets/Art/Resources/Art/<id>.png`에 둔다. 모습이 여럿이면 `<id>-<번호>.png`(잡동사니 `junk-1`~`junk-9`)다. 코드에서 이름(id)으로 찾으려고 Resources를 쓴다. 씬이나 프리팹에 그림을 걸지 않아서 `GameBootstrapper` 하나로 게임이 서는 지금 구조가 그대로다.
 
 | 폴더 | 주요 타입 |
 |---|---|

@@ -43,7 +43,6 @@
 [member?] Scripts/Editor/UrpSetup.cs: .delayCall
 [member?] Scripts/Editor/UrpSetup.cs: .isPlayingOrWillChangePlaymode
 [member?] Scripts/Editor/UrpSetup.cs: .message
-[member?] Scripts/Editor/UrpSetup.cs: .names
 [member?] Scripts/Editor/UrpSetup.cs: .renderPipeline
 [member?] Scripts/Editor/UrpSetup.cs: .update
 [member?] Scripts/Editor/UrpSetup.cs: .version
@@ -84,9 +83,14 @@
 [member?] Scripts/Presentation/Audio/SoundBank.cs: .SetData
 [member?] Scripts/Presentation/Audio/SoundSynth.cs: .PI
 [member?] Scripts/Presentation/GameBootstrapper.cs: .LogWarning
+[member?] Scripts/Presentation/Rendering/ArtLibrary.cs: .CompareTo
 [member?] Scripts/Presentation/Rendering/ArtLibrary.cs: .FullRect
+[member?] Scripts/Presentation/Rendering/ArtLibrary.cs: .LastIndexOf
 [member?] Scripts/Presentation/Rendering/ArtLibrary.cs: .LoadAll
+[member?] Scripts/Presentation/Rendering/ArtLibrary.cs: .Parse
 [member?] Scripts/Presentation/Rendering/ArtLibrary.cs: .Point
+[member?] Scripts/Presentation/Rendering/ArtLibrary.cs: .Sort
+[member?] Scripts/Presentation/Rendering/ArtLibrary.cs: .TryParse
 [member?] Scripts/Presentation/Rendering/CombatRenderer.cs: .PingPong
 [member?] Scripts/Presentation/Rendering/CombatRenderer.cs: .Tiled
 [member?] Scripts/Presentation/Rendering/CombatRenderer.cs: .a
@@ -149,6 +153,7 @@
 [member?] Tests/EditMode/ArtAssetTests.cs: .GetAtPath
 [member?] Tests/EditMode/ArtAssetTests.cs: .IsNotEmpty
 [member?] Tests/EditMode/ArtAssetTests.cs: .Load
+[member?] Tests/EditMode/ArtAssetTests.cs: .LoadAll
 [member?] Tests/EditMode/ArtAssetTests.cs: .Point
 [member?] Tests/EditMode/ArtAssetTests.cs: .Uncompressed
 [member?] Tests/EditMode/ArtAssetTests.cs: .mipmapEnabled
