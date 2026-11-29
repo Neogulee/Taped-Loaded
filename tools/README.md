@@ -9,7 +9,7 @@ Unity 밖에서 쓰는 개발 도구. 모두 Python 3.9 이상이고, Unity는 �
 | `check_mermaid.py` | 설계 문서의 다이어그램을 고친 뒤 | `docs/ooad/*.md`, `README.md`의 Mermaid 블록이 그려지는지 본다 |
 | `sfx/preview.py` | 효과음을 고치거나 들어 볼 때 | Unity 없이 같은 소리를 wav/mp3로 만든다. 크기 표와 제안 크기도 보여 준다 |
 | `sfx/verify_cs.py` | `SoundBank.cs`를 고친 뒤 | C# 레시피·크기 표가 파이썬 판(`sfx/recipes.py`)과 같은지 대조한다 |
-| `art/generate.py` | 그림을 새로 뽑을 때 | 값을 먼저 보여 주고, `--yes`면 PixelLab이나 Retro Diffusion으로 뽑아 `Assets/Art/Resources/Art/`에 `.meta`와 함께 넣는다 |
+| `art/generate.py` | 그림을 새로 뽑을 때 | 값을 먼저 보여 주고, `--yes`면 Retro Diffusion(또는 PixelLab)으로 후보를 뽑아 `tools/art/out/`에 쌓는다. `--pick`으로 고른 것만 `Assets/Art/Resources/Art/`에 `.meta`와 함께 넣는다 |
 
 ## C# 정적 점검
 
@@ -64,20 +64,24 @@ python3 tools/sfx/verify_cs.py          # SoundBank.cs ↔ recipes.py 대조. �
 
 ## 그림(art)
 
-`art/recipes.py`에 그림 목록(id·크기·대상 설명)과 공통 화풍 문구를, `art/generate.py`에 두 제공자 호출을 둔다.
-id는 게임이 찾는 이름이다: `player`, `junk`, 적은 `EnemyDefinition.Id`. 필요한 것: Pillow(`pip install pillow`).
+`art/recipes.py`에 그림 목록(id·크기·대상 설명), 그림마다 쓸 스타일, 공통 팔레트(ENDESGA 32)를, `art/generate.py`에 제공자 호출과 다듬기를 둔다.
+id는 게임이 찾는 이름이다: `player`, `junk`, `gun`, `floor`, 적은 `EnemyDefinition.Id`. 필요한 것: Pillow(`pip install pillow`).
 
 ```sh
-python3 tools/art/generate.py pixellab                    # 값과 잔액만(청구 없음)
-python3 tools/art/generate.py pixellab drone --yes        # 드론만 뽑기
-python3 tools/art/generate.py retrodiffusion --yes        # rd_lite__topdown, 장당 $0.05
-python3 tools/art/generate.py retrodiffusion --style rd_pro__topdown   # 장당 $0.18
+python3 tools/art/generate.py                                  # 전부: 값과 잔액만(청구 없음)
+python3 tools/art/generate.py drone gun --count 2 --yes        # 후보 2장씩 뽑기(Retro Diffusion)
+python3 tools/art/generate.py drone --style rd_pro__topdown    # 스타일을 바꿔 값 보기
+python3 tools/art/generate.py --outpaint robot_dog=1 --expand right=24 --yes   # 잘린 쪽 넓히기($0.12)
+python3 tools/art/generate.py --pick drone=2 gun=0             # 고른 후보를 게임에 넣기
+python3 tools/art/generate.py --provider pixellab drone --yes  # PixelLab
 ```
 
-- 키는 환경변수 `PIXELLAB_API_KEY`, `RETRO_DIFFUSION_API_KEY`.
+- 키는 환경변수 `RETRO_DIFFUSION_API_KEY`, `PIXELLAB_API_KEY`.
+- 흐름: 뽑은 후보는 `tools/art/out/<제공자>/<id>_<번호>.png`와 8배 확대판으로 쌓이고(git에 안 올린다), 번호는 이어서 붙는다. 어떻게 뽑았는지는 같은 폴더의 `<id>.json`에 남는다. 눈으로 보고 `--pick`으로 고른 것만 `Assets/Art/Resources/Art/<id>.png`가 된다.
+- Retro Diffusion은 `check_cost`로 값을 본다. **API는 미리 넣은 달러 잔액만 쓴다.** 웹사이트의 무료 크레딧(`credits`)은 API에서 못 쓰고, 잔액이 0이면 `would_use: blocked`, 실제 요청은 `insufficient_balance`로 실패한다(청구 없음). 실패한 요청(예: 시간 초과 504)은 청구가 취소되고, 도구는 나머지 그림을 이어서 뽑는다.
+- 스타일: 작은 그림은 `rd_pro__simple`(장당 $0.18)이 가장 깔끔했다. 큰 그림은 몸을 화면 밖으로 자르기도 해서, 그럴 때는 `--outpaint`로 잘린 쪽을 넓힌다. 흰 바탕에 얹어 보내고, 돌아오면 가장자리에서 이어진 흰색과 몸 안에 갇힌 흰 덩어리(7칸 이상)를 지운 뒤 팔레트 색으로 맞춘다. `rd_pro__topdown`은 여백을 많이 남기고 때로 방 한 칸을 통째로 그린다. 바닥은 `rd_tile__single_tile`(장당 $0.06, 이음매 없음)이고 밝은 회색으로 뽑아 게임이 방 색을 곱한다. 총도 밝은 회색으로 뽑아 총 색을 곱한다.
 - PixelLab은 `create-image-pixen`을 쓴다. 미리 값을 묻는 API가 없어서 잔액만 보여 준다. 재 보니 체험판에서 그림 한 장에 생성 1회였다.
-- Retro Diffusion은 `check_cost`로 값을 본다. **API는 미리 넣은 달러 잔액만 쓴다.** 웹사이트의 무료 크레딧(`credits`)은 API에서 못 쓰고, 잔액이 0이면 `would_use: blocked`, 실제 요청은 `insufficient_balance`로 실패한다(청구 없음).
-- 원본과 8배 확대판은 `tools/art/out/<제공자>/`에 남는다(git에 안 올린다). 게임에 넣는 판은 반투명을 끊고 투명 바깥을 잘라 정사각형으로 맞춘 것이다. `.meta`는 점 필터·압축 없음으로 쓰고, 이미 있으면 guid를 지킨다.
+- 게임에 넣는 판은 반투명을 끊고 투명 바깥을 잘라 정사각형으로 맞춘 것이다(타일은 그대로). `.meta`는 점 필터·압축 없음으로 쓰고(타일은 FullRect·Repeat), 이미 있으면 guid를 지킨다.
 
 ## 테스트 개수 세기
 
