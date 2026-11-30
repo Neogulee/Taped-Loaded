@@ -5,8 +5,9 @@ from cscheck_strip import strip
 
 ROOT = sys.argv[1]
 sources = {}
-for dirpath, _, names in os.walk(ROOT):
-    for name in names:
+for dirpath, dirnames, names in os.walk(ROOT):
+    dirnames.sort()  # 컴퓨터마다 같은 순서로 읽는다(메시지·오탐 목록이 어디서나 같게)
+    for name in sorted(names):
         if name.endswith('.cs'):
             p = os.path.join(dirpath, name)
             sources[p] = strip(open(p, encoding='utf-8').read())
@@ -110,6 +111,6 @@ for p, code in sources.items():
         ok = any(lo <= n <= hi for lo, hi, _ in sigs[name])
         if not ok:
             line = code.count('\n', 0, m.start()) + 1
-            print(f'[arity] {os.path.relpath(p, ROOT)}:{line} {name} called with {n} args; declared {[(a, b) for a, b, _ in sigs[name]]}')
+            print(f'[arity] {os.path.relpath(p, ROOT)}:{line} {name} called with {n} args; declared {sorted((a, b) for a, b, _ in sigs[name])}')
             problems += 1
 print('arity findings:', problems)

@@ -1,0 +1,18 @@
+<Project>
+  <!--
+    Unity 밖에서 순수 C# 계층을 컴파일하고 EditMode 테스트를 돌리는 CI용 설정(.github/workflows/ci.yml).
+    Unity는 Assets 밖의 이 폴더를 읽지 않는다.
+    Unity와 같은 조건으로 맞춘다: C# 9, 라이브러리는 .NET Standard 2.1(ProjectSettings의 apiCompatibilityLevel 6).
+  -->
+  <PropertyGroup>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <AssetsDir>$(MSBuildThisFileDirectory)../Assets/</AssetsDir>
+    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)out/obj/$(MSBuildProjectName)/</BaseIntermediateOutputPath>
+    <BaseOutputPath>$(MSBuildThisFileDirectory)out/bin/$(MSBuildProjectName)/</BaseOutputPath>
+  </PropertyGroup>
+</Project>

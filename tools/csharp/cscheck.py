@@ -129,8 +129,9 @@ def strip(code):
 
 
 files = []
-for dirpath, _, names in os.walk(ROOT):
-    for name in names:
+for dirpath, dirnames, names in os.walk(ROOT):
+    dirnames.sort()  # 컴퓨터마다 같은 순서로 읽는다(메시지·오탐 목록이 어디서나 같게)
+    for name in sorted(names):
         path = os.path.join(dirpath, name)
         if name.endswith('.cs'):
             files.append(path)

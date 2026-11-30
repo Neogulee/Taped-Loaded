@@ -1,0 +1,53 @@
+# 푸시마다 Unity 없이 순수 C# 계층(Domain·Content·App)을 컴파일하고 EditMode 테스트를 돌린다.
+# Presentation·Editor(UnityEngine을 쓰는 코드)와 ArtAssetTests는 여기서 컴파일하지 않는다. 그건 Unity에서 본다.
+# 프로젝트 파일은 ci/에 있다. 결과는 커밋 옆 ✅/❌와, 실패한 테스트·컴파일 오류 주석(annotation)으로 남는다.
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dotnet:
+    name: 컴파일과 EditMode 테스트
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: 빌드 (C# 9, .NET Standard 2.1)
+        run: dotnet build ci/TapedLoaded.Tests.EditMode/TapedLoaded.Tests.EditMode.csproj -c Release -nologo -clp:NoSummary
+
+      - name: EditMode 테스트
+        run: >
+          dotnet test ci/TapedLoaded.Tests.EditMode/TapedLoaded.Tests.EditMode.csproj -c Release --no-build -nologo
+          --logger "trx;LogFileName=results.trx" --results-directory ci/out/test
+
+      - name: 테스트 결과를 주석으로
+        if: ${{ !cancelled() }}
+        run: python3 tools/ci/trx_annotations.py ci/out/test/results.trx
+
+      - name: C# 정적 점검(Presentation 포함, 어림)
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          mkdir -p ci/out
+          set +e
+          python3 tools/check_csharp.py > ci/out/check_csharp.txt 2>&1
+          code=$?
+          set -e
+          cat ci/out/check_csharp.txt
+          if [ "$code" -ne 0 ]; then
+            # 새 지적은 '['로 시작한다. 없으면 grep이 1로 끝나므로(pipefail) 그대로 넘긴다.
+            { grep '^\[' ci/out/check_csharp.txt || true; } | head -10 | while IFS= read -r line; do echo "::error title=check_csharp::$line"; done
+          fi
+          exit $code

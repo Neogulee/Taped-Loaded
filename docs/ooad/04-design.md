@@ -952,4 +952,4 @@ sequenceDiagram
 | R-24 카드 분량, 붙이기 미리보기 | `PartTextFormatter.CreateCard`, `Gun.PreviewWith`, `GunTextFormatter.CreatePreview`, `RewardScreen`, `WorkbenchScreen`, `ShopScreen` | `ContentTests.EveryPart_HasAtMostThreeEffectLines`, `TextFormattingTests.RangedLine_*`, `GunPreview_*`, `GunBuildTests.PreviewWith_*` |
 | R-26 부품별 희귀도, R-14 가격 | `PartDefinition.Rarity`, `BuiltInRarities`, `EconomyRules.ValueOf/PriceOf/SellValueOf`, `EconomyRules.ShopPriceRatio` | `GunBuildTests.Rarity_DoesNotScaleEffects`, `EffectRangeTests.RolledValue_IsAppliedAsIs`, `EconomyTests.ShopPrice_*`(희귀도 배율 뒤 0.6, 분해 가치와 부품 값 사이), `EconomyTests.SellValue_*`, `ContentTests.EveryPart_HasACatalogRarity_*` |
 | NFR-02 결정성 | `SplitMix64Random`, `RunSession` | `RunSessionTests.SameSeed_ProducesSameRouteAndOffers` |
-| NFR-03 테스트 가능성 | 순수 C# 계층 전체 | Unity 없이 도는 EditMode 테스트 전체 |
+| NFR-03 테스트 가능성 | 순수 C# 계층 전체, CI(`ci/`의 .NET 프로젝트, `.github/workflows/ci.yml`) | Unity 없이 도는 EditMode 테스트 전체. 푸시마다 CI가 `ArtAssetTests`를 뺀 158개를 돈다 |

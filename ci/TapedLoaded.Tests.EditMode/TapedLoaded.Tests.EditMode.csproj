@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Assets/Tests/EditMode/TapedLoaded.Tests.EditMode.asmdef와 같은 이름이라 Domain의 InternalsVisibleTo가 그대로 통한다.
+    Unity가 있어야 하는 테스트(UnityEngine·UnityEditor를 쓰는 파일)는 아래 Remove로 뺀다. 그런 파일을 더하면 여기에도 적는다.
+    NUnit은 Unity Test Framework(3.5 기반)와 같은 3.x를 쓴다. 4.x는 Assert.AreEqual 같은 클래식 Assert를 옮겨서 안 된다.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>TapedLoaded.Tests.EditMode</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(AssetsDir)Tests/EditMode/**/*.cs" />
+    <Compile Remove="$(AssetsDir)Tests/EditMode/ArtAssetTests.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../TapedLoaded.Domain/TapedLoaded.Domain.csproj" />
+    <ProjectReference Include="../TapedLoaded.Content/TapedLoaded.Content.csproj" />
+    <ProjectReference Include="../TapedLoaded.App/TapedLoaded.App.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="NUnit" Version="3.14.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
+  </ItemGroup>
+</Project>

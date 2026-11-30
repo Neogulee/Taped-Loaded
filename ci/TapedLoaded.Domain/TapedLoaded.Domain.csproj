@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Assets/Scripts/Domain/TapedLoaded.Domain.asmdef: 참조 없음 -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <AssemblyName>TapedLoaded.Domain</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(AssetsDir)Scripts/Domain/**/*.cs" />
+  </ItemGroup>
+</Project>

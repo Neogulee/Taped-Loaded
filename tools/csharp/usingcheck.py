@@ -12,8 +12,9 @@ rules = [
 ]
 unity_types = r'\b(MonoBehaviour|GameObject|Transform|Vector2|Vector3|Color|Color32|Mathf|Rect|GUI|GUILayout|GUIStyle|Camera|Sprite|SpriteRenderer|Texture2D|Material|Shader|Time|Screen|Font|Debug|Quaternion|Matrix4x4|ColorUtility|Input)\b'
 problems = 0
-for dirpath, _, names in os.walk(ROOT):
-    for name in names:
+for dirpath, dirnames, names in os.walk(ROOT):
+    dirnames.sort()  # 컴퓨터마다 같은 순서로 읽는다(메시지·오탐 목록이 어디서나 같게)
+    for name in sorted(names):
         if not name.endswith('.cs'):
             continue
         path = os.path.join(dirpath, name)
