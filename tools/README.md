@@ -9,6 +9,7 @@ Unity 밖에서 쓰는 개발 도구. 모두 Python 3.9 이상이고, Unity는 �
 | `check_mermaid.py` | 설계 문서의 다이어그램을 고친 뒤 | `docs/ooad/*.md`, `README.md`의 Mermaid 블록이 그려지는지 본다 |
 | `sfx/preview.py` | 효과음을 고치거나 들어 볼 때 | Unity 없이 같은 소리를 wav/mp3로 만든다. 크기 표와 제안 크기도 보여 준다 |
 | `sfx/verify_cs.py` | `SoundBank.cs`를 고친 뒤 | C# 레시피·크기 표가 파이썬 판(`sfx/recipes.py`)과 같은지 대조한다 |
+| `balance/part_audit.py` | 부품 수치를 고친 뒤, 밸런스를 볼 때 | 부품 하나를 시작 총에 붙였을 때의 DPS 배율·초당 열·값을 표로 뽑는다(파이썬으로 옮긴 어림). 결과는 `docs/balance-notes.md` 3절에 붙인다 |
 | `art/generate.py` | 그림을 새로 뽑을 때 | 값을 먼저 보여 주고, `--yes`면 Retro Diffusion(또는 PixelLab)으로 후보를 뽑아 `tools/art/out/`에 쌓는다. `--pick`으로 고른 것만 `Assets/Art/Resources/Art/`에 `.meta`와 함께 넣는다 |
 
 ## C# 정적 점검
