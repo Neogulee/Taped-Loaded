@@ -291,7 +291,7 @@ namespace TapedLoaded.Domain.Combat
                 Vec2 aim = (target.Position - origin).Normalized;
                 if (aim.SqrMagnitude < 0.5f) aim = Player.Facing;
                 ShotBoost boost = mount.NextShotBoost(_gunRules);
-                FireVolley(mount.Index, origin, aim, stats, boost);
+                FireVolley(mount.Index, origin, aim, stats, boost, mount.ShotsFired);
                 _events.Add(CombatEvent.At(CombatEventType.GunFired, origin, stats.Damage * boost.DamageMultiplier * stats.ProjectileCount, g));
 
                 FireResult result = mount.RegisterShot(_gunRules, _random);
@@ -318,18 +318,24 @@ namespace TapedLoaded.Domain.Combat
             return best;
         }
 
-        /// <summary>R-07: n발을 퍼짐 각도 안에 균등 배치하고 흔들림을 더한다. 강화(R-31)는 한 번에 나가는 모든 발에 같이 붙는다.</summary>
-        private void FireVolley(int gunIndex, Vec2 origin, Vec2 aim, GunStats stats, ShotBoost boost)
+        /// <summary>
+        /// R-07: n발을 퍼짐 각도 안에 균등 배치하고 흔들림을 더한다. 강화(R-31)는 한 번에 나가는 모든 발에 같이 붙는다.
+        /// 짝수 발은 가운데 탄이 없어 겨눈 적 양옆으로 비켜 가므로, 패턴을 반 칸 비켜 놓아 한 발은 겨눈 곳으로 가게 한다.
+        /// 비키는 쪽은 한 번 쏠 때마다 번갈아(volleyIndex의 홀짝) 한쪽으로 기울지 않게 한다.
+        /// </summary>
+        private void FireVolley(int gunIndex, Vec2 origin, Vec2 aim, GunStats stats, ShotBoost boost, int volleyIndex)
         {
             int count = stats.ProjectileCount;
             float spread = count > 1
                 ? MathUtil.Max(stats.PatternSpread, (count - 1) * _rules.MinimumPatternGapDegrees)
                 : 0f;
-            float baseAngle = aim.AngleDegrees;
+            float step = count > 1 ? spread / (count - 1) : 0f;
+            float shift = count % 2 == 0 ? step * (volleyIndex % 2 == 0 ? 0.5f : -0.5f) : 0f;
+            float baseAngle = aim.AngleDegrees + shift;
 
             for (int i = 0; i < count; i++)
             {
-                float offset = count > 1 ? -spread * 0.5f + spread * i / (count - 1) : 0f;
+                float offset = count > 1 ? -spread * 0.5f + step * i : 0f;
                 float jitter = (_random.NextFloat() - 0.5f) * stats.Inaccuracy;
                 Vec2 direction = Vec2.FromAngleDegrees(baseAngle + offset + jitter);
 

@@ -1,3 +1,4 @@
+using System;
 using NUnit.Framework;
 using TapedLoaded.Content;
 using TapedLoaded.Domain.Combat;
@@ -54,6 +55,54 @@ namespace TapedLoaded.Tests
             Assert.AreEqual(1, fired, "0.5초 동안 초당 1발 총은 한 번 쏜다");
             Assert.AreEqual(30f, value, 1e-3f);
             Assert.AreEqual(0, gunIndex);
+        }
+
+        [Test]
+        public void EvenVolley_SendsOneProjectileAtTheTarget_AlternatingSides()
+        {
+            // R-07: 4발 40°면 가운데 탄이 없어 멀리 있는 한 마리를 양옆으로 비켜 간다.
+            // 반 칸(40 ÷ 3 ÷ 2°) 비켜 놓아 한 발은 겨눈 적에게 가고, 비키는 쪽은 쏠 때마다 번갈아 바뀐다.
+            Loadout loadout = TestData.Loadout(_gunRules, TestData.Gun(damage: 1f, fireRate: 20f, count: 4f, spread: 40f, speed: 1f));
+            var world = new CombatWorld(TestData.Setup(loadout), new SplitMix64Random(1));
+            Vec2 origin = world.Player.Position + world.Guns[0].Offset;
+            world.SpawnEnemy(TestData.Enemy(health: 1000000f), origin + new Vec2(8f, 0f));
+
+            TestData.StepUntil(world, () => world.Projectiles.Count >= 8);
+
+            float[] first = VolleyAngles(world, 0);
+            float[] second = VolleyAngles(world, 4);
+            Assert.AreEqual(0f, Closest(first), 0.5f, "첫 번째 쏘기: 한 발은 겨눈 곳으로");
+            Assert.AreEqual(0f, Closest(second), 0.5f, "두 번째 쏘기: 한 발은 겨눈 곳으로");
+            float lean1 = first[0] + first[1] + first[2] + first[3];
+            float lean2 = second[0] + second[1] + second[2] + second[3];
+            Assert.Less(lean1 * lean2, 0f, "비키는 쪽이 번갈아 바뀐다");
+            Assert.AreEqual(40f, Width(first), 0.5f, "퍼짐 폭은 그대로");
+        }
+
+        private static float[] VolleyAngles(CombatWorld world, int start)
+        {
+            var angles = new float[4];
+            for (int i = 0; i < 4; i++) angles[i] = world.Projectiles[start + i].Direction.AngleDegrees;
+            return angles;
+        }
+
+        private static float Closest(float[] angles)
+        {
+            float best = angles[0];
+            foreach (float a in angles) if (Math.Abs(a) < Math.Abs(best)) best = a;
+            return best;
+        }
+
+        private static float Width(float[] angles)
+        {
+            float min = angles[0], max = angles[0];
+            foreach (float a in angles)
+            {
+                if (a < min) min = a;
+                if (a > max) max = a;
+            }
+
+            return max - min;
         }
 
         [Test]

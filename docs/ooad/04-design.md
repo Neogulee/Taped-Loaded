@@ -917,7 +917,7 @@ sequenceDiagram
 |---|---|---|
 | UC-01 런 시작 | `GameFlow.StartNewRun`, `RunSession` | `GameFlowTests.StartNewRun_ShowsStageSelect` |
 | UC-02 방 고르기, R-17 | `RouteGenerator`, `StageSelectState`, `BuiltInRooms`(방마다 잘 나오는 부품) | `RunSessionTests.Route_*`(보스 전까지 전투 방만, 보스 무작위), `GameFlowTests.ChoosingCombatRoom_StartsCombat`, `ContentTests.EveryPart_IsFavoredBySomeCombatRoom` |
-| UC-03 전투, R-07~R-09 | `CombatWorld`, `GunMount`, `*Trigger` | `CombatWorldTests` 전체 |
+| UC-03 전투, R-07~R-09 | `CombatWorld`(`FireVolley`: 짝수 발 반 칸 비키기), `GunMount`, `*Trigger` | `CombatWorldTests` 전체(`EvenVolley_SendsOneProjectileAtTheTarget_AlternatingSides`) |
 | UC-04 보상, R-10, R-11 | `RewardState`, `RunSession`, `OfferGenerator`, `RewardScreen`(단축키) | `RunSessionTests.AddJunk_*`, `TakeReward*`, `Offer_CannotBeResolvedTwice`, `OfferGeneratorTests`, `GameFlowTests.PendingReward_*` |
 | UC-05 리롤, R-12 | `RunSession.TryReroll`, `EconomyRules.RerollCost` | `RunSessionTests.Reroll_*`, `EconomyTests.RerollCost_Escalates`, `GameFlowTests.RerollWithoutScrap_*` |
 | UC-06 상점, R-38 고물상 들르기 | `ShopState`, `WorkbenchState.OnVisitShop`, `RunSession.CanVisitShop/OpenShop/TryBuyPart`, `EconomyRules.ShopPartCount`, `ScreenModelFactory.CreateShop`(미리보기), `WorkbenchViewModel.ShopOpen`, `WorkbenchScreen`(고물상 들르기 [S]), `ShopScreen`(단축키) | `RunSessionTests.Shop_*`(스테이지 사이에만 열림, 다음 방을 고를 때까지 같은 진열대, 지난 진열대로는 못 삼), `GameFlowTests.Workbench_VisitsShop_*`(3개 판매, 스테이지를 쓰지 않음, 다시 들러도 같은 진열대), `ScreenModelFactoryTests.Shop_*` |
@@ -952,4 +952,4 @@ sequenceDiagram
 | R-24 카드 분량, 붙이기 미리보기 | `PartTextFormatter.CreateCard`, `Gun.PreviewWith`, `GunTextFormatter.CreatePreview`, `RewardScreen`, `WorkbenchScreen`, `ShopScreen` | `ContentTests.EveryPart_HasAtMostThreeEffectLines`, `TextFormattingTests.RangedLine_*`, `GunPreview_*`, `GunBuildTests.PreviewWith_*` |
 | R-26 부품별 희귀도, R-14 가격 | `PartDefinition.Rarity`, `BuiltInRarities`, `EconomyRules.ValueOf/PriceOf/SellValueOf`, `EconomyRules.ShopPriceRatio` | `GunBuildTests.Rarity_DoesNotScaleEffects`, `EffectRangeTests.RolledValue_IsAppliedAsIs`, `EconomyTests.ShopPrice_*`(희귀도 배율 뒤 0.6, 분해 가치와 부품 값 사이), `EconomyTests.SellValue_*`, `ContentTests.EveryPart_HasACatalogRarity_*` |
 | NFR-02 결정성 | `SplitMix64Random`, `RunSession` | `RunSessionTests.SameSeed_ProducesSameRouteAndOffers` |
-| NFR-03 테스트 가능성 | 순수 C# 계층 전체, CI(`ci/`의 .NET 프로젝트, `.github/workflows/ci.yml`) | Unity 없이 도는 EditMode 테스트 전체. 푸시마다 CI가 `ArtAssetTests`를 뺀 158개를 돈다 |
+| NFR-03 테스트 가능성 | 순수 C# 계층 전체, CI(`ci/`의 .NET 프로젝트, `.github/workflows/ci.yml`) | Unity 없이 도는 EditMode 테스트 전체. 푸시마다 CI가 `ArtAssetTests`를 뺀 159개를 돈다 |

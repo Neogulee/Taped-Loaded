@@ -67,7 +67,7 @@ namespace TapedLoaded.Content
             CrossPipe = Part("cross_pipe", "+자 배관", "물줄기가 셋으로 갈라지듯 탄도 갈라진다. 대신 약해진다.", 2.0f, 14,
                 Tags(PartTag.Split),
                 Effects(Times(GunStat.ProjectileCount, 3f), Flat(GunStat.PatternSpread, 30f)),
-                Effects(Times(GunStat.Damage, 0.55f, 0.65f)),
+                Effects(Times(GunStat.Damage, 0.75f, 0.85f)),
                 rare);
 
             ShowerHead = Part("shower_head", "샤워기 헤드", "넓게 뿌린다. 한 줄기 한 줄기는 약하다.", 1.6f, 11,
@@ -160,14 +160,14 @@ namespace TapedLoaded.Content
 
             RubberGrip = Part("rubber_grip", "고무 손잡이", "꽉 쥐어진다. 더 많이 붙여도 버틴다.", 0.9f, 8,
                 Tags(PartTag.Reliability),
-                Effects(Flat(GunStat.WeightCapacity, 1.5f, 2.5f)),
+                Effects(Flat(GunStat.WeightCapacity, 1f, 1.5f)),
                 None(),
                 common);
 
             // 적재를 크게 늘리는 대신 연사를 내준다. 고무 손잡이보다 많이 싣고, 공짜는 아니다.
             BikeRack = Part("bike_rack", "자전거 짐받이", "짐을 잔뜩 싣는다. 대신 총이 묵직해서 방아쇠가 굼뜨다.", 1.0f, 8,
                 Tags(PartTag.Reliability),
-                Effects(Flat(GunStat.WeightCapacity, 3f, 4f)),
+                Effects(Flat(GunStat.WeightCapacity, 2f, 2.5f)),
                 Effects(Percent(GunStat.FireRate, -0.12f, -0.08f)),
                 common);
 
@@ -308,16 +308,16 @@ namespace TapedLoaded.Content
                 Effects(Flat(GunStat.HeatPerShot, 3f, 5f)),
                 legendary);
 
-            FireExtinguisher = Part("fire_extinguisher", "소화기", "분말을 뿜으며 적을 밀어낸다. 총도 차갑게 식는다.", 2.6f, 22,
+            FireExtinguisher = Part("fire_extinguisher", "소화기", "분말을 뿜으며 적을 밀어낸다. 분말을 뒤집어쓴 로봇은 굼떠지고, 총도 차갑게 식는다. 들기가 버겁다.", 2.6f, 22,
                 Tags(PartTag.Knockback, PartTag.Cooling),
-                Effects(Knockback(0.8f, 1.2f), Percent(GunStat.CoolingRate, 0.6f, 1.0f)),
-                Effects(Times(GunStat.Damage, 0.75f, 0.85f)),
+                Effects(Knockback(0.8f, 1.2f), Slow(0.25f, 0.35f, 1.2f), Percent(GunStat.CoolingRate, 0.6f, 1.0f)),
+                None(),
                 legendary);
 
             BlenderBlade = Part("blender_blade", "믹서기 칼날", "돌아가는 믹서기 칼날이 탄을 사방으로 흩뿌린다.", 1.7f, 24,
                 Tags(PartTag.Split),
-                Effects(Flat(GunStat.ProjectileCount, 4f), Flat(GunStat.PatternSpread, 300f)),
-                Effects(Times(GunStat.Damage, 0.5f, 0.6f)),
+                Effects(Flat(GunStat.ProjectileCount, 5f), Flat(GunStat.PatternSpread, 300f)),
+                Effects(Times(GunStat.Damage, 0.9f, 1.0f)),
                 legendary);
 
             // ───────── 공격 방식: 탄의 꼴을 통째로 바꾼다(R-39). 한 총에 하나만 켜진다 ─────────
