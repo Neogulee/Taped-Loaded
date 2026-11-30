@@ -1,0 +1,87 @@
+using System.Collections.Generic;
+using TapedLoaded.Domain.Common;
+
+namespace TapedLoaded.Balance
+{
+    /// <summary>
+    /// 측정 장면: 플레이어(원점)를 기준으로 적을 어디에 몇 마리 둘지.
+    /// 밀도(ρ, 단위 넓이당 적 수)와 거리 두 축으로 나눴다. 방향은 씨앗마다 무작위다.
+    /// </summary>
+    public sealed class Scenario
+    {
+        private const float MinGap = 0.85f; // 적 중심 사이 최소 거리(반지름 0.4 두 개가 겹치지 않을 만큼)
+        private const float KeepAway = 1.5f; // 플레이어에게서 이만큼은 떨어뜨린다
+
+        private readonly System.Func<IRandom, List<Vec2>> _place;
+
+        private Scenario(string name, string description, System.Func<IRandom, List<Vec2>> place)
+        {
+            Name = name;
+            Description = description;
+            _place = place;
+        }
+
+        public string Name { get; }
+
+        public string Description { get; }
+
+        public List<Vec2> Place(IRandom random) => _place(random);
+
+        public static readonly Scenario[] All =
+        {
+            new Scenario("1마리·3", "거리 3에 한 마리", r => Single(r, 3f)),
+            new Scenario("1마리·6", "거리 6에 한 마리", r => Single(r, 6f)),
+            new Scenario("1마리·9", "거리 9에 한 마리(시작 사거리 10 끝자락)", r => Single(r, 9f)),
+            new Scenario("듬성", "거리 6 둘레 반지름 5 안에 8마리(ρ≈0.1)", r => Cluster(r, 6f, 5f, 8)),
+            new Scenario("보통", "거리 6 둘레 반지름 3 안에 15마리(ρ≈0.5)", r => Cluster(r, 6f, 3f, 15)),
+            new Scenario("몰림", "거리 4.5 둘레 반지름 2.5 안에 22마리(ρ≈1.1)", r => Cluster(r, 4.5f, 2.5f, 22)),
+            new Scenario("한 줄", "한 방향으로 거리 2~9에 1 간격 8마리", Line),
+            new Scenario("둘러쌈", "반지름 4 원 위에 고르게 16마리", r => Ring(r, 4f, 16)),
+        };
+
+        private static List<Vec2> Single(IRandom random, float distance) =>
+            new List<Vec2> { Vec2.FromAngleDegrees(random.NextFloat() * 360f) * distance };
+
+        private static List<Vec2> Cluster(IRandom random, float distance, float radius, int count)
+        {
+            Vec2 center = Vec2.FromAngleDegrees(random.NextFloat() * 360f) * distance;
+            var placed = new List<Vec2>(count);
+            for (int attempt = 0; placed.Count < count && attempt < count * 400; attempt++)
+            {
+                // 원판 안에 고르게: 반지름은 √u
+                float r = radius * MathUtil.Sqrt(random.NextFloat());
+                Vec2 p = center + Vec2.FromAngleDegrees(random.NextFloat() * 360f) * r;
+                if (p.Magnitude < KeepAway || TooClose(placed, p)) continue;
+                placed.Add(p);
+            }
+
+            return placed;
+        }
+
+        private static List<Vec2> Line(IRandom random)
+        {
+            Vec2 direction = Vec2.FromAngleDegrees(random.NextFloat() * 360f);
+            var placed = new List<Vec2>(8);
+            for (int i = 0; i < 8; i++) placed.Add(direction * (2f + i));
+            return placed;
+        }
+
+        private static List<Vec2> Ring(IRandom random, float radius, int count)
+        {
+            float start = random.NextFloat() * 360f;
+            var placed = new List<Vec2>(count);
+            for (int i = 0; i < count; i++) placed.Add(Vec2.FromAngleDegrees(start + 360f * i / count) * radius);
+            return placed;
+        }
+
+        private static bool TooClose(List<Vec2> placed, Vec2 p)
+        {
+            for (int i = 0; i < placed.Count; i++)
+            {
+                if (Vec2.DistanceSquared(placed[i], p) < MinGap * MinGap) return true;
+            }
+
+            return false;
+        }
+    }
+}

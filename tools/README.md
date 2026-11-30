@@ -6,6 +6,8 @@ Unity 밖에서 쓰는 개발 도구. 모두 Python 3.9 이상이고, Unity는 �
 | 도구 | 언제 | 하는 일 |
 |---|---|---|
 | `ci/status.py` | 푸시한 뒤 | 그 커밋의 CI(컴파일·EditMode 테스트) 결과를 기다렸다가 보여 준다. 실패한 테스트 이름·메시지, 컴파일 오류 파일:줄, 정적 점검 새 지적. Checks API를 `gh`로 읽는다 |
+| `ci/status.py --save 제목 파일` | 밸런스 측정 결과를 받을 때 | 그 제목의 notice 조각을 순서대로 붙여 파일로 쓴다. 예) `--save "부품 밸런스 측정" /tmp/balance.md` |
+| `ci/notice_file.py` | CI 안에서 | 파일 내용을 notice 주석으로 남긴다. 주석 하나가 4KB 남짓에서 잘려서 줄 단위로 나눈다 |
 | `ci/trx_annotations.py` | CI 안에서 | `dotnet test`의 .trx를 GitHub 주석(통과 수, 실패마다 한 줄)으로 바꾼다. 직접 돌릴 일은 없다 |
 | `check_csharp.py` | C# 코드를 고친 뒤 | 정적 점검 셋을 돌리고, 알려진 오탐을 뺀 **새 지적만** 보여 준다 |
 | `check_mermaid.py` | 설계 문서의 다이어그램을 고친 뒤 | `docs/ooad/*.md`, `README.md`의 Mermaid 블록이 그려지는지 본다 |

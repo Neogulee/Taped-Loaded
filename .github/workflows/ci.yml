@@ -51,3 +51,21 @@ jobs:
             { grep '^\[' ci/out/check_csharp.txt || true; } | head -10 | while IFS= read -r line; do echo "::error title=check_csharp::$line"; done
           fi
           exit $code
+
+  balance:
+    # 부품 밸런스 측정(ci/TapedLoaded.Balance, docs/balance-notes.md). 실패해도 위 작업의 결과와는 따로 본다.
+    name: 부품 밸런스 측정
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: 측정 (부품마다 장면별 DPS)
+        run: dotnet run --project ci/TapedLoaded.Balance/TapedLoaded.Balance.csproj -c Release -- ci/out/balance.md
+
+      - name: 결과 표를 주석으로
+        run: python3 tools/ci/notice_file.py "부품 밸런스 측정" ci/out/balance.md

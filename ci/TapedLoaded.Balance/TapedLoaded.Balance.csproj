@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    부품 밸런스 측정(docs/balance-notes.md). 실제 전투를 화면 없이 돌려 부품마다 장면별 DPS를 잰다.
+    CI의 balance 작업이 돌리고, 결과 표를 주석으로 남긴다(tools/ci/status.py로 읽는다).
+    게임 코드가 아니라서 Assets 밖에 둔다. C# 9는 Directory.Build.props에서 온다.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>TapedLoaded.Balance</AssemblyName>
+    <EnableDefaultCompileItems>true</EnableDefaultCompileItems>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../TapedLoaded.Domain/TapedLoaded.Domain.csproj" />
+    <ProjectReference Include="../TapedLoaded.Content/TapedLoaded.Content.csproj" />
+  </ItemGroup>
+</Project>

@@ -91,6 +91,7 @@ Assets/
 docs/ooad/           설계 문서
 tools/               Unity 밖 도구(Python): C# 정적 점검, Mermaid 검사, 효과음 미리듣기, 그림 생성, CI 결과 읽기, 부품 어림 표 (tools/README.md)
 ci/                  CI용 .NET 프로젝트: asmdef를 따라 Domain·Content·App·EditMode 테스트를 Unity 없이 컴파일 (.github/workflows/ci.yml)
+                     TapedLoaded.Balance: 실제 전투를 돌려 부품마다 장면별 DPS를 재는 측정 (docs/balance-notes.md 4절)
 ```
 
 의존은 안쪽으로만 간다: `Presentation → App → Domain ← Content`. 어셈블리 정의(.asmdef)로 강제하므로 Domain에서 `UnityEngine`을 쓰거나 App에서 Content를 참조하면 컴파일이 안 된다.
