@@ -640,6 +640,12 @@ classDiagram
         +Get(string id) Sprite
         +GetLook(string id, int key) Sprite
         +GetTile(string id, float unitsPerTile) Sprite
+        +ShadowOf(Sprite) ArtShadow
+    }
+    class ArtShadow {
+        +Sprite Sprite
+        +Vector2 Offset
+        +Measure(Texture2D)$ ArtShadow
     }
     class SpriteFactory {
         +Sprite Circle
@@ -653,11 +659,14 @@ classDiagram
     CombatRenderer --> ArtLibrary : id로 그림을 묻는다
     CombatRenderer --> SpriteFactory : 그림이 없으면 도형
     GameBootstrapper ..> ArtLibrary : 만들어 렌더러에 건넨다
+    ArtLibrary *-- ArtShadow : 그림마다 한 번 재서 만든다
+    CombatRenderer --> ArtShadow : 발밑에 깐다
 ```
 
 - **그림은 id로 찾는다.** `ArtLibrary`는 시작할 때 `Resources/Art/`의 PNG를 모두 읽는다. 이름이 곧 id다: `player`, `gun`, `floor`, 적은 `EnemyDefinition.Id`(`mini_cleaner`, `robot_vacuum` …). 모습이 여럿인 것은 `<id>-<번호>`로 두고(잡동사니 `junk-1`~`junk-9`), `GetLook(id, key)`가 key로 하나를 고른다. 같은 key면 늘 같은 그림이다. 그래서 id에는 `-`를 쓰지 않는다. 개체 그림은 한 변이 1유닛인 스프라이트로 만들어 도형과 같은 자리·크기 계산을 쓴다. 콘텐츠에 그림 경로를 넣지 않았다. Content는 순수 C#이고, 그림을 바꿔도 규칙 쪽은 몰라도 된다.
 - **없으면 도형으로 돌아간다.** `Get`이 null이면 렌더러는 전처럼 원·네모에 콘텐츠 색을 칠한다. 그래서 그림을 한 장씩 늘려 가도 게임이 깨지지 않는다. 탄·적 탄·효과 고리·벽은 아직 도형이다. 거꾸로 파일 이름이 id와 어긋나도 그 개체만 조용히 도형이 되어 눈치채기 어려워서, `ArtAssetTests`가 지금 있는 적 8종과 `player`·`gun`·`floor`마다 파일이 있는지, 잡동사니 모습이 둘 이상인지 본다. 들이는 설정이 틀려도 그림은 뭉개진 채로 나올 뿐이라, 같은 테스트가 Unity가 실제로 들인 설정(아래 `.meta`)도 본다. 테스트 가운데 이 셋만 `Resources`·`AssetDatabase`를 쓴다.
 - **판정은 그대로, 그림만 크게.** 그림은 가장자리가 비어 있고 원만큼 꽉 차지 않아서 몸 지름 × 1.25로 그린다(`ArtScale`). 잡동사니는 도형 크기(0.18)로는 그림이 안 보여서 그림일 때만 0.6으로(16px 칸이라 1유닛 ≈ 27px), 총은 0.3 대신 0.65로 그린다(부품 수에 따라 커지는 것은 같다). 잡동사니 모습은 주울 것마다 고른다. 주울 것은 끌려오며 움직이고 풀에서 다시 쓰여서, 위치가 아니라 객체마다 고정인 해시(`RuntimeHelpers.GetHashCode`)를 key로 쓴다. 그래서 렌더러가 개체마다 화면 상태를 들고 있지 않아도 된다. 상태 색(예고의 붉은빛, 느려짐의 푸른빛, 화상)은 흰색 위에 곱해서 얹는다. 곱하는 색으로는 그림을 하얗게 만들 수 없어서, 맞은 순간은 하얘지는 대신 10% 부푼다. 그림은 모두 오른쪽이나 앞을 보게 뽑았다. 총은 몸에서 0.55유닛에 붙고 그림이 0.65유닛이라 몸을 덮어서, 주인공 뒤에 그린다. 주인공은 바라보는 쪽이 왼쪽이면, 총은 몸 왼쪽에 붙은 것이면, 적은 주인공이 왼쪽에 있으면 좌우를 뒤집는다. 적에게는 움직이는 방향이 따로 없어서 주인공 쪽을 보게 했다. 돌진도 주인공을 겨눠서 하므로 대개 맞고, 돌진 중에 주인공이 반대편으로 넘어가면 잠깐 뒷걸음질처럼 보인다.
+- **발밑 그림자는 그림을 재서 만든다.** 옆이나 비스듬히 본 그림을 위에서 본 바닥에 그리면 떠 보여서 주인공·적·잡동사니 발밑에 납작한 그림자를 깐다. 크기를 판정 반지름이 아니라 **그림에서 실제로 칠해진 크기**로 정한다: `ArtShadow.Measure`가 불투명 픽셀(알파 ≥ 128)의 테두리 상자와 아래쪽 35%의 너비를 재고, 너비 = max(아래쪽 너비, 몸 너비 × 0.6), 높이 = 너비 × 0.4(최소 2px)인 딱딱한 픽셀 타원을 그 그림과 같은 해상도·같은 PPU로 만든다. 그래서 그림과 같은 배율로 그리면 도트 격자가 맞는다. 타원은 아래쪽 부분의 가로 가운데, 그림의 맨 아래 줄(발밑)에 가운데가 오고, 그림의 여백은 저절로 빠진다. 재기는 `ArtLibrary`가 그림을 불러올 때 그림마다 한 번만 한다. 픽셀을 읽어야 해서 그림 `.meta`의 Read/Write를 켰다(`isReadable: 1`, `tools/art/generate.py`의 템플릿도 같다). 읽을 수 없으면 그 그림만 판정 원 아래에 납작한 원을 깐다(도형도 같다). 그림자는 바닥 위·잡동사니 아래(정렬 −10)에 반투명 검정(0.3, 잡동사니 0.18)으로 그리고, 좌우를 뒤집으면 자리도 뒤집는다. 드론은 위에서 본 그림이라 그림자를 그림 크기 × 0.35만큼 아래로 내리고 옅게(0.2) 해서 떠 보이게 한다(`FlyingIds`). 탄·총에는 그림자가 없다. 탄은 많아서 지저분하고, 총은 몸 옆에 떠 있다. 주인공이 맞아서 깜빡이는 동안에도 그림자는 남아 어디 있는지 보인다.
 - **색을 곱하는 그림.** 총 세 자루는 똑같은 고물총이라 색으로만 구별된다. 그래서 총 그림은 밝은 회색으로 뽑고 총 색(`GunDefinition.ColorHex`)을 곱한다. 바닥도 밝은 회색 타일(48px = 2유닛, `GetTile`)을 깔고 방 색(`FloorColorHex`)을 곱한다. 도형 바둑판과 같은 방식이라 방마다 바닥 색이 다른 것(R-29)이 그대로다.
 - **화풍과 크기를 묶었다.** 모든 그림은 ENDESGA 32 팔레트(`input_palette`)로 뽑아 같은 색만 쓴다. 크기는 1유닛 = 24px 안팎(한 변 ≈ 반지름 × 60px)으로 작게 뽑는다. 주인공만 30px다. 플레이테스트 4차에 22px가 픽셀이 적다고 해서 32px로 다시 뽑았고, 화면 한가운데에 늘 있는 하나라서 조금 더 촘촘해도 어색하지 않다. 시험판은 그림 한 장에 색이 34~67개 섞이고 잔 디테일이 많아 "AI 티"가 났는데, 팔레트와 작은 크기로 6~20색이 되면서 덩어리가 또렷해졌다.
 - ~~**비교용 스위치(임시).** G로 도형 → PixelLab → Retro Diffusion 묶음을 바꾼다~~ → Retro Diffusion으로 정해서 없앴다. `IArtSwitch`, 묶음 폴더, PlayerPrefs도 같이 없앴다.
@@ -946,7 +955,7 @@ sequenceDiagram
 | R-35 총 이름 | `GunNamer`, `GunDefinition.NamePrefix`, `UiText.GunNoun`, `GunTextFormatter.CreatePreview`(새 이름), `ScreenModelFactory`(HUD·결과) | `GunNamingTests` 전체 |
 | R-36 엘리트 | `CombatRules.Elite*`, `CombatWorld.SpawnElites`, `Enemy.MakeElite/IsElite`, `CombatEventType.EliteSpawned`, `CombatRenderer`(금색 고리·체력 막대), `HudViewModel.EliteAlive` | `EnemyBehaviorTests.Elites_*` |
 | 효과음(요구사항 규칙 21, NFR-07) | `SoundCue`, `ISoundEffects`, `SilentSoundEffects`, `GameStateBase.PlayResult`, 상태 객체들, `CombatViewGroup`, `CombatEventType.GunFired`, `SoundSynth`, `SoundBank`, `SfxPlayer`, `SoftClipper`, `CombatAudio`, `FlowSounds` | `GameFlowTests.Sounds_FollowWhatHappened_FromRouteToReward`, 흐름 테스트마다 마지막 신호 확인(거절·클리어·보강·패배·사기·승리), `GameFlowTests.CombatViewGroup_PassesEveryCallToEachView`, `CombatWorldTests.GunFired_ComesOncePerVolley_WithTheVolleyDamage`. 소리 자체는 같은 계산을 파이썬으로 돌려 들어 보고 확인했다(유니티 테스트 없음) |
-| R-37 AI 그림 | `ArtLibrary`(`Get`, 모습 여럿 `GetLook`, `GetTile`), `CombatRenderer`(그림·도형 고르기, `ArtScale`, 총·바닥 색 곱하기, 좌우 뒤집기, 잡동사니 모습 고르기), `GameBootstrapper`, `tools/art/` | `ArtAssetTests.EveryEnemy_AndThePlayerSide_HaveArt`(id마다 그림 파일이 있다), `Junk_HasSeveralLooks`(잡동사니 모습이 둘 이상이다), `ArtTextures_ImportWithTheirOwnPixels`(2의 거듭제곱 맞추기·밉맵·압축 없이 점 필터로 들인다). 보이는 모양·크기·그리는 순서는 플레이로 확인 |
+| R-37 AI 그림 | `ArtLibrary`(`Get`, 모습 여럿 `GetLook`, `GetTile`, 그림자 `ShadowOf`), `ArtShadow`(그림을 재서 만든 픽셀 그림자), `CombatRenderer`(그림·도형 고르기, `ArtScale`, 총·바닥 색 곱하기, 좌우 뒤집기, 잡동사니 모습 고르기, `DrawShadow`), `GameBootstrapper`, `tools/art/` | `ArtAssetTests.EveryEnemy_AndThePlayerSide_HaveArt`(id마다 그림 파일이 있다), `Junk_HasSeveralLooks`(잡동사니 모습이 둘 이상이다), `ArtTextures_ImportWithTheirOwnPixels`(2의 거듭제곱 맞추기·밉맵·압축 없이 점 필터로 들인다). 보이는 모양·크기·그리는 순서와 그림자의 크기·자리·진하기는 플레이로 확인 |
 | 키보드 선택(요구사항 규칙 20) | `ImGuiScreenHost.ConsumeKey`, `ImGuiScreen`의 `KeyPressed/NumberPressed/ArrowPressed/ConfirmPressed`, 보상·작업대·상점의 `HandleKeys`, 방 고르기·결과 화면 | 없음(IMGUI라 플레이로 확인) |
 | R-34 보강 | `Gun.Reinforce`, `GunBuildCalculator`, `EconomyRules.ReinforceCost`, `RunSession.TryReinforce`, `WorkbenchState.OnReinforce`, `WorkbenchScreen` | `EconomyTests.ReinforceCost_*`, `RunSessionTests.Reinforce_*`, `GunBuildTests.Reinforce_*`, `GameFlowTests.Workbench_Reinforce_*` |
 | R-24 카드 분량, 붙이기 미리보기 | `PartTextFormatter.CreateCard`, `Gun.PreviewWith`, `GunTextFormatter.CreatePreview`, `RewardScreen`, `WorkbenchScreen`, `ShopScreen` | `ContentTests.EveryPart_HasAtMostThreeEffectLines`, `TextFormattingTests.RangedLine_*`, `GunPreview_*`, `GunBuildTests.PreviewWith_*` |

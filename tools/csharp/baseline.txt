@@ -91,6 +91,11 @@
 [member?] Scripts/Presentation/Rendering/ArtLibrary.cs: .Point
 [member?] Scripts/Presentation/Rendering/ArtLibrary.cs: .Sort
 [member?] Scripts/Presentation/Rendering/ArtLibrary.cs: .TryParse
+[member?] Scripts/Presentation/Rendering/ArtLibrary.cs: .texture
+[member?] Scripts/Presentation/Rendering/ArtShadow.cs: .GetPixels32
+[member?] Scripts/Presentation/Rendering/ArtShadow.cs: .Point
+[member?] Scripts/Presentation/Rendering/ArtShadow.cs: .RGBA32
+[member?] Scripts/Presentation/Rendering/ArtShadow.cs: .a
 [member?] Scripts/Presentation/Rendering/CombatRenderer.cs: .PingPong
 [member?] Scripts/Presentation/Rendering/CombatRenderer.cs: .Tiled
 [member?] Scripts/Presentation/Rendering/CombatRenderer.cs: .a

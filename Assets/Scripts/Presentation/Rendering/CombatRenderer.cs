@@ -28,6 +28,13 @@ namespace TapedLoaded.Presentation.Rendering
         /// <summary>그림은 가장자리가 비어 있고 원보다 덜 차서, 몸 지름보다 조금 크게 그린다. 판정은 그대로다.</summary>
         private const float ArtScale = 1.25f;
 
+        // 발밑 그림자(R-37): 진하기와 떠 있는 적.
+        private const float ShadowAlpha = 0.3f;
+        private const float PickupShadowAlpha = 0.18f;
+        private const float FlyingShadowAlpha = 0.2f;
+        private const float FlyingLift = 0.35f; // 그림 크기에 곱한다
+        private static readonly HashSet<string> FlyingIds = new HashSet<string> { "drone" };
+
         /// <summary>잡동사니 도형(0.18)은 그림으로는 안 보일 만큼 작아서 그림일 때만 따로 키운다. 그림은 16px 칸이라 1유닛 ≈ 27px로 다른 그림과 비슷하다.</summary>
         private const float PickupArtSize = 0.6f;
 
@@ -71,6 +78,7 @@ namespace TapedLoaded.Presentation.Rendering
         private SpriteRenderer _floor;
         private readonly SpriteRenderer[] _walls = new SpriteRenderer[4];
         private readonly SpriteRenderer[] _edges = new SpriteRenderer[4];
+        private SpritePool _shadows;
         private SpriteRenderer _player;
         private SpritePool _pickups;
         private SpritePool _enemies;
@@ -110,6 +118,7 @@ namespace TapedLoaded.Presentation.Rendering
             _telegraphRings = new SpritePool(root, "TelegraphRings", sprites.Ring, material, 5);
             _telegraphLines = new SpritePool(root, "TelegraphLines", sprites.Square, material, 6);
 
+            _shadows = new SpritePool(root, "Shadows", sprites.Circle, material, -10);
             _pickups = new SpritePool(root, "Pickups", sprites.Square, material, 0);
             _enemies = new SpritePool(root, "Enemies", sprites.Circle, material, 10);
             _eliteRings = new SpritePool(root, "EliteRings", sprites.Ring, material, 11);
@@ -220,10 +229,12 @@ namespace TapedLoaded.Presentation.Rendering
 
             float deltaTime = Time.deltaTime;
             FollowPlayer(deltaTime);
+            _shadows.Begin();
             DrawPickups();
             DrawTelegraphs();
             DrawEnemies();
             DrawPlayer(deltaTime);
+            _shadows.End();
             DrawGuns();
             DrawProjectiles();
             DrawEnemyShots();
@@ -270,6 +281,7 @@ namespace TapedLoaded.Presentation.Rendering
                 // 주울 것은 끌려오며 움직이고 풀에서 다시 쓰인다. 위치 대신 객체마다 고정인 해시로 골라야 모습이 안 바뀐다.
                 Sprite art = _art != null ? _art.GetLook("junk", RuntimeHelpers.GetHashCode(pickup)) : null;
                 float size = (art != null ? PickupArtSize : PickupSize) * (pickup.Value > 3 ? 1.6f : 1f);
+                DrawShadow(art, pickup.Position, size, false, 0f, PickupShadowAlpha);
                 SpriteRenderer sprite = _pickups.Next();
                 sprite.sprite = art != null ? art : _shapes.Square;
                 Place(sprite, pickup.Position, size, art != null ? Color.white : PickupColor);
@@ -311,10 +323,13 @@ namespace TapedLoaded.Presentation.Rendering
                     else color = Color.Lerp(color, Color.white, 0.75f);
                 }
 
+                // 그림은 오른쪽이나 앞을 보게 그렸다. 주인공이 왼쪽에 있으면 뒤집어서 주인공 쪽을 보게 한다.
+                bool flip = art != null && playerX < enemy.Position.X;
+                bool flying = FlyingIds.Contains(enemy.Definition.Id);
+                DrawShadow(art, enemy.Position, size, flip, flying ? FlyingLift * size : 0f, flying ? FlyingShadowAlpha : ShadowAlpha);
                 SpriteRenderer sprite = _enemies.Next();
                 sprite.sprite = art != null ? art : _shapes.Circle;
-                // 그림은 오른쪽이나 앞을 보게 그렸다. 주인공이 왼쪽에 있으면 뒤집어서 주인공 쪽을 보게 한다.
-                sprite.flipX = art != null && playerX < enemy.Position.X;
+                sprite.flipX = flip;
                 Place(sprite, enemy.Position, size, color);
                 if (enemy.IsElite) DrawEliteMarks(enemy);
             }
@@ -407,7 +422,10 @@ namespace TapedLoaded.Presentation.Rendering
             _player.sprite = art != null ? art : _shapes.Circle;
             _player.flipX = art != null && player.Facing.X < 0f;
             Color color = _hurtFlash > 0f ? HurtColor : (art != null ? Color.white : PlayerColor);
-            Place(_player, player.Position, player.Radius * 2f * (art != null ? ArtScale : 1f), color);
+            float size = player.Radius * 2f * (art != null ? ArtScale : 1f);
+            // 깜빡이는 동안에도 그림자는 남겨 어디 있는지 보이게 한다.
+            DrawShadow(art, player.Position, size, _player.flipX, 0f, ShadowAlpha);
+            Place(_player, player.Position, size, color);
         }
 
         private void DrawGuns()
@@ -538,6 +556,32 @@ namespace TapedLoaded.Presentation.Rendering
         }
 
         private Sprite ArtFor(string id) => _art != null ? _art.Get(id) : null;
+
+        /// <summary>
+        /// 발밑 그림자(R-37). 그림이 있으면 그 그림을 재서 만든 픽셀 타원(ArtShadow)을 그림과 같은 배율로 그림 발밑에 놓고,
+        /// 없으면(도형) 판정 원 아래에 납작한 원을 깐다. lift만큼 더 아래로 내리면 떠 있어 보인다(드론).
+        /// </summary>
+        private void DrawShadow(Sprite art, Vec2 position, float size, bool flipX, float lift, float alpha)
+        {
+            SpriteRenderer shadow = _shadows.Next();
+            ArtShadow fitted = art != null && _art != null ? _art.ShadowOf(art) : null;
+            var color = new Color(0f, 0f, 0f, alpha);
+            if (fitted != null)
+            {
+                shadow.sprite = fitted.Sprite;
+                float dx = fitted.Offset.x * size * (flipX ? -1f : 1f);
+                float dy = fitted.Offset.y * size - lift;
+                Transform t = shadow.transform;
+                t.position = new Vector3(position.X + dx, position.Y + dy, 0f);
+                t.rotation = Quaternion.identity;
+                t.localScale = new Vector3(size, size, 1f);
+                shadow.color = color;
+                return;
+            }
+
+            shadow.sprite = _shapes.Circle;
+            PlaceRect(shadow, new Vector2(position.X, position.Y - size * 0.42f - lift), new Vector2(size * 0.9f, size * 0.36f), color);
+        }
 
         private Color ColorOf(string hex)
         {

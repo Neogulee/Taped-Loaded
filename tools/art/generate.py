@@ -482,6 +482,7 @@ def tidy(image):
 
 # Unity(6000.5)가 다시 쓰는 모양 그대로다. 모양이 다르면 Unity가 열면서 고쳐 쓰고,
 # 그 사이 이쪽에서 같은 .meta를 고치면 머지 충돌이 난다.
+# isReadable: 1은 발밑 그림자 때문이다. 게임이 그림을 불러올 때 칠해진 크기를 재려고 픽셀을 읽는다(ArtShadow).
 META_TEMPLATE = """fileFormatVersion: 2
 guid: {guid}
 TextureImporter:
@@ -505,7 +506,7 @@ TextureImporter:
     heightScale: 0.25
     normalMapFilter: 0
     flipGreenChannel: 0
-  isReadable: 0
+  isReadable: 1
   streamingMipmaps: 0
   streamingMipmapsPriority: 0
   vTOnly: 0

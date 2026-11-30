@@ -12,10 +12,12 @@ namespace TapedLoaded.Presentation.Rendering
     public sealed class ArtLibrary
     {
         private const string Folder = "Art";
+        private const string FloorId = "floor";
 
         private readonly Dictionary<string, Texture2D> _textures = new Dictionary<string, Texture2D>();
         private readonly Dictionary<string, Sprite> _sprites = new Dictionary<string, Sprite>();
         private readonly Dictionary<string, List<string>> _looks = new Dictionary<string, List<string>>();
+        private readonly Dictionary<string, ArtShadow> _shadows = new Dictionary<string, ArtShadow>();
 
         public ArtLibrary()
         {
@@ -26,6 +28,11 @@ namespace TapedLoaded.Presentation.Rendering
                 texture.filterMode = FilterMode.Point;
                 _textures[texture.name] = texture;
                 AddLook(texture.name);
+
+                // 그림자는 처음 불러올 때 한 번만 잰다(ArtShadow). 바닥은 깔개라 그림자가 없다.
+                if (texture.name == FloorId) continue;
+                ArtShadow shadow = ArtShadow.Measure(texture);
+                if (shadow != null) _shadows[texture.name] = shadow;
             }
 
             foreach (List<string> names in _looks.Values)
@@ -57,6 +64,13 @@ namespace TapedLoaded.Presentation.Rendering
             // 객체 해시처럼 일정한 간격으로 늘어나는 key도 고르게 흩어지도록 섞고 위쪽 비트를 쓴다.
             uint mixed = unchecked((uint)key * 2654435761u);
             return Get(names[(int)((mixed >> 16) % (uint)names.Count)]);
+        }
+
+        /// <summary>이 그림(Get·GetLook이 돌려준 것)의 그림자. 없으면(읽을 수 없는 텍스처 등) null.</summary>
+        public ArtShadow ShadowOf(Sprite sprite)
+        {
+            if (sprite == null || sprite.texture == null) return null;
+            return _shadows.TryGetValue(sprite.texture.name, out ArtShadow shadow) ? shadow : null;
         }
 
         /// <summary>이어 깔 그림(바닥). 한 장이 unitsPerTile 유닛이다. 타일 모드로 그리려면 FullRect 메시여야 한다.</summary>
