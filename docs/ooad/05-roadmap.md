@@ -106,7 +106,7 @@
 
 ## 정해야 할 것
 
-부품 밸런스에서 볼 문제(열 부작용이 처음엔 공짜, 윤활유가 설명과 반대, 분열·치명 부품의 희귀도 역전, 미리보기 DPS가 세지 않는 가치, 화상 겹침 등)와 부품별 어림 표는 [`docs/balance-notes.md`](../balance-notes.md)에 모았다. 표는 `python3 tools/balance/part_audit.py`로 다시 뽑는다.
+부품 밸런스에서 볼 문제(열 부작용이 처음엔 공짜, 윤활유가 설명과 반대, 분열·치명 부품의 희귀도 역전, 미리보기 DPS가 세지 않는 가치, 화상 겹침, 적재 한도 부품이 무게 견제를 푸는 것 등)와 부품별 어림 표는 [`docs/balance-notes.md`](../balance-notes.md)에 모았다. 표는 `python3 tools/balance/part_audit.py`로 다시 뽑는다.
 
 | 항목 | 지금 | 정할 때 |
 |---|---|---|
