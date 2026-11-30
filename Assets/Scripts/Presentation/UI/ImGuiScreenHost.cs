@@ -23,15 +23,12 @@ namespace TapedLoaded.Presentation.UI
         /// <summary>모달 뒤 배경. 전투 화면이 거의 안 보일 만큼 어둡게 덮는다.</summary>
         private static readonly Color BackdropColor = new Color(0.03f, 0.03f, 0.03f, 0.88f);
 
-        /// <summary>소리 상태 띠의 바탕.</summary>
-        private static readonly Color SoundStatusBack = new Color(0f, 0f, 0f, 0.7f);
-
         private readonly Queue<Action> _pending = new Queue<Action>();
         private readonly List<ImGuiScreen> _modals = new List<ImGuiScreen>();
         private readonly HashSet<KeyCode> _heldKeys = new HashSet<KeyCode>();
         private KeyCode _freshKey = KeyCode.None;
         private ImGuiStyles _styles;
-        private Font _font;
+        private PixelFonts _fonts;
         private float _scale = 1f;
         private ISoundSwitch _sound;
 
@@ -54,7 +51,7 @@ namespace TapedLoaded.Presentation.UI
 
         public void Configure(Font font, float scale, ISoundSwitch sound = null)
         {
-            _font = font;
+            _fonts = PixelFonts.Load(font);
             _scale = Mathf.Clamp(scale, 0.5f, 3f);
             _styles = null;
             _sound = sound;
@@ -126,11 +123,12 @@ namespace TapedLoaded.Presentation.UI
             if (Hud == null) return;
             TrackKeys(Event.current);
             if (_sound != null && ConsumeKey(KeyCode.M)) _sound.ToggleMute();
-            if (_styles == null) _styles = new ImGuiStyles(_font);
+            if (_styles == null) _styles = new ImGuiStyles(_fonts);
             _styles.Apply();
 
             float scale = Mathf.Min(Screen.width / ReferenceWidth, Screen.height / ReferenceHeight) * _scale;
             if (scale <= 0.01f) return;
+            _fonts.SetCrisp(scale >= 0.999f);
 
             Matrix4x4 previous = GUI.matrix;
             GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1f));
@@ -168,7 +166,7 @@ namespace TapedLoaded.Presentation.UI
 
             float width = Mathf.Min(560f, area.width * 0.6f);
             var box = new Rect(area.width - width - 12f, 2f, width, 20f);
-            ImGuiDraw.Fill(box, SoundStatusBack);
+            ImGuiDraw.Panel(box);
             GUI.Label(new Rect(box.x + 8f, box.y + 1f, box.width - 16f, box.height - 2f), text, _styles.SmallRight);
         }
 

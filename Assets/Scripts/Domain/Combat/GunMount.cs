@@ -48,6 +48,7 @@ namespace TapedLoaded.Domain.Combat
             Index = index;
             Gun = gun ?? throw new ArgumentNullException(nameof(gun));
             Offset = offset;
+            Aim = offset.SqrMagnitude > 0f ? offset.Normalized : new Vec2(1f, 0f);
             RefreshBuild();
         }
 
@@ -57,6 +58,12 @@ namespace TapedLoaded.Domain.Combat
 
         /// <summary>플레이어 중심에서 총이 달린 위치.</summary>
         public Vec2 Offset { get; }
+
+        /// <summary>
+        /// 마지막으로 쏜 방향(길이 1). 아직 안 쐈으면 몸 바깥쪽(Offset 방향)이다. 규칙에는 쓰지 않고 화면이 총을 돌려 그릴 때 쓴다.
+        /// 겨눌 적이 없으면 마지막 방향을 그대로 둔다.
+        /// </summary>
+        public Vec2 Aim { get; private set; }
 
         public GunBuild Build { get; private set; }
 
@@ -83,6 +90,12 @@ namespace TapedLoaded.Domain.Combat
         public float CurrentJamChance(GunRules rules) => rules.JamChance(Build.Stats.MalfunctionChance, HeatRatio);
 
         /// <summary>총의 부품이 바뀌었으면 새 빌드를 받는다.</summary>
+        /// <summary>이번에 쏠 방향을 남긴다(<see cref="Aim"/>). 길이가 0이면 무시한다.</summary>
+        internal void PointAt(Vec2 aim)
+        {
+            if (aim.SqrMagnitude > 0f) Aim = aim.Normalized;
+        }
+
         public void RefreshBuild()
         {
             if (Build != null && _buildVersion == Gun.Version) return;

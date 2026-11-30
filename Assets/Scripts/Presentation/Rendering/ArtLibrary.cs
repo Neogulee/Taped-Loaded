@@ -66,6 +66,10 @@ namespace TapedLoaded.Presentation.Rendering
             return Get(names[(int)((mixed >> 16) % (uint)names.Count)]);
         }
 
+        /// <summary>id의 원본 텍스처. 없으면 null. 색을 바꾼 그림을 만들 때 쓴다(GunSkins).</summary>
+        public Texture2D TextureOf(string id) =>
+            !string.IsNullOrEmpty(id) && _textures.TryGetValue(id, out Texture2D texture) ? texture : null;
+
         /// <summary>이 그림(Get·GetLook이 돌려준 것)의 그림자. 없으면(읽을 수 없는 텍스처 등) null.</summary>
         public ArtShadow ShadowOf(Sprite sprite)
         {

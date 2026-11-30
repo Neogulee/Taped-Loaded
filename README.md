@@ -58,9 +58,9 @@ flowchart LR
 
 ## 테스트
 
-**Window > General > Test Runner > EditMode > Run All.** 테스트는 162개다. 규칙과 전투가 순수 C#이라 씬이나 Play 모드 없이 몇 초 안에 끝난다.
+**Window > General > Test Runner > EditMode > Run All.** 테스트는 163개다. 규칙과 전투가 순수 C#이라 씬이나 Play 모드 없이 몇 초 안에 끝난다.
 
-GitHub에 푸시하면 **CI**(GitHub Actions)가 Unity 없이 같은 테스트를 돌린다. 순수 C# 계층(Domain·Content·App)을 C# 9·.NET Standard 2.1로 컴파일하고, 그림 파일을 보는 `ArtAssetTests` 3개를 뺀 159개를 돌린다. 결과는 커밋 옆 ✅/❌로 보이고, 실패하면 테스트 이름·메시지나 컴파일 오류가 주석으로 남는다. Presentation·Editor는 CI에서 컴파일하지 않으므로 Unity에서 본다. 프로젝트 파일은 `ci/`, 워크플로는 `.github/workflows/ci.yml`이다.
+GitHub에 푸시하면 **CI**(GitHub Actions)가 Unity 없이 같은 테스트를 돌린다. 순수 C# 계층(Domain·Content·App)을 C# 9·.NET Standard 2.1로 컴파일하고, 그림 파일을 보는 `ArtAssetTests` 3개를 뺀 160개를 돌린다. 결과는 커밋 옆 ✅/❌로 보이고, 실패하면 테스트 이름·메시지나 컴파일 오류가 주석으로 남는다. Presentation·Editor는 CI에서 컴파일하지 않으므로 Unity에서 본다. 프로젝트 파일은 `ci/`, 워크플로는 `.github/workflows/ci.yml`이다.
 
 ## 소리가 안 나면
 
@@ -70,9 +70,11 @@ GitHub에 푸시하면 **CI**(GitHub Actions)가 Unity 없이 같은 테스트�
 - **음소거 중 · M으로 켜기**: 게임 안에서 M으로 꺼 둔 것이다. M을 누르면 확인음과 함께 켜진다.
 - 아무것도 안 뜨는데 안 들리면 Unity 밖의 문제다: 운영체제 볼륨 믹서에서 Unity가 꺼져 있지 않은지, Unity가 지금 듣고 있는 출력 장치(스피커·이어폰)로 소리를 내는지 확인한다. Unity를 켠 뒤에 장치를 바꿨다면 Unity를 다시 켠다.
 
-## 한글이 네모로 보이면
+## 글꼴과 한글
 
-`Game` 오브젝트 → `GameBootstrapper` → **UI Font**에 한글 폰트(.ttf/.otf, 예: Noto Sans KR)를 넣는다. IMGUI 기본 폰트는 OS 폰트로 대체되는데, 환경에 따라 한글이 안 나올 수 있다.
+UI는 한글 픽셀 글꼴 **Galmuri11 Bold·Condensed**(© Lee Minseo, SIL Open Font License 1.1)를 쓴다. 파일과 라이선스는 `Assets/Art/Resources/Fonts/`에 있다. 픽셀 글꼴이라 UI 배율이 1 이상(게임 창이 1280×720 이상)일 때 가장 또렷하다. 에디터 Game 창을 작게 두면 글자가 부드럽게 줄어든다.
+
+글꼴 파일이 없어져서 한글이 네모로 보이면 `Game` 오브젝트 → `GameBootstrapper` → **UI Font**에 한글 폰트(.ttf/.otf)를 넣는다.
 
 ## 구조
 

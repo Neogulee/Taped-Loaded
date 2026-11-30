@@ -290,6 +290,7 @@ namespace TapedLoaded.Domain.Combat
 
                 Vec2 aim = (target.Position - origin).Normalized;
                 if (aim.SqrMagnitude < 0.5f) aim = Player.Facing;
+                mount.PointAt(aim);
                 ShotBoost boost = mount.NextShotBoost(_gunRules);
                 FireVolley(mount.Index, origin, aim, stats, boost, mount.ShotsFired);
                 _events.Add(CombatEvent.At(CombatEventType.GunFired, origin, stats.Damage * boost.DamageMultiplier * stats.ProjectileCount, g));

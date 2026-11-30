@@ -4,19 +4,21 @@ using UnityEngine;
 
 namespace TapedLoaded.Presentation.UI
 {
-    /// <summary>IMGUI 스타일. GUI.skin은 OnGUI 안에서만 쓸 수 있어서 처음 그릴 때 만든다.</summary>
+    /// <summary>
+    /// IMGUI 스타일. GUI.skin은 OnGUI 안에서만 쓸 수 있어서 처음 그릴 때 만든다.
+    /// 글꼴은 픽셀 글꼴(PixelFonts) 12px·24px만 쓰고, 판·버튼·카드 바탕은 코드로 만든 도트 테두리 판(PixelFrames)이다.
+    /// 판은 불투명하다. 반투명 판은 뒤의 전투가 비쳐서 글자가 적과 효과에 덮여 보였다.
+    /// </summary>
     public sealed class ImGuiStyles
     {
-        private static readonly Color TileNormal = new Color(0.12f, 0.115f, 0.105f, 0.97f);
-        private static readonly Color TileHover = new Color(0.19f, 0.18f, 0.165f, 0.98f);
-        private static readonly Color TileActive = new Color(0.25f, 0.235f, 0.215f, 1f);
+        private static readonly Color32 TileHoverFill = new Color32(0x2f, 0x35, 0x54, 255);
 
-        private readonly Font _font;
+        private readonly PixelFonts _fonts;
         private bool _built;
 
-        public ImGuiStyles(Font font)
+        public ImGuiStyles(PixelFonts fonts)
         {
-            _font = font;
+            _fonts = fonts;
         }
 
         public GUIStyle Title { get; private set; }
@@ -41,41 +43,105 @@ namespace TapedLoaded.Presentation.UI
 
         /// <summary>
         /// 누를 수 있는 불투명 판. 카드·미리보기처럼 버튼 위에 글을 따로 그릴 때 바탕으로 쓴다.
-        /// 뒤의 전투 화면이 비치지 않게 거의 불투명하다.
+        /// 마우스를 올리면 테두리가 밝아진다.
         /// </summary>
         public GUIStyle Tile { get; private set; }
 
+        /// <summary>누를 수 없는 판(HUD·총 정보 칸). <see cref="ImGuiDraw.Panel"/>이 쓴다.</summary>
+        public static GUIStyle PanelStyle { get; private set; }
+
         public void Apply()
         {
-            if (_font != null) GUI.skin.font = _font;
+            Font regular = _fonts != null ? _fonts.Regular : null;
+            if (regular != null) GUI.skin.font = regular;
             if (_built) return;
             _built = true;
 
-            Title = new GUIStyle(GUI.skin.label) { fontSize = 26, fontStyle = FontStyle.Bold, wordWrap = true, richText = true };
-            Header = new GUIStyle(GUI.skin.label) { fontSize = 17, fontStyle = FontStyle.Bold, wordWrap = true, richText = true };
-            Body = new GUIStyle(GUI.skin.label) { fontSize = 14, wordWrap = true, richText = true };
+            Font bold = _fonts != null ? _fonts.Bold : null;
+            bool pixel = _fonts != null && _fonts.IsPixel;
+            int small = PixelFonts.Size;
+            int large = pixel ? PixelFonts.LargeSize : 26;
+
+            Title = Label(bold, large, FontStyle.Bold);
+            Header = Label(bold, pixel ? small : 17, FontStyle.Bold);
+            Body = Label(regular, pixel ? small : 14, FontStyle.Normal);
             BodyRight = new GUIStyle(Body) { alignment = TextAnchor.UpperRight };
-            Small = new GUIStyle(GUI.skin.label) { fontSize = 12, wordWrap = true, richText = true };
+            Small = Label(regular, small, FontStyle.Normal);
             SmallRight = new GUIStyle(Small) { alignment = TextAnchor.UpperRight };
             SmallCenter = new GUIStyle(Small) { alignment = TextAnchor.MiddleCenter };
-            Button = new GUIStyle(GUI.skin.button) { fontSize = 13, wordWrap = true, richText = true };
-            BigButton = new GUIStyle(GUI.skin.button) { fontSize = 16, fontStyle = FontStyle.Bold, wordWrap = true, richText = true };
-            Card = new GUIStyle(GUI.skin.box) { padding = new RectOffset(10, 10, 8, 10), alignment = TextAnchor.UpperLeft };
 
-            Tile = new GUIStyle(GUI.skin.button) { border = new RectOffset(0, 0, 0, 0), margin = new RectOffset(0, 0, 0, 0) };
-            Tile.normal.background = SolidTexture(TileNormal);
-            Tile.focused.background = Tile.normal.background;
-            Tile.hover.background = SolidTexture(TileHover);
-            Tile.active.background = SolidTexture(TileActive);
+            Texture2D panel = PixelFrames.Create(PixelFrames.Slate, PixelFrames.Ink, PixelFrames.Navy);
+            PanelStyle = new GUIStyle { border = Frame() };
+            PanelStyle.normal.background = panel;
+
+            Card = new GUIStyle(GUI.skin.box)
+            {
+                padding = new RectOffset(10, 10, 8, 10),
+                alignment = TextAnchor.UpperLeft,
+                border = Frame(),
+            };
+            Card.normal.background = panel;
+
+            Tile = new GUIStyle(GUI.skin.button)
+            {
+                border = Frame(),
+                margin = new RectOffset(0, 0, 0, 0),
+                padding = new RectOffset(0, 0, 0, 0),
+            };
+            SetStates(Tile, panel,
+                PixelFrames.Create(PixelFrames.Gold, PixelFrames.Ink, TileHoverFill),
+                PixelFrames.Create(PixelFrames.Ink, PixelFrames.Steel, PixelFrames.Slate));
+
+            Texture2D buttonNormal = PixelFrames.Create(PixelFrames.Steel, PixelFrames.Ink, PixelFrames.Slate);
+            Texture2D buttonHover = PixelFrames.Create(PixelFrames.Mist, PixelFrames.Ink, PixelFrames.Steel);
+            Texture2D buttonActive = PixelFrames.Create(PixelFrames.Ink, PixelFrames.Steel, PixelFrames.Navy);
+            Button = ButtonStyle(bold, pixel ? small : 13, buttonNormal, buttonHover, buttonActive);
+            BigButton = ButtonStyle(bold, pixel ? small : 16, buttonNormal, buttonHover, buttonActive);
         }
 
-        private static Texture2D SolidTexture(Color color)
+        private static GUIStyle Label(Font font, int size, FontStyle style)
         {
-            var texture = new Texture2D(1, 1, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave };
-            texture.SetPixel(0, 0, color);
-            texture.Apply();
-            return texture;
+            var label = new GUIStyle(GUI.skin.label) { fontSize = size, fontStyle = style, wordWrap = true, richText = true };
+            if (font != null) label.font = font;
+
+            // 픽셀 글꼴의 굵기는 글꼴 파일이 정한다. 굵게(Bold) 스타일을 또 걸면 엔진이 번지게 덧칠한다.
+            if (font != null && font.name.Contains("Galmuri")) label.fontStyle = FontStyle.Normal;
+            return label;
         }
+
+        private static GUIStyle ButtonStyle(Font font, int size, Texture2D normal, Texture2D hover, Texture2D active)
+        {
+            var button = new GUIStyle(GUI.skin.button)
+            {
+                fontSize = size,
+                wordWrap = true,
+                richText = true,
+                border = Frame(),
+                padding = new RectOffset(8, 8, 5, 7),
+                alignment = TextAnchor.MiddleCenter,
+            };
+            if (font != null) button.font = font;
+            SetStates(button, normal, hover, active);
+            Color text = ImGuiDraw.Hex(ImGuiDraw.TextHex);
+            button.normal.textColor = text;
+            button.focused.textColor = text;
+            button.hover.textColor = Color.white;
+            button.active.textColor = ImGuiDraw.Hex(ImGuiDraw.HintHex);
+            return button;
+        }
+
+        private static void SetStates(GUIStyle style, Texture2D normal, Texture2D hover, Texture2D active)
+        {
+            style.normal.background = normal;
+            style.focused.background = normal;
+            style.hover.background = hover;
+            style.active.background = active;
+            style.onNormal.background = normal;
+            style.onHover.background = hover;
+            style.onActive.background = active;
+        }
+
+        private static RectOffset Frame() => new RectOffset(PixelFrames.Border, PixelFrames.Border, PixelFrames.Border, PixelFrames.Border);
     }
 
     /// <summary>그리기 도우미.</summary>
@@ -104,10 +170,68 @@ namespace TapedLoaded.Presentation.UI
             Fill(new Rect(rect.xMax - thickness, rect.y, thickness, rect.height), color);
         }
 
+        /// <summary>
+        /// 도트 막대: 외곽선 한 도트 안에 바탕과 채움을 그리고, 채움 윗줄을 밝게 한다. 채움 길이는 도트 단위로 끊는다.
+        /// back은 비어 있는 칸의 색이다.
+        /// </summary>
         public static void Bar(Rect rect, float ratio, Color fill, Color back)
         {
-            Fill(rect, back);
-            Fill(new Rect(rect.x, rect.y, rect.width * Mathf.Clamp01(ratio), rect.height), fill);
+            const float p = PixelFrames.Pixel;
+            Fill(rect, PixelFrames.Ink);
+            var inner = new Rect(rect.x + p, rect.y + p, rect.width - p * 2f, rect.height - p * 2f);
+            if (inner.width <= 0f || inner.height <= 0f) return;
+
+            Fill(inner, back);
+            float width = Mathf.Round(inner.width * Mathf.Clamp01(ratio) / p) * p;
+            if (width <= 0f) return;
+            Fill(new Rect(inner.x, inner.y, width, inner.height), fill);
+            if (inner.height >= p * 3f) Fill(new Rect(inner.x, inner.y, width, p), Color.Lerp(fill, Color.white, 0.35f));
+        }
+
+        /// <summary>카드 맨 위의 희귀도 띠. 테두리 안쪽에 두 도트 높이로 깐다.</summary>
+        public static void RarityStrip(Rect card, Color rarity)
+        {
+            const float b = PixelFrames.Border;
+            Fill(new Rect(card.x + b, card.y + b, card.width - b * 2f, PixelFrames.Pixel * 2f), rarity);
+        }
+
+        /// <summary>칸으로 나눈 도트 막대(열 게이지). 칸 사이에 외곽선 색 틈을 둔다.</summary>
+        public static void SegmentBar(Rect rect, float ratio, int segments, Color fill, Color back)
+        {
+            Bar(rect, ratio, fill, back);
+            if (segments < 2) return;
+
+            const float p = PixelFrames.Pixel;
+            float innerWidth = rect.width - p * 2f;
+            for (int i = 1; i < segments; i++)
+            {
+                float x = rect.x + p + Mathf.Round(innerWidth * i / segments / p) * p;
+                Fill(new Rect(x, rect.y + p, p, rect.height - p * 2f), PixelFrames.Ink);
+            }
+        }
+
+        /// <summary>누를 수 없는 도트 테두리 판(9-slice). 스타일이 아직 없으면(첫 프레임 전) 불투명한 남색으로 칠한다.</summary>
+        public static void Panel(Rect rect)
+        {
+            GUIStyle style = ImGuiStyles.PanelStyle;
+            if (style == null)
+            {
+                Fill(rect, PixelFrames.Navy);
+                return;
+            }
+
+            if (Event.current.type == EventType.Repaint) style.Draw(rect, false, false, false, false);
+        }
+
+        /// <summary>전투 위에 바로 쓰는 글. 한 도트 아래·오른쪽에 검은 그림자를 깔아 밝은 바닥에서도 읽힌다. text에 색 태그를 쓰지 않는다.</summary>
+        public static void ShadowLabel(Rect rect, string text, GUIStyle style, Color color)
+        {
+            Color previous = GUI.color;
+            GUI.color = new Color(0f, 0f, 0f, 0.85f * previous.a);
+            GUI.Label(new Rect(rect.x + PixelFrames.Pixel * 0.5f, rect.y + PixelFrames.Pixel * 0.5f, rect.width, rect.height), text, style);
+            GUI.color = new Color(color.r, color.g, color.b, color.a * previous.a);
+            GUI.Label(rect, text, style);
+            GUI.color = previous;
         }
 
         public static string Colored(string text, string hex) => "<color=" + hex + ">" + text + "</color>";

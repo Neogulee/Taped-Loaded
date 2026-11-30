@@ -116,18 +116,31 @@ namespace TapedLoaded.Presentation.UI
         }
     }
 
+    /// <summary>
+    /// 전투 HUD. 판은 모두 불투명한 도트 테두리 판이고, 글은 픽셀 글꼴이다.
+    /// 왼쪽 위: 방 이름·체력·고철과 처치. 위 가운데: 목표와 잡동사니 게이지(보스·엘리트 알림은 그 아래).
+    /// 오른쪽 위: 단축키 안내(판 없이 그림자 글). 아래 가운데: 총 3자루 상태 띠.
+    /// 체력 막대는 넉넉하면 초록, 반 아래면 노랑, 4분의 1 아래면 빨강이다. 과열·고장은 깜빡인다.
+    /// </summary>
     public sealed class HudScreen : ImGuiScreen, IHudView
     {
-        private static readonly Color PanelColor = new Color(0f, 0f, 0f, 0.5f);
-        private static readonly Color BarBack = new Color(0.2f, 0.2f, 0.2f, 0.9f);
-        private static readonly Color HealthColor = new Color(0.9f, 0.3f, 0.28f);
-        private static readonly Color GoalColor = new Color(0.55f, 0.8f, 0.55f);
-        private static readonly Color JunkColor = new Color(0.98f, 0.8f, 0.3f);
-        private static readonly Color BossColor = new Color(0.95f, 0.6f, 0.29f);
-        private static readonly Color HeatColor = new Color(1f, 0.45f, 0.2f);
-        private static readonly Color OverheatColor = new Color(1f, 0.15f, 0.1f);
+        private const float Margin = 12f;
+        private const float Pad = 10f;
+
+        // ENDESGA 32
+        private static readonly Color BarBack = new Color32(0x1c, 0x1a, 0x2e, 255);
+        private static readonly Color HealthHigh = new Color32(0x63, 0xc7, 0x4d, 255);
+        private static readonly Color HealthMid = new Color32(0xfe, 0xe7, 0x61, 255);
+        private static readonly Color HealthLow = new Color32(0xe4, 0x3b, 0x44, 255);
+        private static readonly Color GoalColor = new Color32(0x2c, 0xe8, 0xf5, 255);
+        private static readonly Color JunkColor = new Color32(0xfe, 0xae, 0x34, 255);
+        private static readonly Color BossColor = new Color32(0xf7, 0x76, 0x22, 255);
+        private static readonly Color HeatColor = new Color32(0xf7, 0x76, 0x22, 255);
+        private static readonly Color OverheatColor = new Color32(0xe4, 0x3b, 0x44, 255);
 
         private HudViewModel _model;
+        private GUIStyle _headerCenter;
+        private GUIStyle _headerRight;
 
         public HudScreen(ImGuiScreenHost host)
             : base(host)
@@ -144,82 +157,143 @@ namespace TapedLoaded.Presentation.UI
 
         public void Render(HudViewModel model) => _model = model;
 
-        /// <summary>왼쪽 패널 끝의 단축키 안내. 음소거 상태 자체는 호스트가 오른쪽 위 띠로 알린다.</summary>
+        /// <summary>오른쪽 위 단축키 안내. 음소거 상태 자체는 호스트가 오른쪽 위 띠로 알린다.</summary>
         private string KeyHint()
         {
             ISoundSwitch sound = Host.Sound;
-            if (sound == null) return ImGuiDraw.Colored("Tab 총 정보", ImGuiDraw.MutedHex);
-            return ImGuiDraw.Colored(sound.Muted ? "Tab 총 정보 · M 소리 켜기" : "Tab 총 정보 · M 음소거", ImGuiDraw.MutedHex);
+            if (sound == null) return "Tab 총 정보";
+            return sound.Muted ? "Tab 총 정보 · M 소리 켜기" : "Tab 총 정보 · M 음소거";
         }
 
         public override void Draw(Rect area, ImGuiStyles styles)
         {
             HudViewModel m = _model;
             if (m == null) return;
+            if (_headerCenter == null)
+            {
+                _headerCenter = new GUIStyle(styles.Header) { alignment = TextAnchor.UpperCenter };
+                _headerRight = new GUIStyle(styles.Header) { alignment = TextAnchor.UpperRight };
+            }
 
-            // 왼쪽 위: 스테이지, 체력, 목표, 고철
-            ImGuiDraw.Fill(new Rect(12f, 12f, 330f, 122f), PanelColor);
-            GUI.Label(new Rect(22f, 16f, 310f, 24f), m.StageTitle, styles.Header);
-            ImGuiDraw.Bar(new Rect(22f, 44f, 310f, 18f), m.MaxHealth > 0f ? m.Health / m.MaxHealth : 0f, HealthColor, BarBack);
-            GUI.Label(new Rect(28f, 44f, 300f, 18f), $"체력 {Mathf.CeilToInt(m.Health)} / {Mathf.CeilToInt(m.MaxHealth)}", styles.Small);
-            ImGuiDraw.Bar(new Rect(22f, 68f, 310f, 8f), m.GoalProgress, GoalColor, BarBack);
-            GUI.Label(new Rect(22f, 78f, 310f, 20f), m.GoalText, styles.Small);
-            GUI.Label(new Rect(22f, 102f, 310f, 20f), $"고철 {m.Scrap} · 처치 {m.Kills}", styles.Small);
-            GUI.Label(new Rect(22f, 102f, 310f, 20f), KeyHint(), styles.SmallRight);
+            DrawStatus(m, styles);
+            float below = DrawGoal(area, m, styles, _headerCenter);
+            DrawAlerts(area, m, styles, _headerCenter, below);
+            ImGuiDraw.ShadowLabel(new Rect(area.width - Margin - 320f, Margin + 14f, 320f, 18f), KeyHint(), styles.SmallRight,
+                ImGuiDraw.Hex(ImGuiDraw.MutedHex));
+            DrawGuns(area, m, styles, _headerRight);
+        }
 
-            // 위 가운데: 잡동사니 게이지와 보스 체력
-            const float gaugeWidth = 420f;
-            var gauge = new Rect((area.width - gaugeWidth) * 0.5f, 14f, gaugeWidth, 14f);
-            ImGuiDraw.Bar(gauge, m.RewardProgress, JunkColor, BarBack);
-            string gaugeText = $"잡동사니 {m.Junk}/{m.JunkNeeded}";
-            if (m.PendingRewards > 0) gaugeText += $" · 보상 {m.PendingRewards}개 대기";
-            GUI.Label(new Rect(gauge.x, gauge.yMax + 2f, gaugeWidth, 20f), gaugeText, styles.Small);
+        /// <summary>왼쪽 위: 방 이름, 체력, 고철·처치.</summary>
+        private static void DrawStatus(HudViewModel m, ImGuiStyles styles)
+        {
+            var panel = new Rect(Margin, Margin, 300f, 78f);
+            ImGuiDraw.Panel(panel);
+            float x = panel.x + Pad;
+            float w = panel.width - Pad * 2f;
+            GUI.Label(new Rect(x, panel.y + 7f, w, 18f), m.StageTitle, styles.Header);
 
+            float ratio = m.MaxHealth > 0f ? Mathf.Clamp01(m.Health / m.MaxHealth) : 0f;
+            Color health = ratio > 0.5f ? HealthHigh : ratio > 0.25f ? HealthMid : HealthLow;
+            var bar = new Rect(x, panel.y + 28f, w, 20f);
+            ImGuiDraw.Bar(bar, ratio, health, BarBack);
+            ImGuiDraw.ShadowLabel(new Rect(bar.x, bar.y + 3f, bar.width, 16f),
+                $"체력 {Mathf.CeilToInt(m.Health)} / {Mathf.CeilToInt(m.MaxHealth)}", styles.SmallCenter, Color.white);
+
+            GUI.Label(new Rect(x, panel.y + 54f, w, 18f),
+                ImGuiDraw.Colored($"고철 {m.Scrap}", ImGuiDraw.HintHex) + ImGuiDraw.Colored($"   처치 {m.Kills}", ImGuiDraw.MutedHex), styles.Small);
+        }
+
+        /// <summary>위 가운데: 목표(남은 시간 또는 보스)와 잡동사니 게이지. 판 아래 y를 돌려준다.</summary>
+        private static float DrawGoal(Rect area, HudViewModel m, ImGuiStyles styles, GUIStyle headerCenter)
+        {
+            const float width = 440f;
+            var panel = new Rect((area.width - width) * 0.5f, Margin, width, 66f);
+            ImGuiDraw.Panel(panel);
+            float x = panel.x + Pad;
+            float w = panel.width - Pad * 2f;
+
+            GUI.Label(new Rect(x, panel.y + 6f, w, 18f), m.GoalText, headerCenter);
+            ImGuiDraw.Bar(new Rect(x, panel.y + 25f, w, 8f), m.GoalProgress, GoalColor, BarBack);
+
+            var junk = new Rect(x, panel.y + 38f, w, 20f);
+            ImGuiDraw.Bar(junk, m.RewardProgress, JunkColor, BarBack);
+            string text = $"잡동사니 {m.Junk}/{m.JunkNeeded}";
+            if (m.PendingRewards > 0) text += $" · 보상 {m.PendingRewards}개 대기";
+            ImGuiDraw.ShadowLabel(new Rect(junk.x, junk.y + 3f, junk.width, 16f), text, styles.SmallCenter, Color.white);
+            return panel.yMax;
+        }
+
+        /// <summary>목표 판 아래: 보스 체력, 또는 엘리트 알림(R-36).</summary>
+        private static void DrawAlerts(Rect area, HudViewModel m, ImGuiStyles styles, GUIStyle headerCenter, float top)
+        {
+            const float width = 560f;
+            float x = (area.width - width) * 0.5f;
             if (m.BossActive)
             {
-                const float bossWidth = 560f;
-                var bossBar = new Rect((area.width - bossWidth) * 0.5f, 54f, bossWidth, 16f);
-                ImGuiDraw.Bar(bossBar, m.BossHealthRatio, BossColor, BarBack);
-                GUI.Label(new Rect(bossBar.x, bossBar.yMax + 2f, bossWidth, 20f), m.BossName, styles.Small);
+                var panel = new Rect(x, top + 6f, width, 40f);
+                ImGuiDraw.Panel(panel);
+                GUI.Label(new Rect(panel.x + Pad, panel.y + 4f, width - Pad * 2f, 16f),
+                    ImGuiDraw.Colored(m.BossName, ImGuiDraw.DrawbackHex), headerCenter);
+                ImGuiDraw.Bar(new Rect(panel.x + Pad, panel.y + 22f, width - Pad * 2f, 12f), m.BossHealthRatio, BossColor, BarBack);
             }
             else if (m.EliteAlive > 0)
             {
                 // R-36: 엘리트가 화면 밖에서 나와도 알 수 있게.
-                const float eliteWidth = 560f;
                 string elite = m.EliteAlive > 1 ? $"엘리트 로봇 {m.EliteAlive}마리!" : "엘리트 로봇이 나왔다!";
-                GUI.Label(new Rect((area.width - eliteWidth) * 0.5f, 54f, eliteWidth, 22f),
-                    ImGuiDraw.Colored(elite + " 잡으면 잡동사니가 쏟아진다", ImGuiDraw.HintHex), styles.SmallCenter);
-            }
-
-            // 아래: 총 3자루 상태
-            const float cardWidth = 250f;
-            const float cardHeight = 64f;
-            const float gap = 12f;
-            int count = m.Guns.Length;
-            float totalWidth = cardWidth * count + gap * Mathf.Max(0, count - 1);
-            float left = (area.width - totalWidth) * 0.5f;
-            float top = area.height - cardHeight - 12f;
-            for (int i = 0; i < count; i++)
-            {
-                GunHudViewModel gun = m.Guns[i];
-                var card = new Rect(left + i * (cardWidth + gap), top, cardWidth, cardHeight);
-                ImGuiDraw.Fill(card, PanelColor);
-                GUI.Label(new Rect(card.x + 8f, card.y + 4f, cardWidth - 16f, 20f), ImGuiDraw.Colored(gun.Name, gun.ColorHex), styles.Body);
-                GUI.Label(new Rect(card.x + 8f, card.y + 6f, cardWidth - 16f, 18f), ImGuiDraw.Colored("DPS " + Mathf.RoundToInt(gun.Dps), ImGuiDraw.MutedHex), styles.SmallRight);
-                ImGuiDraw.Bar(new Rect(card.x + 8f, card.y + 28f, cardWidth - 16f, 10f), gun.HeatRatio, gun.Overheated ? OverheatColor : HeatColor, BarBack);
-                GUI.Label(new Rect(card.x + 8f, card.y + 40f, cardWidth - 16f, 20f), StatusText(gun), styles.Small);
+                ImGuiDraw.ShadowLabel(new Rect(x, top + 6f, width, 18f), elite + " 잡으면 잡동사니가 쏟아진다", styles.SmallCenter,
+                    ImGuiDraw.Hex(ImGuiDraw.HintHex));
             }
         }
 
-        private static string StatusText(GunHudViewModel gun)
+        /// <summary>아래 가운데: 총마다 이름·상태 표, 칸으로 나눈 열 게이지, 강해지는 탄·고장 위험·DPS.</summary>
+        private static void DrawGuns(Rect area, HudViewModel m, ImGuiStyles styles, GUIStyle headerRight)
         {
-            if (gun.Jammed) return ImGuiDraw.Colored("고장! 잠깐 못 쏜다", ImGuiDraw.DrawbackHex);
-            if (gun.Overheated) return ImGuiDraw.Colored("과열! 식는 중", ImGuiDraw.DrawbackHex);
+            const float width = 230f;
+            const float height = 62f;
+            const float gap = 8f;
+            int count = m.Guns.Length;
+            float total = width * count + gap * Mathf.Max(0, count - 1);
+            float left = (area.width - total) * 0.5f;
+            float top = area.height - height - Margin;
+            bool blinkOn = Mathf.Repeat(Time.unscaledTime * 3f, 1f) < 0.6f;
+            for (int i = 0; i < count; i++)
+            {
+                GunHudViewModel gun = m.Guns[i];
+                var panel = new Rect(left + i * (width + gap), top, width, height);
+                ImGuiDraw.Panel(panel);
+                float x = panel.x + Pad;
+                float w = width - Pad * 2f;
 
-            string text = "열 " + Mathf.RoundToInt(gun.HeatRatio * 100f) + "%";
-            if (!string.IsNullOrEmpty(gun.BoostText)) text += " · " + ImGuiDraw.Colored(gun.BoostText, ImGuiDraw.BenefitHex);
-            if (gun.JamChance >= 0.01f) text += " · 고장 위험 " + Mathf.RoundToInt(gun.JamChance * 100f) + "%";
-            if (gun.Overloaded) text += " · " + ImGuiDraw.Colored("과적", ImGuiDraw.DrawbackHex);
+                GUI.Label(new Rect(x, panel.y + 6f, w, 18f), ImGuiDraw.Colored(gun.Name, gun.ColorHex), styles.Header);
+                string badge = Badge(gun, blinkOn);
+                if (badge.Length > 0) GUI.Label(new Rect(x, panel.y + 6f, w, 18f), badge, headerRight);
+
+                ImGuiDraw.SegmentBar(new Rect(x, panel.y + 25f, w, 12f), gun.HeatRatio, 10,
+                    gun.Overheated ? OverheatColor : HeatColor, BarBack);
+
+                GUI.Label(new Rect(x, panel.y + 40f, w, 18f), Detail(gun), styles.Small);
+                GUI.Label(new Rect(x, panel.y + 40f, w, 18f), ImGuiDraw.Colored("DPS " + Mathf.RoundToInt(gun.Dps), ImGuiDraw.MutedHex), styles.SmallRight);
+            }
+        }
+
+        /// <summary>이름 오른쪽 상태 표. 고장·과열은 깜빡이고, 과적은 그대로 띄운다.</summary>
+        private static string Badge(GunHudViewModel gun, bool blinkOn)
+        {
+            if (gun.Jammed) return blinkOn ? ImGuiDraw.Colored("고장!", ImGuiDraw.DrawbackHex) : string.Empty;
+            if (gun.Overheated) return blinkOn ? ImGuiDraw.Colored("과열!", ImGuiDraw.DrawbackHex) : string.Empty;
+            if (gun.Overloaded) return ImGuiDraw.Colored("과적", ImGuiDraw.HintHex);
+            return string.Empty;
+        }
+
+        /// <summary>게이지 아래 한 줄: 식는 중·고장 중 안내, 아니면 열 %와 강해지는 탄·고장 위험.</summary>
+        private static string Detail(GunHudViewModel gun)
+        {
+            if (gun.Jammed) return ImGuiDraw.Colored("잠깐 못 쏜다", ImGuiDraw.DrawbackHex);
+            if (gun.Overheated) return ImGuiDraw.Colored("식는 중", ImGuiDraw.DrawbackHex);
+
+            string text = ImGuiDraw.Colored("열 " + Mathf.RoundToInt(gun.HeatRatio * 100f) + "%", ImGuiDraw.MutedHex);
+            if (!string.IsNullOrEmpty(gun.BoostText)) text += " " + ImGuiDraw.Colored(gun.BoostText, ImGuiDraw.BenefitHex);
+            else if (gun.JamChance >= 0.01f) text += " " + ImGuiDraw.Colored("고장 " + Mathf.RoundToInt(gun.JamChance * 100f) + "%", ImGuiDraw.DrawbackHex);
             return text;
         }
     }
@@ -312,7 +386,6 @@ namespace TapedLoaded.Presentation.UI
         private const float ActionHeight = 40f;
 
         /// <summary>카드 위쪽의 희귀도 색 띠. 고르기 전에도 희귀도가 한눈에 보이게 한다.</summary>
-        private const float RarityStripHeight = 3f;
 
         private RewardViewModel _model;
         private IRewardListener _listener;
@@ -382,7 +455,7 @@ namespace TapedLoaded.Presentation.UI
 
                 if (GUI.Button(rect, GUIContent.none, styles.Tile)) _selected = i;
                 Color rarity = ImGuiDraw.Hex(ImGuiDraw.RarityHex(card.RarityRank));
-                ImGuiDraw.Fill(new Rect(rect.x, rect.y, rect.width, RarityStripHeight), rarity);
+                ImGuiDraw.RarityStrip(rect, rarity);
                 ImGuiDraw.PartCard(Inset(rect, CardPadding), card, styles, selected);
                 if (selected) ImGuiDraw.Outline(rect, rarity, 2f);
             }
@@ -508,7 +581,6 @@ namespace TapedLoaded.Presentation.UI
         private const float ScrollbarSpace = 16f;
         private const float CardPadding = 10f;
         private const float TileHeight = 130f;
-        private const float RarityStripHeight = 3f;
         private const float WheelSpeed = 20f;
         private const float ActionHeight = 40f;
 
@@ -764,7 +836,7 @@ namespace TapedLoaded.Presentation.UI
                 if (GUI.Button(rect, GUIContent.none, styles.Tile)) Select(m, b);
 
                 Color rarity = ImGuiDraw.Hex(ImGuiDraw.RarityHex(card.RarityRank));
-                ImGuiDraw.Fill(new Rect(rect.x, rect.y, rect.width, RarityStripHeight), rarity);
+                ImGuiDraw.RarityStrip(rect, rarity);
                 ImGuiDraw.PartCard(Inset(rect, CardPadding), card, styles, isSelected);
                 if (isSelected) ImGuiDraw.Outline(rect, rarity, 2f);
             }
@@ -818,7 +890,6 @@ namespace TapedLoaded.Presentation.UI
         private const float BuyHeight = 36f;
         private const float TileHeight = 140f;
         private const float ActionHeight = 40f;
-        private const float RarityStripHeight = 3f;
 
         private ShopViewModel _model;
         private IShopListener _listener;
@@ -895,7 +966,7 @@ namespace TapedLoaded.Presentation.UI
 
                     if (GUI.Button(rect, GUIContent.none, styles.Tile)) _selected = i;
                     Color rarity = ImGuiDraw.Hex(ImGuiDraw.RarityHex(item.Part.RarityRank));
-                    ImGuiDraw.Fill(new Rect(rect.x, rect.y, rect.width, RarityStripHeight), rarity);
+                    ImGuiDraw.RarityStrip(rect, rarity);
                     ImGuiDraw.PartCard(Inset(rect, CardPadding), item.Part, styles, isSelected);
                     if (isSelected) ImGuiDraw.Outline(rect, rarity, 2f);
 
@@ -988,7 +1059,6 @@ namespace TapedLoaded.Presentation.UI
         private const float MaxContentWidth = 1360f;
         private const float ColumnPadding = 12f;
         private const float ActionHeight = 40f;
-        private static readonly Color ColumnColor = new Color(0.12f, 0.115f, 0.105f, 0.97f);
 
         private GunInfoViewModel _model;
         private IGunInfoListener _listener;
@@ -1039,8 +1109,8 @@ namespace TapedLoaded.Presentation.UI
             for (int i = 0; i < count; i++)
             {
                 var column = new Rect(left + i * (columnWidth + Gap), y, columnWidth, Mathf.Max(80f, bottom - y));
-                ImGuiDraw.Fill(column, ColumnColor);
-                ImGuiDraw.Outline(column, ImGuiDraw.Hex(m.Guns[i].ColorHex), 1f);
+                ImGuiDraw.Panel(column);
+                ImGuiDraw.Outline(column, ImGuiDraw.Hex(m.Guns[i].ColorHex), PixelFrames.Pixel);
                 _scrolls[i] = DrawGun(Inset(column, ColumnPadding), m.Guns[i], _scrolls[i], styles);
             }
 

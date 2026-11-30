@@ -79,6 +79,23 @@ namespace TapedLoaded.Tests
             Assert.AreEqual(40f, Width(first), 0.5f, "퍼짐 폭은 그대로");
         }
 
+        [Test]
+        public void GunMount_RemembersWhereItLastAimed()
+        {
+            // 화면이 총을 겨누는 쪽으로 돌려 그릴 수 있게, 쏠 때마다 방향을 남긴다. 쏘기 전에는 몸 바깥쪽을 본다.
+            Loadout loadout = TestData.Loadout(_gunRules, TestData.Gun(damage: 1f, fireRate: 20f, speed: 1f));
+            var world = new CombatWorld(TestData.Setup(loadout), new SplitMix64Random(1));
+            GunMount mount = world.Guns[0];
+            Assert.AreEqual(1f, Vec2.Dot(mount.Aim, mount.Offset.Normalized), 1e-4f, "쏘기 전: 몸 바깥쪽");
+
+            Vec2 origin = world.Player.Position + mount.Offset;
+            world.SpawnEnemy(TestData.Enemy(health: 1000000f), origin + new Vec2(-6f, 0f));
+            TestData.StepUntil(world, () => world.Projectiles.Count >= 1);
+
+            Assert.AreEqual(-1f, mount.Aim.X, 1e-3f, "왼쪽 적을 겨눈다");
+            Assert.AreEqual(1f, mount.Aim.Magnitude, 1e-4f);
+        }
+
         private static float[] VolleyAngles(CombatWorld world, int start)
         {
             var angles = new float[4];

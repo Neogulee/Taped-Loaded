@@ -38,8 +38,12 @@ namespace TapedLoaded.Presentation.Rendering
         /// <summary>잡동사니 도형(0.18)은 그림으로는 안 보일 만큼 작아서 그림일 때만 따로 키운다. 그림은 16px 칸이라 1유닛 ≈ 27px로 다른 그림과 비슷하다.</summary>
         private const float PickupArtSize = 0.6f;
 
-        /// <summary>총 그림의 기본 크기. 도형(0.3)으로는 총 모양이 안 읽힌다. 부품 수에 따라 커지는 것은 도형과 같다.</summary>
-        private const float GunArtSize = 0.65f;
+        /// <summary>주인공 그림을 못 찾을 때 쓰는 도트 밀도(1유닛당 픽셀). 주인공은 30px를 지름 1유닛에 그린다.</summary>
+        private const float DefaultPixelsPerUnit = 30f;
+
+        /// <summary>총의 그리는 순서. 몸 아래쪽에 달린 총은 주인공(20) 앞에, 위쪽 총은 뒤에 그린다.</summary>
+        private const int GunBackOrder = 19;
+        private const int GunFrontOrder = 21;
 
         /// <summary>바닥 그림 한 장이 덮는 유닛 수(48px = 2유닛, 그림 기준 1유닛 = 24px).</summary>
         private const float FloorTileUnits = 2f;
@@ -94,6 +98,7 @@ namespace TapedLoaded.Presentation.Rendering
         private float _hurtFlash;
         private SpriteFactory _shapes;
         private ArtLibrary _art;
+        private GunSkins _gunSkins;
 
         /// <summary>art가 null이거나 그림이 없는 개체는 도형으로 그린다.</summary>
         public void Initialize(Camera targetCamera, SpriteFactory sprites, ArtLibrary art = null)
@@ -101,6 +106,7 @@ namespace TapedLoaded.Presentation.Rendering
             _camera = targetCamera;
             _shapes = sprites;
             _art = art;
+            _gunSkins = art != null ? new GunSkins(art.TextureOf("gun")) : null;
             Material material = SpriteMaterials.CreateUnlit();
             Transform root = transform;
 
@@ -431,27 +437,58 @@ namespace TapedLoaded.Presentation.Rendering
         private void DrawGuns()
         {
             _guns.Begin();
-            Sprite art = ArtFor("gun");
+            Sprite baseArt = ArtFor("gun");
             IReadOnlyList<GunMount> mounts = _world.Guns;
-            Vec2 center = _world.Player.Position;
+            PlayerAvatar player = _world.Player;
+            float pixelsPerUnit = PlayerPixelsPerUnit(player);
             for (int i = 0; i < mounts.Count; i++)
             {
                 GunMount mount = mounts[i];
-                // 총 그림은 밝은 회색이라 도형처럼 총 색을 곱하면 세 자루가 구별된다.
-                Color color = ColorOf(mount.Gun.Definition.ColorHex);
+                Vec2 at = player.Position + mount.Offset;
+                SpriteRenderer sprite = _guns.Next();
+                Sprite skin = baseArt != null && _gunSkins != null ? _gunSkins.Get(mount.Gun.Definition.ColorHex) : null;
+
+                // 열과 고장은 색을 곱해서 보인다. 그림이면 흰색(제 색)에서, 도형이면 총 색에서 시작한다.
+                Color color = skin != null ? Color.white : ColorOf(mount.Gun.Definition.ColorHex);
                 if (mount.IsOverheated) color = Color.Lerp(color, HotColor, 0.75f);
                 else color = Color.Lerp(color, HotColor, Mathf.Clamp01(mount.HeatRatio) * 0.5f);
                 if (mount.IsJammed && Mathf.Repeat(Time.time * 8f, 1f) < 0.5f) color = JamColor;
 
-                // 부품을 많이 붙일수록 총이 커 보인다. 덕지덕지 붙은 느낌.
-                float size = (art != null ? GunArtSize : GunSize) * (1f + 0.08f * Mathf.Min(mount.Gun.Parts.Count, 10));
-                SpriteRenderer sprite = _guns.Next();
-                sprite.sprite = art != null ? art : _shapes.Square;
-                sprite.flipX = art != null && mount.Offset.X < 0f;
-                Place(sprite, center + mount.Offset, size, color);
+                if (skin == null)
+                {
+                    // 그림이 없으면 예전 도형: 부품을 많이 붙일수록 커 보인다.
+                    sprite.sprite = baseArt != null ? baseArt : _shapes.Square;
+                    sprite.flipX = false;
+                    sprite.sortingOrder = GunBackOrder;
+                    sprite.transform.rotation = Quaternion.identity;
+                    Place(sprite, at, GunSize * (1f + 0.08f * Mathf.Min(mount.Gun.Parts.Count, 10)), color);
+                    continue;
+                }
+
+                // 주인공과 같은 도트 크기로 그리고, 손잡이를 축으로 마지막에 겨눈 쪽으로 돌린다.
+                // 왼쪽을 겨누면 위아래를 뒤집어 총이 거꾸로 서지 않게 한다.
+                float size = skin.texture.width / pixelsPerUnit;
+                Vec2 aim = mount.Aim;
+                sprite.sprite = skin;
+                sprite.flipX = false;
+                sprite.color = color;
+                sprite.sortingOrder = mount.Offset.Y < 0f ? GunFrontOrder : GunBackOrder;
+                Transform t = sprite.transform;
+                t.position = new Vector3(at.X, at.Y, 0f);
+                t.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(aim.Y, aim.X) * Mathf.Rad2Deg);
+                t.localScale = new Vector3(size, aim.X < 0f ? -size : size, 1f);
             }
 
             _guns.End();
+        }
+
+        /// <summary>주인공 그림의 도트 밀도(1유닛당 픽셀). 총을 같은 도트 크기로 그리려고 쓴다.</summary>
+        private float PlayerPixelsPerUnit(PlayerAvatar player)
+        {
+            Sprite art = ArtFor("player");
+            float diameter = player.Radius * 2f * ArtScale;
+            if (art == null || art.texture == null || diameter <= 0f) return DefaultPixelsPerUnit;
+            return Mathf.Max(art.texture.width, art.texture.height) / diameter;
         }
 
         private void DrawProjectiles()

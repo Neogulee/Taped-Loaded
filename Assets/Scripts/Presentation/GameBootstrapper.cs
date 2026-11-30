@@ -20,7 +20,7 @@ namespace TapedLoaded.Presentation
         [SerializeField, Tooltip("0이면 실행할 때마다 다른 시드를 쓴다. 같은 판을 다시 보고 싶으면 숫자를 넣는다.")]
         private long seed;
 
-        [SerializeField, Tooltip("한글이 네모로 보이면 한글 폰트(.ttf/.otf)를 넣어 주세요.")]
+        [SerializeField, Tooltip("픽셀 글꼴(Resources/Fonts/Galmuri11)을 못 찾을 때만 쓴다. 한글이 네모로 보이면 한글 폰트(.ttf/.otf)를 넣어 주세요.")]
         private Font uiFont;
 
         [SerializeField, Range(0.5f, 2f), Tooltip("UI 크기 배율.")]
