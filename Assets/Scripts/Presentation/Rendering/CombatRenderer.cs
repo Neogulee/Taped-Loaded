@@ -11,22 +11,27 @@ namespace TapedLoaded.Presentation.Rendering
     /// <summary>
     /// 전투 세계를 읽어서 그린다(ICombatView). 세계를 바꾸지 않으며, 연출은 세계가 남긴 이벤트로만 만든다.
     /// 개체와 렌더러를 1:1로 묶지 않고 매 프레임 순서대로 풀에서 꺼내 쓴다. 개체마다 남는 화면 상태가 없어서 단순하다.
+    ///
+    /// 도트 규칙(플레이테스트 6차): 그림은 늘이거나 줄이지 않고 1유닛 = 32px(WorldPixelsPerUnit) 그대로 그리고,
+    /// 자리는 그 32분의 1 격자에 맞춘다(카메라도). 그래서 모든 그림·탄·파편의 도트 크기가 같고 움직여도 도트가 떨리지 않는다.
+    /// 판정 크기는 그림과 따로다. 그림이 없을 때만 예전처럼 판정 원 크기의 도형으로 그린다.
     /// </summary>
     public sealed class CombatRenderer : MonoBehaviour, ICombatView
     {
+        private const float WorldPixelsPerUnit = 32f;
+        private const float Px = 1f / WorldPixelsPerUnit;
+
         private const int MaxEffects = 240;
+        private const int MaxParticles = 480;
         private const float GunSize = 0.3f;
         private const float PickupSize = 0.18f;
-        private const float ChainWidth = 0.07f;
+        private const float ChainWidth = 2f * Px;
         private const float WallThickness = 2.5f;
-        private const float EdgeThickness = 0.1f;
+        private const float EdgeThickness = 3f * Px;
 
         /// <summary>카메라가 벽 너머로 보여 줄 수 있는 최대 거리. 벽 두께보다 작아서 벽 바깥 빈 곳은 안 보인다.</summary>
         private const float CameraWallMargin = 1.5f;
-        private const float TelegraphWidth = 0.12f;
-
-        /// <summary>그림은 가장자리가 비어 있고 원보다 덜 차서, 몸 지름보다 조금 크게 그린다. 판정은 그대로다.</summary>
-        private const float ArtScale = 1.25f;
+        private const float TelegraphWidth = 4f * Px;
 
         // 발밑 그림자(R-37): 진하기와 떠 있는 적.
         private const float ShadowAlpha = 0.3f;
@@ -35,18 +40,30 @@ namespace TapedLoaded.Presentation.Rendering
         private const float FlyingLift = 0.35f; // 그림 크기에 곱한다
         private static readonly HashSet<string> FlyingIds = new HashSet<string> { "drone" };
 
-        /// <summary>잡동사니 도형(0.18)은 그림으로는 안 보일 만큼 작아서 그림일 때만 따로 키운다. 그림은 16px 칸이라 1유닛 ≈ 27px로 다른 그림과 비슷하다.</summary>
-        private const float PickupArtSize = 0.6f;
-
-        /// <summary>주인공 그림을 못 찾을 때 쓰는 도트 밀도(1유닛당 픽셀). 주인공은 30px를 지름 1유닛에 그린다.</summary>
-        private const float DefaultPixelsPerUnit = 30f;
-
         /// <summary>총의 그리는 순서. 몸 아래쪽에 달린 총은 주인공(20) 앞에, 위쪽 총은 뒤에 그린다.</summary>
         private const int GunBackOrder = 19;
         private const int GunFrontOrder = 21;
 
-        /// <summary>바닥 그림 한 장이 덮는 유닛 수(48px = 2유닛, 그림 기준 1유닛 = 24px).</summary>
-        private const float FloorTileUnits = 2f;
+        /// <summary>바닥·벽 그림 한 장이 덮는 유닛 수(64px = 2유닛).</summary>
+        private const float TileUnits = 2f;
+
+        /// <summary>총구: 손잡이(총 그림 기준점)에서 겨눈 쪽으로 이만큼(총열 끝).</summary>
+        private const float MuzzleReach = 11f * Px;
+
+        // 움직임(도트 단위로 끊는다). 걸으면 통통 튀고, 적은 제자리에서 들썩이고, 나는 적은 오르내린다.
+        private const float WalkSpeedThreshold = 0.6f;
+        private const float WalkCyclesPerSecond = 4.5f;
+        private const float EnemyBobRate = 3f;
+        private const float BossBobRate = 1.5f;
+
+        // 화면 흔들림. 세기는 유닛, 시간은 초.
+        private const float HurtShake = 0.18f;
+        private const float BossKillShake = 0.35f;
+        private const float BigExplosionShake = 0.08f;
+        private const float ShakeSeconds = 0.22f;
+
+        private const float VignetteAlpha = 0.42f;
+        private const float DecalsPerSquareUnit = 0.07f;
 
         private static readonly Color PlayerColor = new Color(0.95f, 0.93f, 0.88f);
         private static readonly Color HurtColor = new Color(1f, 0.35f, 0.3f);
@@ -62,26 +79,41 @@ namespace TapedLoaded.Presentation.Rendering
         private static readonly Color EnemyShotColor = new Color(0.86f, 0.72f, 1f);
         private static readonly Color TelegraphColor = new Color(1f, 0.3f, 0.25f, 0.85f);
         private static readonly Color WallBounceColor = new Color(1f, 1f, 1f, 0.6f);
+        private static readonly Color MuzzleColor = new Color(1f, 0.95f, 0.7f);
+        private static readonly Color SparkleColor = new Color(1f, 0.93f, 0.5f);
+
+        /// <summary>처치 파편 색(ENDESGA 32): 쇠붙이 회색 둘, 짙은 남색, 불똥 주황.</summary>
+        private static readonly Color[] DebrisColors =
+        {
+            new Color32(0x8b, 0x9b, 0xb4, 255),
+            new Color32(0xc0, 0xcb, 0xdc, 255),
+            new Color32(0x3a, 0x44, 0x66, 255),
+            new Color32(0xf7, 0x76, 0x22, 255),
+        };
 
         /// <summary>엘리트 표시(R-36): 금빛 고리와 머리 위 체력 막대.</summary>
         private static readonly Color EliteColor = new Color(1f, 0.8f, 0.25f, 0.95f);
         private static readonly Color EliteBarBack = new Color(0f, 0f, 0f, 0.6f);
-        private const float EliteBarHeight = 0.14f;
+        private const float EliteBarHeight = 4f * Px;
 
-        private readonly List<TransientEffect> _effects = new List<TransientEffect>(MaxEffects);
-        private readonly Dictionary<string, Color> _colors = new Dictionary<string, Color>();
-
-        private Camera _camera;
         // 화염 방사(R-39) 불길 색: 갓 나온 속불 → 주황 → 사라지는 붉은 끝.
         private static readonly Color FlameCoreColor = new Color(1f, 0.93f, 0.55f);
         private static readonly Color FlameMidColor = new Color(1f, 0.55f, 0.15f);
         private static readonly Color FlameTailColor = new Color(0.75f, 0.18f, 0.08f);
         private const float FlameGunTint = 0.2f;
 
+        private readonly List<TransientEffect> _effects = new List<TransientEffect>(MaxEffects);
+        private readonly List<Particle> _particles = new List<Particle>(MaxParticles);
+        private readonly Dictionary<string, Color> _colors = new Dictionary<string, Color>();
+
+        private Camera _camera;
         private CombatWorld _world;
         private SpriteRenderer _floor;
+        private SpriteRenderer _wallShadow;
+        private SpriteRenderer _vignette;
         private readonly SpriteRenderer[] _walls = new SpriteRenderer[4];
         private readonly SpriteRenderer[] _edges = new SpriteRenderer[4];
+        private SpritePool _decals;
         private SpritePool _shadows;
         private SpriteRenderer _player;
         private SpritePool _pickups;
@@ -90,15 +122,26 @@ namespace TapedLoaded.Presentation.Rendering
         private SpritePool _projectiles;
         private SpritePool _rings;
         private SpritePool _lines;
+        private SpritePool _sparks;
         private SpritePool _enemyShots;
         private SpritePool _telegraphLines;
         private SpritePool _telegraphRings;
         private SpritePool _eliteRings;
         private SpritePool _eliteBars;
+        private Sprite _wallTile;
         private float _hurtFlash;
         private SpriteFactory _shapes;
         private ArtLibrary _art;
         private GunSkins _gunSkins;
+
+        // 카메라: 따라가는 자리(부드럽게)와 흔들림을 따로 두고, 그린 자리는 도트 격자에 맞춘다.
+        private Vector2 _cameraFocus;
+        private float _shakeTime;
+        private float _shakeStrength;
+
+        // 주인공 걸음.
+        private Vector2 _lastPlayerPosition;
+        private float _walkPhase;
 
         /// <summary>art가 null이거나 그림이 없는 개체는 도형으로 그린다.</summary>
         public void Initialize(Camera targetCamera, SpriteFactory sprites, ArtLibrary art = null)
@@ -110,15 +153,19 @@ namespace TapedLoaded.Presentation.Rendering
             Material material = SpriteMaterials.CreateUnlit();
             Transform root = transform;
 
-            // 바닥 그림도 밝은 회색이라 도형 바둑판처럼 방 색을 곱해서 칠한다.
-            Sprite floorArt = art != null ? art.GetTile("floor", FloorTileUnits) : null;
+            // 바닥·벽 그림은 밝은 회색이라 도형 바둑판처럼 방 색을 곱해서 칠한다.
+            Sprite floorArt = art != null ? art.GetTile("floor", TileUnits) : null;
+            _wallTile = art != null ? art.GetTile("wall", TileUnits) : null;
             _floor = CreateSingle(root, "Floor", floorArt != null ? floorArt : sprites.Floor, material, -100);
             _floor.drawMode = SpriteDrawMode.Tiled;
             _floor.size = new Vector2(80f, 80f);
+            _decals = new SpritePool(root, "Decals", sprites.Square, material, -98);
+            _wallShadow = CreateSingle(root, "WallShadow", sprites.Square, material, -97);
             for (int i = 0; i < 4; i++)
             {
-                _walls[i] = CreateSingle(root, "Wall" + i, sprites.Square, material, -99);
-                _edges[i] = CreateSingle(root, "Edge" + i, sprites.Square, material, -98);
+                _walls[i] = CreateSingle(root, "Wall" + i, _wallTile != null ? _wallTile : sprites.Square, material, -96);
+                if (_wallTile != null) _walls[i].drawMode = SpriteDrawMode.Tiled;
+                _edges[i] = CreateSingle(root, "Edge" + i, sprites.Square, material, -95);
             }
 
             _telegraphRings = new SpritePool(root, "TelegraphRings", sprites.Ring, material, 5);
@@ -129,13 +176,14 @@ namespace TapedLoaded.Presentation.Rendering
             _enemies = new SpritePool(root, "Enemies", sprites.Circle, material, 10);
             _eliteRings = new SpritePool(root, "EliteRings", sprites.Ring, material, 11);
             _eliteBars = new SpritePool(root, "EliteBars", sprites.Square, material, 12);
-            // 총은 몸에서 0.55유닛, 그림은 0.65유닛이라 몸을 덮는다. 주인공이 보이게 총을 뒤에 그린다.
-            _guns = new SpritePool(root, "Guns", sprites.Square, material, 19);
+            _guns = new SpritePool(root, "Guns", sprites.Square, material, GunBackOrder);
             _player = CreateSingle(root, "Player", sprites.Circle, material, 20);
             _projectiles = new SpritePool(root, "Projectiles", sprites.Circle, material, 30);
             _enemyShots = new SpritePool(root, "EnemyShots", sprites.Circle, material, 31);
             _rings = new SpritePool(root, "Rings", sprites.Ring, material, 40);
             _lines = new SpritePool(root, "Lines", sprites.Square, material, 41);
+            _sparks = new SpritePool(root, "Sparks", sprites.Pixel, material, 42);
+            _vignette = CreateSingle(root, "Vignette", sprites.Vignette, material, 90);
 
             gameObject.SetActive(false);
         }
@@ -144,19 +192,20 @@ namespace TapedLoaded.Presentation.Rendering
         {
             _world = world;
             _effects.Clear();
+            _particles.Clear();
             _hurtFlash = 0f;
+            _shakeTime = 0f;
+            _walkPhase = 0f;
             gameObject.SetActive(true);
             if (world == null) return;
 
             LayOutArena(world.Arena, ColorOf(world.FloorColorHex));
-            if (_camera != null)
-            {
-                Vector2 p = CameraTarget();
-                _camera.transform.position = new Vector3(p.x, p.y, _camera.transform.position.z);
-            }
+            _lastPlayerPosition = ToVector2(world.Player.Position);
+            _cameraFocus = CameraTarget();
+            ApplyCamera();
         }
 
-        /// <summary>바닥을 방 크기로 깔고 방 색을 칠한 뒤, 둘레에 벽과 테두리를 세운다(R-29).</summary>
+        /// <summary>바닥을 방 크기로 깔고 방 색을 칠한 뒤, 바닥 장식을 흩뿌리고 둘레에 벽과 테두리를 세운다(R-29).</summary>
         private void LayOutArena(ArenaBounds arena, Color floorColor)
         {
             float w = arena.HalfWidth;
@@ -165,15 +214,20 @@ namespace TapedLoaded.Presentation.Rendering
             _floor.transform.localScale = Vector3.one;
             _floor.size = new Vector2(w * 2f, h * 2f);
             _floor.color = floorColor;
+            ScatterDecals(arena, floorColor);
 
-            Color wall = Color.Lerp(floorColor, Color.black, 0.55f);
+            // 벽 그림은 제 명암이 있어서 도형 벽보다 덜 어둡게 곱한다.
+            Color wall = Color.Lerp(floorColor, Color.black, _wallTile != null ? 0.35f : 0.55f);
             Color edge = Color.Lerp(floorColor, Color.white, 0.3f);
             float t = WallThickness;
             float outerW = w * 2f + t * 2f;
-            PlaceRect(_walls[0], new Vector2(0f, h + t * 0.5f), new Vector2(outerW, t), wall);
-            PlaceRect(_walls[1], new Vector2(0f, -h - t * 0.5f), new Vector2(outerW, t), wall);
-            PlaceRect(_walls[2], new Vector2(w + t * 0.5f, 0f), new Vector2(t, h * 2f), wall);
-            PlaceRect(_walls[3], new Vector2(-w - t * 0.5f, 0f), new Vector2(t, h * 2f), wall);
+            PlaceWall(_walls[0], new Vector2(0f, h + t * 0.5f), new Vector2(outerW, t), wall);
+            PlaceWall(_walls[1], new Vector2(0f, -h - t * 0.5f), new Vector2(outerW, t), wall);
+            PlaceWall(_walls[2], new Vector2(w + t * 0.5f, 0f), new Vector2(t, h * 2f), wall);
+            PlaceWall(_walls[3], new Vector2(-w - t * 0.5f, 0f), new Vector2(t, h * 2f), wall);
+
+            // 위쪽 벽이 바닥에 드리운 그림자(빛이 위에서 온다고 친다). 벽이 서 있어 보인다.
+            PlaceRect(_wallShadow, new Vector2(0f, h - 6f * Px), new Vector2(w * 2f, 12f * Px), new Color(0f, 0f, 0f, 0.22f));
 
             float e = EdgeThickness;
             PlaceRect(_edges[0], new Vector2(0f, h + e * 0.5f), new Vector2(w * 2f + e * 2f, e), edge);
@@ -182,10 +236,39 @@ namespace TapedLoaded.Presentation.Rendering
             PlaceRect(_edges[3], new Vector2(-w - e * 0.5f, 0f), new Vector2(e, h * 2f), edge);
         }
 
+        /// <summary>
+        /// 바닥 장식(기름 얼룩, 흩어진 나사)을 방 넓이에 맞춰 흩뿌린다. 방 크기와 색으로 정한 시드라 같은 방은 늘 같은 자리다.
+        /// 한 번 깔면 방을 나갈 때까지 그대로다. 그림이 없으면 깔지 않는다.
+        /// </summary>
+        private void ScatterDecals(ArenaBounds arena, Color floorColor)
+        {
+            _decals.Begin();
+            if (_art != null && _art.GetLook("decal", 0) != null)
+            {
+                float w = arena.HalfWidth - 0.6f;
+                float h = arena.HalfHeight - 0.6f;
+                int seed = Mathf.RoundToInt(arena.HalfWidth * 131f + arena.HalfHeight * 17f + floorColor.r * 977f + floorColor.g * 389f);
+                var random = new System.Random(seed);
+                int count = Mathf.RoundToInt(4f * w * h * DecalsPerSquareUnit);
+                Color tint = Color.Lerp(Color.white, floorColor, 0.3f);
+                tint.a = 0.85f;
+                for (int i = 0; i < count && w > 0f && h > 0f; i++)
+                {
+                    Sprite look = _art.GetLook("decal", random.Next());
+                    if (look == null) break;
+                    var at = new Vector2((float)(random.NextDouble() * 2.0 - 1.0) * w, (float)(random.NextDouble() * 2.0 - 1.0) * h);
+                    PlaceArt(_decals.Next(), look, at, tint, random.Next(2) == 0);
+                }
+            }
+
+            _decals.End();
+        }
+
         public void Unbind()
         {
             _world = null;
             _effects.Clear();
+            _particles.Clear();
             gameObject.SetActive(false);
         }
 
@@ -198,20 +281,34 @@ namespace TapedLoaded.Presentation.Rendering
                 CombatEvent e = events[i];
                 switch (e.Type)
                 {
+                    case CombatEventType.Hit:
+                        SpawnSparks(e.Position, HitSparkColor(e.GunIndex), 3, 4f, 0.16f, 1);
+                        break;
+                    case CombatEventType.GunFired:
+                        MuzzleFlash(e.GunIndex);
+                        break;
                     case CombatEventType.Explosion:
                         AddRing(e.Position, e.Value * 2f, ExplosionColor, 0.25f);
+                        SpawnSparks(e.Position, ExplosionColor, 10, 6f * Mathf.Max(0.5f, e.Value), 0.3f, 2);
+                        if (e.Value > 1f) Shake(BigExplosionShake);
                         break;
                     case CombatEventType.ChainArc:
                         AddLine(e.Position, e.Position2, ChainColor, 0.12f);
                         break;
                     case CombatEventType.CriticalHit:
                         AddRing(e.Position, 0.9f, CriticalColor, 0.15f);
+                        SpawnSparks(e.Position, CriticalColor, 6, 6f, 0.22f, 2);
                         break;
                     case CombatEventType.EnemyKilled:
                         AddRing(e.Position, 0.6f, KillColor, 0.18f);
+                        // 값은 떨어뜨린 잡동사니 양이다. 보스(40)는 크게 터진다.
+                        bool boss = e.Value >= 20f;
+                        SpawnDebris(e.Position, boss ? 36 : 8, boss ? 7f : 4f);
+                        if (boss) Shake(BossKillShake);
                         break;
                     case CombatEventType.PlayerHurt:
                         _hurtFlash = 0.25f;
+                        Shake(HurtShake);
                         break;
                     case CombatEventType.GunOverheated:
                         AddRing(e.Position, 1.0f, HotColor, 0.35f);
@@ -225,6 +322,9 @@ namespace TapedLoaded.Presentation.Rendering
                     case CombatEventType.EliteSpawned:
                         AddRing(e.Position, 3.5f, EliteColor, 0.6f);
                         break;
+                    case CombatEventType.JunkCollected:
+                        SpawnSparks(e.Position, SparkleColor, 2, 2f, 0.25f, 1);
+                        break;
                 }
             }
         }
@@ -236,7 +336,7 @@ namespace TapedLoaded.Presentation.Rendering
             float deltaTime = Time.deltaTime;
             FollowPlayer(deltaTime);
             _shadows.Begin();
-            DrawPickups();
+            DrawPickups(deltaTime);
             DrawTelegraphs();
             DrawEnemies();
             DrawPlayer(deltaTime);
@@ -245,15 +345,38 @@ namespace TapedLoaded.Presentation.Rendering
             DrawProjectiles();
             DrawEnemyShots();
             DrawEffects(deltaTime);
+            DrawParticles(deltaTime);
+            DrawVignette();
         }
 
         private void FollowPlayer(float deltaTime)
         {
             if (_camera == null) return;
-            Vector2 target = CameraTarget();
+            _cameraFocus = Vector2.Lerp(_cameraFocus, CameraTarget(), 1f - Mathf.Exp(-10f * deltaTime));
+            if (_shakeTime > 0f) _shakeTime -= deltaTime;
+            ApplyCamera();
+        }
+
+        /// <summary>따라가는 자리에 흔들림을 더하고 도트 격자에 맞춰 카메라를 놓는다.</summary>
+        private void ApplyCamera()
+        {
+            if (_camera == null) return;
+            Vector2 p = _cameraFocus;
+            if (_shakeTime > 0f)
+            {
+                float fade = Mathf.Clamp01(_shakeTime / ShakeSeconds);
+                p += Random.insideUnitCircle * (_shakeStrength * fade);
+            }
+
             Vector3 current = _camera.transform.position;
-            var goal = new Vector3(target.x, target.y, current.z);
-            _camera.transform.position = Vector3.Lerp(current, goal, 1f - Mathf.Exp(-10f * deltaTime));
+            _camera.transform.position = new Vector3(SnapCoord(p.x), SnapCoord(p.y), current.z);
+        }
+
+        private void Shake(float strength)
+        {
+            if (_shakeTime > 0f && _shakeStrength > strength) return;
+            _shakeStrength = strength;
+            _shakeTime = ShakeSeconds;
         }
 
         /// <summary>플레이어를 따라가되 벽 너머는 조금만 보이게 한다. 방이 화면보다 작은 축은 가운데에 둔다.</summary>
@@ -276,7 +399,7 @@ namespace TapedLoaded.Presentation.Rendering
             return limit <= 0f ? 0f : Mathf.Clamp(value, -limit, limit);
         }
 
-        private void DrawPickups()
+        private void DrawPickups(float deltaTime)
         {
             _pickups.Begin();
             IReadOnlyList<Pickup> pickups = _world.Pickups;
@@ -286,11 +409,26 @@ namespace TapedLoaded.Presentation.Rendering
                 if (!pickup.IsAlive) continue;
                 // 주울 것은 끌려오며 움직이고 풀에서 다시 쓰인다. 위치 대신 객체마다 고정인 해시로 골라야 모습이 안 바뀐다.
                 Sprite art = _art != null ? _art.GetLook("junk", RuntimeHelpers.GetHashCode(pickup)) : null;
-                float size = (art != null ? PickupArtSize : PickupSize) * (pickup.Value > 3 ? 1.6f : 1f);
-                DrawShadow(art, pickup.Position, size, false, 0f, PickupShadowAlpha);
-                SpriteRenderer sprite = _pickups.Next();
-                sprite.sprite = art != null ? art : _shapes.Square;
-                Place(sprite, pickup.Position, size, art != null ? Color.white : PickupColor);
+                bool rich = pickup.Value > 3;
+                if (art == null)
+                {
+                    float size = PickupSize * (rich ? 1.6f : 1f);
+                    DrawShadow(null, pickup.Position, size, false, 0f, PickupShadowAlpha);
+                    SpriteRenderer shape = _pickups.Next();
+                    shape.sprite = _shapes.Square;
+                    shape.flipX = false;
+                    Place(shape, pickup.Position, size, PickupColor);
+                    continue;
+                }
+
+                // 그림은 도트 크기를 지키려고 늘이지 않는다. 값이 큰 것은 대신 반짝인다.
+                DrawShadow(art, pickup.Position, ArtSize(art), false, 0f, PickupShadowAlpha);
+                PlaceArt(_pickups.Next(), art, ToVector2(pickup.Position), Color.white, false);
+                if (rich && Random.value < deltaTime * 4f)
+                {
+                    Vec2 at = pickup.Position + new Vec2(Random.Range(-0.2f, 0.2f), Random.Range(-0.1f, 0.25f));
+                    SpawnSparks(at, SparkleColor, 1, 0.6f, 0.35f, 1);
+                }
             }
 
             _pickups.End();
@@ -311,32 +449,57 @@ namespace TapedLoaded.Presentation.Rendering
                 // 그림은 제 색을 지니므로 흰색(곱해도 그대로)에서 시작해 아래 상태 색만 얹는다.
                 Sprite art = ArtFor(enemy.Definition.Id);
                 Color color = art != null ? Color.white : ColorOf(enemy.Definition.ColorHex);
-                float size = enemy.Radius * 2f * (art != null ? ArtScale : 1f);
+                float size = art != null ? ArtSize(art) : enemy.Radius * 2f;
+                Vector2 at = ToVector2(enemy.Position);
+                bool flying = FlyingIds.Contains(enemy.Definition.Id);
+
+                // 제자리 들썩임: 객체마다 다른 박자로 1도트(보스 2도트). 나는 적은 부드럽게 오르내린다.
+                float phase = (RuntimeHelpers.GetHashCode(enemy) & 1023) / 1023f;
+                float lift;
+                if (flying) lift = Mathf.Round(Mathf.Sin((Time.time * EnemyBobRate + phase) * Mathf.PI * 2f) * 1.5f) * Px;
+                else if (enemy.Definition.IsBoss) lift = (Mathf.FloorToInt((Time.time * BossBobRate + phase) * 2f) % 2) * 2f * Px;
+                else lift = (Mathf.FloorToInt((Time.time * EnemyBobRate + phase) * 2f) % 2) * Px;
+
                 if (enemy.TelegraphKind != TelegraphKind.None)
                 {
-                    // 예고 중에는 붉게 달아오르며 부풀었다 줄었다 한다.
+                    // 예고 중에는 붉게 달아오르며 좌우로 1도트씩 떤다(그림은 키우지 않는다).
                     float pulse = Mathf.PingPong(Time.time * 10f, 1f);
                     color = Color.Lerp(color, TelegraphColor, 0.35f + 0.4f * enemy.Telegraph * pulse);
-                    size *= 1f + 0.12f * enemy.Telegraph;
+                    if (art == null) size *= 1f + 0.12f * enemy.Telegraph;
+                    else if (enemy.Telegraph > 0.3f) at.x += (Mathf.FloorToInt(Time.time * 24f) % 2 == 0 ? 1f : -1f) * Px;
                 }
 
                 if (enemy.SlowTimer > 0f) color = Color.Lerp(color, SlowTint, 0.4f);
                 if (enemy.IsBurning) color = Color.Lerp(color, BurnTint, 0.35f + 0.25f * Mathf.PingPong(Time.time * 6f, 1f));
+
+                Sprite drawn = art;
                 if (enemy.HitFlashTimer > 0f)
                 {
-                    // 곱하는 색으로는 그림을 하얗게 만들 수 없어서, 그림은 맞으면 살짝 부푼다.
-                    if (art != null) size *= 1.1f;
-                    else color = Color.Lerp(color, Color.white, 0.75f);
+                    // 맞은 순간: 그림은 흰 실루엣으로 바꾼다. 도형은 흰색 쪽으로 밝힌다.
+                    Sprite flash = art != null && _art != null ? _art.FlashOf(art) : null;
+                    if (flash != null)
+                    {
+                        drawn = flash;
+                        color = Color.white;
+                    }
+                    else if (art == null) color = Color.Lerp(color, Color.white, 0.75f);
                 }
 
                 // 그림은 오른쪽이나 앞을 보게 그렸다. 주인공이 왼쪽에 있으면 뒤집어서 주인공 쪽을 보게 한다.
                 bool flip = art != null && playerX < enemy.Position.X;
-                bool flying = FlyingIds.Contains(enemy.Definition.Id);
                 DrawShadow(art, enemy.Position, size, flip, flying ? FlyingLift * size : 0f, flying ? FlyingShadowAlpha : ShadowAlpha);
                 SpriteRenderer sprite = _enemies.Next();
-                sprite.sprite = art != null ? art : _shapes.Circle;
-                sprite.flipX = flip;
-                Place(sprite, enemy.Position, size, color);
+                if (drawn != null)
+                {
+                    PlaceArt(sprite, drawn, new Vector2(at.x, at.y + lift), color, flip);
+                }
+                else
+                {
+                    sprite.sprite = _shapes.Circle;
+                    sprite.flipX = false;
+                    Place(sprite, enemy.Position, size, color);
+                }
+
                 if (enemy.IsElite) DrawEliteMarks(enemy);
             }
 
@@ -360,7 +523,7 @@ namespace TapedLoaded.Presentation.Rendering
 
         private static void PlaceBar(SpriteRenderer sprite, Vector2 center, float width, Color color)
         {
-            sprite.transform.position = center;
+            sprite.transform.position = new Vector3(SnapCoord(center.x), SnapCoord(center.y), 0f);
             sprite.transform.rotation = Quaternion.identity;
             sprite.transform.localScale = new Vector3(Mathf.Max(0.001f, width), EliteBarHeight, 1f);
             sprite.color = color;
@@ -384,14 +547,7 @@ namespace TapedLoaded.Presentation.Rendering
                     Vec2 heading = enemy.Heading.SqrMagnitude > 1e-6f ? enemy.Heading.Normalized : Vec2.Right;
                     Vec2 start = enemy.Position + heading * enemy.Radius;
                     Vec2 end = start + heading * enemy.TelegraphSize;
-                    SpriteRenderer line = _telegraphLines.Next();
-                    Vector2 a = ToVector2(start);
-                    Vector2 b = ToVector2(end);
-                    Vector2 delta = b - a;
-                    line.transform.position = (Vector3)((a + b) * 0.5f);
-                    line.transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg);
-                    line.transform.localScale = new Vector3(delta.magnitude, TelegraphWidth, 1f);
-                    line.color = color;
+                    PlaceLine(_telegraphLines.Next(), ToVector2(start), ToVector2(end), TelegraphWidth, color);
                 }
                 else
                 {
@@ -411,7 +567,7 @@ namespace TapedLoaded.Presentation.Rendering
             {
                 EnemyShot shot = shots[i];
                 if (!shot.IsAlive) continue;
-                Place(_enemyShots.Next(), shot.Position, shot.Radius * 2f, EnemyShotColor);
+                PlaceDisc(_enemyShots.Next(), ToVector2(shot.Position), shot.Radius * 2f, EnemyShotColor);
             }
 
             _enemyShots.End();
@@ -422,16 +578,44 @@ namespace TapedLoaded.Presentation.Rendering
             PlayerAvatar player = _world.Player;
             if (_hurtFlash > 0f) _hurtFlash -= deltaTime;
 
+            // 걸음: 움직이는 동안 0~2도트 통통 튄다. 멈추면 바로 땅에 선다.
+            Vector2 position = ToVector2(player.Position);
+            float speed = deltaTime > 0f ? (position - _lastPlayerPosition).magnitude / deltaTime : 0f;
+            _lastPlayerPosition = position;
+            if (speed > WalkSpeedThreshold) _walkPhase += deltaTime * WalkCyclesPerSecond * Mathf.PI;
+            else _walkPhase = 0f;
+            float hop = Mathf.Round(Mathf.Abs(Mathf.Sin(_walkPhase)) * 2f) * Px;
+
             bool blinkOff = player.IsInvulnerable && Mathf.Repeat(Time.time * 18f, 1f) < 0.5f;
             _player.enabled = !blinkOff;
             Sprite art = ArtFor("player");
-            _player.sprite = art != null ? art : _shapes.Circle;
-            _player.flipX = art != null && player.Facing.X < 0f;
-            Color color = _hurtFlash > 0f ? HurtColor : (art != null ? Color.white : PlayerColor);
-            float size = player.Radius * 2f * (art != null ? ArtScale : 1f);
+            bool flip = art != null && player.Facing.X < 0f;
+            float size = art != null ? ArtSize(art) : player.Radius * 2f;
             // 깜빡이는 동안에도 그림자는 남겨 어디 있는지 보이게 한다.
-            DrawShadow(art, player.Position, size, _player.flipX, 0f, ShadowAlpha);
-            Place(_player, player.Position, size, color);
+            DrawShadow(art, player.Position, size, flip, 0f, ShadowAlpha);
+
+            if (art == null)
+            {
+                _player.sprite = _shapes.Circle;
+                _player.flipX = false;
+                Place(_player, player.Position, size, _hurtFlash > 0f ? HurtColor : PlayerColor);
+                return;
+            }
+
+            // 맞은 직후 잠깐 하얗게 번쩍이고, 그다음 붉게 물든다.
+            Sprite drawn = art;
+            Color color = Color.white;
+            if (_hurtFlash > 0.18f)
+            {
+                Sprite flash = _art != null ? _art.FlashOf(art) : null;
+                if (flash != null) drawn = flash;
+            }
+            else if (_hurtFlash > 0f)
+            {
+                color = HurtColor;
+            }
+
+            PlaceArt(_player, drawn, new Vector2(position.x, position.y + hop), color, flip);
         }
 
         private void DrawGuns()
@@ -440,7 +624,6 @@ namespace TapedLoaded.Presentation.Rendering
             Sprite baseArt = ArtFor("gun");
             IReadOnlyList<GunMount> mounts = _world.Guns;
             PlayerAvatar player = _world.Player;
-            float pixelsPerUnit = PlayerPixelsPerUnit(player);
             for (int i = 0; i < mounts.Count; i++)
             {
                 GunMount mount = mounts[i];
@@ -465,30 +648,21 @@ namespace TapedLoaded.Presentation.Rendering
                     continue;
                 }
 
-                // 주인공과 같은 도트 크기로 그리고, 손잡이를 축으로 마지막에 겨눈 쪽으로 돌린다.
+                // 다른 그림과 같은 도트 크기로 그리고, 손잡이를 축으로 마지막에 겨눈 쪽으로 돌린다.
                 // 왼쪽을 겨누면 위아래를 뒤집어 총이 거꾸로 서지 않게 한다.
-                float size = skin.texture.width / pixelsPerUnit;
+                float size = skin.texture.width / WorldPixelsPerUnit;
                 Vec2 aim = mount.Aim;
                 sprite.sprite = skin;
                 sprite.flipX = false;
                 sprite.color = color;
                 sprite.sortingOrder = mount.Offset.Y < 0f ? GunFrontOrder : GunBackOrder;
                 Transform t = sprite.transform;
-                t.position = new Vector3(at.X, at.Y, 0f);
+                t.position = new Vector3(SnapCoord(at.X), SnapCoord(at.Y), 0f);
                 t.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(aim.Y, aim.X) * Mathf.Rad2Deg);
                 t.localScale = new Vector3(size, aim.X < 0f ? -size : size, 1f);
             }
 
             _guns.End();
-        }
-
-        /// <summary>주인공 그림의 도트 밀도(1유닛당 픽셀). 총을 같은 도트 크기로 그리려고 쓴다.</summary>
-        private float PlayerPixelsPerUnit(PlayerAvatar player)
-        {
-            Sprite art = ArtFor("player");
-            float diameter = player.Radius * 2f * ArtScale;
-            if (art == null || art.texture == null || diameter <= 0f) return DefaultPixelsPerUnit;
-            return Mathf.Max(art.texture.width, art.texture.height) / diameter;
         }
 
         private void DrawProjectiles()
@@ -510,7 +684,15 @@ namespace TapedLoaded.Presentation.Rendering
 
                 // 강해진 탄(R-31)은 크기에 더해 밝게 칠해 한눈에 보이게 한다.
                 if (projectile.IsEmpowered) color = Color.Lerp(color, Color.white, 0.5f);
-                Place(_projectiles.Next(), projectile.Position, projectile.Radius * 2f, color);
+                Vector2 at = ToVector2(projectile.Position);
+                float diameter = projectile.Radius * 2f;
+
+                // 꼬리: 지나온 쪽에 작고 옅은 탄 하나.
+                Vector2 back = ToVector2(projectile.Direction) * -diameter * 1.1f;
+                Color tail = color;
+                tail.a = 0.45f;
+                PlaceDisc(_projectiles.Next(), at + back, diameter * 0.6f, tail);
+                PlaceDisc(_projectiles.Next(), at, diameter, color);
             }
 
             _projectiles.End();
@@ -530,7 +712,16 @@ namespace TapedLoaded.Presentation.Rendering
             color = Color.Lerp(color, gunColor, FlameGunTint);
             color.a = Mathf.Lerp(0.9f, 0.2f, age);
             if (projectile.IsEmpowered) color = Color.Lerp(color, Color.white, 0.4f);
-            Place(_projectiles.Next(), projectile.Position, projectile.Radius * 2f * Mathf.Lerp(0.9f, 1.9f, age), color);
+            SpriteRenderer sprite = _projectiles.Next();
+            float diameter = projectile.Radius * 2f * Mathf.Lerp(0.9f, 1.9f, age);
+            int px = Mathf.Max(2, Mathf.RoundToInt(diameter * WorldPixelsPerUnit));
+            // 불길은 외곽선 없는 도트 원이다(외곽선이 있으면 줄기끼리 이어지지 않는다).
+            sprite.sprite = _shapes.Circle;
+            sprite.flipX = false;
+            sprite.transform.position = Snap(projectile.Position.X, projectile.Position.Y, px, px);
+            sprite.transform.rotation = Quaternion.identity;
+            sprite.transform.localScale = new Vector3(px * Px, px * Px, 1f);
+            sprite.color = color;
         }
 
         private void DrawEffects(float deltaTime)
@@ -555,18 +746,14 @@ namespace TapedLoaded.Presentation.Rendering
 
                 if (effect.IsLine)
                 {
-                    SpriteRenderer line = _lines.Next();
-                    Vector2 delta = effect.B - effect.A;
-                    line.transform.position = (Vector3)((effect.A + effect.B) * 0.5f);
-                    line.transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg);
-                    line.transform.localScale = new Vector3(delta.magnitude, ChainWidth, 1f);
-                    line.color = color;
+                    PlaceLine(_lines.Next(), effect.A, effect.B, ChainWidth, color);
                 }
                 else
                 {
+                    // 커지면서 사라진다. 지름은 도트 단위로 끊는다.
+                    float size = Mathf.Round(effect.Size * Mathf.Lerp(1f, 0.6f, t) * WorldPixelsPerUnit) * Px;
                     SpriteRenderer ring = _rings.Next();
-                    float size = effect.Size * Mathf.Lerp(1f, 0.6f, t); // 커지면서 사라진다
-                    ring.transform.position = (Vector3)effect.A;
+                    ring.transform.position = new Vector3(SnapCoord(effect.A.x), SnapCoord(effect.A.y), 0f);
                     ring.transform.localScale = new Vector3(size, size, 1f);
                     ring.color = color;
                 }
@@ -574,6 +761,135 @@ namespace TapedLoaded.Presentation.Rendering
 
             _rings.End();
             _lines.End();
+        }
+
+        /// <summary>파편·불똥. z는 바닥에서 뜬 높이라 화면에서는 위로 올려 그린다. 땅에 닿으면 한 번 튀고 멈춘다.</summary>
+        private void DrawParticles(float deltaTime)
+        {
+            _sparks.Begin();
+            for (int i = _particles.Count - 1; i >= 0; i--)
+            {
+                Particle p = _particles[i];
+                p.Life -= deltaTime;
+                if (p.Life <= 0f)
+                {
+                    _particles.RemoveAt(i);
+                    continue;
+                }
+
+                p.Position += p.Velocity * deltaTime;
+                if (p.Gravity)
+                {
+                    p.VZ -= 30f * deltaTime;
+                    p.Z += p.VZ * deltaTime;
+                    if (p.Z < 0f)
+                    {
+                        p.Z = 0f;
+                        p.VZ = -p.VZ * 0.35f;
+                        p.Velocity *= 0.5f;
+                    }
+                }
+                else
+                {
+                    p.Velocity *= Mathf.Exp(-6f * deltaTime);
+                }
+
+                _particles[i] = p;
+                float t = p.Life / p.Duration;
+                Color color = p.Color;
+                color.a *= Mathf.Clamp01(t * 2.5f);
+                SpriteRenderer sprite = _sparks.Next();
+                sprite.transform.position = Snap(p.Position.x, p.Position.y + p.Z, p.SizePx, p.SizePx);
+                sprite.transform.localScale = new Vector3(p.SizePx * Px, p.SizePx * Px, 1f);
+                sprite.color = color;
+            }
+
+            _sparks.End();
+        }
+
+        /// <summary>화면 가장자리를 어둡게 덮는다. 카메라를 따라다니며 화면 크기로 늘인다.</summary>
+        private void DrawVignette()
+        {
+            if (_camera == null || !_camera.orthographic)
+            {
+                _vignette.enabled = false;
+                return;
+            }
+
+            float height = _camera.orthographicSize * 2f;
+            float width = height * _camera.aspect;
+            Vector3 c = _camera.transform.position;
+            _vignette.enabled = true;
+            _vignette.transform.position = new Vector3(c.x, c.y, 0f);
+            _vignette.transform.localScale = new Vector3(width * 1.02f, height * 1.02f, 1f);
+            _vignette.color = new Color(1f, 1f, 1f, VignetteAlpha);
+        }
+
+        private void MuzzleFlash(int gunIndex)
+        {
+            IReadOnlyList<GunMount> mounts = _world.Guns;
+            if (gunIndex < 0 || gunIndex >= mounts.Count) return;
+            GunMount mount = mounts[gunIndex];
+            if (mount.Build.FireMode == FireMode.Flame) return;
+
+            Vec2 aim = mount.Aim;
+            Vec2 muzzle = _world.Player.Position + mount.Offset + aim * MuzzleReach;
+            Color color = Color.Lerp(MuzzleColor, ColorOf(mount.Gun.Definition.ColorHex), 0.25f);
+            AddParticle(ToVector2(muzzle), Vector2.zero, 0f, 0f, 0.05f, MuzzleColor, 3, false);
+            for (int k = 0; k < 2; k++)
+            {
+                Vector2 dir = Rotate(ToVector2(aim), Random.Range(-35f, 35f));
+                AddParticle(ToVector2(muzzle), dir * Random.Range(3f, 6f), 0f, 0f, 0.08f, color, 1, false);
+            }
+        }
+
+        private void SpawnSparks(Vec2 at, Color color, int count, float speed, float life, int sizePx)
+        {
+            Vector2 origin = ToVector2(at);
+            color.a = 1f;
+            for (int k = 0; k < count; k++)
+            {
+                Vector2 dir = Random.insideUnitCircle.normalized;
+                if (dir.sqrMagnitude < 0.01f) dir = Vector2.up;
+                AddParticle(origin, dir * speed * Random.Range(0.5f, 1f), 0f, 0f, life * Random.Range(0.7f, 1.2f), color, sizePx, false);
+            }
+        }
+
+        private void SpawnDebris(Vec2 at, int count, float speed)
+        {
+            Vector2 origin = ToVector2(at);
+            for (int k = 0; k < count; k++)
+            {
+                Vector2 dir = Random.insideUnitCircle.normalized;
+                if (dir.sqrMagnitude < 0.01f) dir = Vector2.right;
+                Color color = DebrisColors[Random.Range(0, DebrisColors.Length)];
+                int size = Random.value < 0.3f ? 2 : 1;
+                AddParticle(origin, dir * speed * Random.Range(0.3f, 1f), 0.2f, Random.Range(3f, 7f), Random.Range(0.45f, 0.8f), color, size, true);
+            }
+        }
+
+        private void AddParticle(Vector2 position, Vector2 velocity, float z, float vz, float life, Color color, int sizePx, bool gravity)
+        {
+            if (_particles.Count >= MaxParticles) _particles.RemoveAt(0);
+            _particles.Add(new Particle
+            {
+                Position = position,
+                Velocity = velocity,
+                Z = z,
+                VZ = vz,
+                Life = life,
+                Duration = Mathf.Max(0.01f, life),
+                Color = color,
+                SizePx = Mathf.Max(1, sizePx),
+                Gravity = gravity,
+            });
+        }
+
+        private Color HitSparkColor(int gunIndex)
+        {
+            IReadOnlyList<GunMount> mounts = _world.Guns;
+            if (gunIndex < 0 || gunIndex >= mounts.Count) return Color.white;
+            return Color.Lerp(ColorOf(mounts[gunIndex].Gun.Definition.ColorHex), Color.white, 0.5f);
         }
 
         private void AddRing(Vec2 position, float size, Color color, float duration)
@@ -594,6 +910,45 @@ namespace TapedLoaded.Presentation.Rendering
 
         private Sprite ArtFor(string id) => _art != null ? _art.Get(id) : null;
 
+        /// <summary>그림을 늘이지 않고 그릴 때의 크기(유닛): 긴 변의 픽셀 수 / 32. ArtLibrary의 그림은 긴 변이 1유닛이다.</summary>
+        private static float ArtSize(Sprite art) =>
+            Mathf.Max(art.rect.width, art.rect.height) / WorldPixelsPerUnit;
+
+        /// <summary>그림을 제 픽셀 크기로, 왼쪽 아래 모서리가 도트 격자에 오게 놓는다.</summary>
+        private static void PlaceArt(SpriteRenderer sprite, Sprite art, Vector2 center, Color color, bool flipX)
+        {
+            sprite.sprite = art;
+            sprite.flipX = flipX;
+            float size = ArtSize(art);
+            Transform t = sprite.transform;
+            t.position = Snap(center.x, center.y, art.rect.width, art.rect.height);
+            t.rotation = Quaternion.identity;
+            t.localScale = new Vector3(size, size, 1f);
+            sprite.color = color;
+        }
+
+        /// <summary>탄 모양(외곽선 있는 도트 원)을 지름에 맞는 도트 수로 놓는다.</summary>
+        private void PlaceDisc(SpriteRenderer sprite, Vector2 center, float diameter, Color color)
+        {
+            int px = Mathf.Max(2, Mathf.RoundToInt(diameter * WorldPixelsPerUnit));
+            sprite.sprite = _shapes.Disc(px);
+            sprite.flipX = false;
+            Transform t = sprite.transform;
+            t.position = Snap(center.x, center.y, px, px);
+            t.rotation = Quaternion.identity;
+            t.localScale = new Vector3(px * Px, px * Px, 1f);
+            sprite.color = color;
+        }
+
+        private static void PlaceLine(SpriteRenderer line, Vector2 a, Vector2 b, float width, Color color)
+        {
+            Vector2 delta = b - a;
+            line.transform.position = (Vector3)((a + b) * 0.5f);
+            line.transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg);
+            line.transform.localScale = new Vector3(delta.magnitude, width, 1f);
+            line.color = color;
+        }
+
         /// <summary>
         /// 발밑 그림자(R-37). 그림이 있으면 그 그림을 재서 만든 픽셀 타원(ArtShadow)을 그림과 같은 배율로 그림 발밑에 놓고,
         /// 없으면(도형) 판정 원 아래에 납작한 원을 깐다. lift만큼 더 아래로 내리면 떠 있어 보인다(드론).
@@ -609,7 +964,7 @@ namespace TapedLoaded.Presentation.Rendering
                 float dx = fitted.Offset.x * size * (flipX ? -1f : 1f);
                 float dy = fitted.Offset.y * size - lift;
                 Transform t = shadow.transform;
-                t.position = new Vector3(position.X + dx, position.Y + dy, 0f);
+                t.position = Snap(position.X + dx, position.Y + dy, fitted.Sprite.rect.width, fitted.Sprite.rect.height);
                 t.rotation = Quaternion.identity;
                 t.localScale = new Vector3(size, size, 1f);
                 shadow.color = color;
@@ -618,6 +973,23 @@ namespace TapedLoaded.Presentation.Rendering
 
             shadow.sprite = _shapes.Circle;
             PlaceRect(shadow, new Vector2(position.X, position.Y - size * 0.42f - lift), new Vector2(size * 0.9f, size * 0.36f), color);
+        }
+
+        /// <summary>벽: 벽 그림이 있으면 타일로 이어 깔고(크기는 size로), 없으면 도형 네모를 늘인다.</summary>
+        private void PlaceWall(SpriteRenderer wall, Vector2 center, Vector2 size, Color color)
+        {
+            if (_wallTile == null)
+            {
+                PlaceRect(wall, center, size, color);
+                return;
+            }
+
+            Transform t = wall.transform;
+            t.position = new Vector3(center.x, center.y, 0f);
+            t.rotation = Quaternion.identity;
+            t.localScale = Vector3.one;
+            wall.size = size;
+            wall.color = color;
         }
 
         private Color ColorOf(string hex)
@@ -635,6 +1007,25 @@ namespace TapedLoaded.Presentation.Rendering
             t.position = new Vector3(position.X, position.Y, 0f);
             t.localScale = new Vector3(diameter, diameter, 1f);
             sprite.color = color;
+        }
+
+        /// <summary>도트 격자(1/32유닛)에 맞춘 좌표.</summary>
+        private static float SnapCoord(float value) => Mathf.Round(value * WorldPixelsPerUnit) * Px;
+
+        /// <summary>가운데가 (x, y)이고 w×h 도트인 것을, 왼쪽 아래 모서리가 도트 격자에 오도록 옮긴 가운데 자리.</summary>
+        private static Vector3 Snap(float x, float y, float widthPx, float heightPx)
+        {
+            float left = Mathf.Round(x * WorldPixelsPerUnit - widthPx * 0.5f);
+            float bottom = Mathf.Round(y * WorldPixelsPerUnit - heightPx * 0.5f);
+            return new Vector3((left + widthPx * 0.5f) * Px, (bottom + heightPx * 0.5f) * Px, 0f);
+        }
+
+        private static Vector2 Rotate(Vector2 v, float degrees)
+        {
+            float r = degrees * Mathf.Deg2Rad;
+            float c = Mathf.Cos(r);
+            float s = Mathf.Sin(r);
+            return new Vector2(v.x * c - v.y * s, v.x * s + v.y * c);
         }
 
         private static Vector2 ToVector2(Vec2 value) => new Vector2(value.X, value.Y);
@@ -679,6 +1070,19 @@ namespace TapedLoaded.Presentation.Rendering
                 Duration = duration > 0f ? duration : 0.01f;
                 Remaining = Duration;
             }
+        }
+
+        private struct Particle
+        {
+            public Vector2 Position;
+            public Vector2 Velocity;
+            public float Z;
+            public float VZ;
+            public float Life;
+            public float Duration;
+            public Color Color;
+            public int SizePx;
+            public bool Gravity;
         }
     }
 }

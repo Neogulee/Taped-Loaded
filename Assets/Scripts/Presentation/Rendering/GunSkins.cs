@@ -5,7 +5,7 @@ namespace TapedLoaded.Presentation.Rendering
 {
     /// <summary>
     /// 총 색마다 한 번 만들어 두는 총 그림(R-37). 회색 총 그림(gun.png)에서 테이프 픽셀만 총 색으로 칠하고,
-    /// 몸통은 명암을 지킨 채 총 색을 조금(45%) 섞는다. 예전처럼 그림 전체에 색을 곱하면 명암과 테이프가 한 색으로 뭉개졌다.
+    /// 몸통은 명암을 지킨 채 총 색을 70% 섞는다(45%일 때 빨간 총이 분홍으로 보였다). 예전처럼 그림 전체에 색을 곱하면 명암과 테이프가 한 색으로 뭉개졌다.
     /// 스프라이트의 기준점은 손잡이(총열 줄 위)라서, 기준점을 축으로 돌리면 총열이 겨누는 쪽으로 뻗는다.
     /// 그림 한 변이 1유닛인 스프라이트로 만든다. 그리는 쪽이 주인공 그림과 같은 도트 크기가 되게 배율을 정한다.
     /// </summary>
@@ -17,7 +17,7 @@ namespace TapedLoaded.Presentation.Rendering
         /// </summary>
         public static readonly Vector2 GripPivot = new Vector2(0.3f, 0.75f);
 
-        private const float BodyTint = 0.45f;
+        private const float BodyTint = 0.7f;
 
         // gun.png의 팔레트(ENDESGA 32). 테이프(짙은 청록·초록)와 몸통(회청색 넷)만 바꾸고 외곽선·작은 점은 그대로 둔다.
         private static readonly Color32[] TapeColors = { new Color32(0x19, 0x3c, 0x3e, 255), new Color32(0x26, 0x5c, 0x42, 255) };

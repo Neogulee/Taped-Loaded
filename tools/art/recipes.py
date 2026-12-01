@@ -1,10 +1,13 @@
 """그림 목록. 이름은 게임 안 id(적은 EnemyDefinition.Id)와 같아야 ArtLibrary가 찾는다.
 
-크기 기준: 1유닛 = 24px. 그림은 화면에서 몸 지름 × 1.25 유닛으로 그려지므로 한 변 ≈ 반지름 × 60px이다.
-작게 뽑을수록 모델이 잔 디테일을 못 넣어서 덩어리가 또렷해진다(1차 시험판의 "AI 티"가 줄었다).
+크기 기준(플레이테스트 6차부터): 1유닛 = 32px. 게임은 그림을 늘이거나 줄이지 않고 이 밀도 그대로 그린다
+(CombatRenderer.WorldPixelsPerUnit). 그래서 모든 그림의 도트 크기가 같다. 예전에는 그림마다 1유닛에 16~32px로 달라
+굵은 도트와 가는 도트가 한 화면에 섞였다. 뽑는 크기는 "몸 지름 × 1.25 × 32px"이고, 투명 여백을 자르면
+칠해진 부분이 대개 판정 지름과 비슷해진다.
 """
 
 # 대상 설명(prompt)에는 무엇을 그릴지만 쓴다. 화풍은 스타일이, 색은 팔레트가 정한다.
+# 6차: 주인공을 망가풍 치비로 바꾸면서 적도 같은 화풍(rd_pro__default, "cute ... in anime manga style")으로 다시 뽑았다.
 ASSETS = [
     # id, 설명(사람용), 크기, 대상 설명
     # "tinkerer"·"tool belt"를 넣으면 옆에 작업대를 같이 그렸다.
@@ -15,34 +18,53 @@ ASSETS = [
      "cute chibi mouse mechanic in anime manga style, oversized round head, huge shiny black eyes with white sparkle "
      "highlights, small pink blush cheeks, big round pink ears, cream white fur, welding goggles pushed up on the forehead, "
      "short orange work apron, tiny body and small feet, cheerful smile, standing alone, full body, front view"),
-    ("mini_cleaner", "미니 청소봇", 20,
-     "small round robot vacuum, blue-grey plastic, one red eye light"),
-    ("drone", "드론", 16,
-     "small green quadcopter drone with four propellers, seen from above"),
-    ("security_bot", "경비 로봇", 28,
-     "boxy orange-brown security robot holding a small blaster"),
-    ("ball_bot", "쇠공 로봇", 32,
-     "purple-grey steel ball robot rolled up, one glowing cyan eye"),
-    # 바닥 한 조각이 같이 나와서 회색 덩어리만 남기고 외곽선을 다시 둘렀다.
-    ("dust_bunny", "먼지 뭉치", 18,
-     "fluffy grey-beige dust bunny with tiny angry eyes"),
-    # 큰 그림은 rd_pro__simple이 몸을 화면 밖으로 잘랐다(두 장 모두 머리). 잘린 쪽을 --outpaint로 넓혀 살렸다.
-    # rd_pro__topdown은 개 대신 방 한 칸을 통째로 그렸다.
-    ("robot_dog", "보스: 로봇 경비견", 72,
-     "big orange robot guard dog, metal armor plates, glowing red eyes, seen from above"),
-    # 넣은 것은 사용자가 웹에서 같은 설명으로 뽑은 그림을 팔레트에 맞춘 것이다. API로는 바탕을 못 지운 채 나왔다.
-    ("robot_vacuum", "보스: 로봇청소기", 72,
-     "huge round robot vacuum cleaner with an angry face, silver body, red lights, side brushes"),
-    # rd_pro__topdown은 테두리 여백을 남겨서 96px로 뽑는다(다듬으면 한 변 80px쯤).
-    ("printer_3d", "보스: 3D 프린터", 96,
-     "big purple 3D printer machine with a nozzle head and a glowing red light, full body, centered"),
+    ("mini_cleaner", "미니 청소봇", 26,
+     "small cute round robot vacuum cleaner enemy in anime manga style, blue-grey plastic shell, one big glowing red eye "
+     "with an angry little frown, tiny spinning side brushes, front three-quarter view, full body"),
+    # 20px로 뽑으면 14px밖에 안 돼서(판정 지름 16px보다 작다) "filling the whole frame"을 넣어 26px로 다시 뽑았다(다듬으면 20px).
+    # 바탕 지우기가 흰 바탕을 못 지워서 generate.remove_white로 지웠다.
+    ("drone", "드론", 26,
+     "small cute green quadcopter drone enemy in anime manga style filling the whole frame, four little propellers, one "
+     "big round black camera eye with a white highlight, hovering, front view, full body"),
+    ("security_bot", "경비 로봇", 36,
+     "cute boxy orange-brown security robot enemy in anime manga style, big glowing visor eye, stubby little legs, "
+     "holding a small blaster pistol, front view, full body"),
+    ("ball_bot", "쇠공 로봇", 44,
+     "cute purple-grey steel ball robot enemy in anime manga style, curled up into a round armored ball, one big glowing "
+     "cyan eye peeking out, riveted metal plates, front view, full body"),
+    ("dust_bunny", "먼지 뭉치", 24,
+     "cute fluffy grey-beige dust bunny enemy in anime manga style, a round ball of dust and lint with stray fluffy wisps, "
+     "tiny angry black eyes, front view, full body"),
+    # 104px로 뽑으면 개를 작게(45px) 그리고 흰 판 위에 얹었다. "filling the whole frame"을 넣자 꽉 차게 그렸다.
+    # 바탕 지우기가 흰 판을 못 지워서 generate.remove_white로 지웠다.
+    ("robot_dog", "보스: 로봇 경비견", 104,
+     "a big orange robot guard dog boss in cute anime manga style filling the whole frame, chibi proportions with a big "
+     "head, metal armor plates, glowing red eyes, spiked collar, standing on four legs, front three-quarter view, full "
+     "body, large and centered"),
+    ("robot_vacuum", "보스: 로봇청소기", 96,
+     "huge round robot vacuum cleaner boss in cute anime manga style, silver metal body, a big angry cartoon face with "
+     "glowing red eyes on the front, red warning lights, two spinning side brushes, front three-quarter view, full body, "
+     "centered"),
+    ("printer_3d", "보스: 3D 프린터", 100,
+     "big purple 3D printer machine boss in cute anime manga style, boxy frame with a nozzle print head, a glowing red eye "
+     "light and an angry cartoon expression on its front panel, front view, full body, centered"),
     ("gun", "총(색은 게임이 총마다 곱한다)", 16,
      "small scrap pistol made of junk wrapped in tape, light grey and white, side view, pointing right"),
+    # 바닥 장식(제 색 그대로). 방마다 바닥에 몇 개 흩뿌린다(CombatRenderer.ScatterDecals). 스타일은 rd_tile__tile_object.
+    # 기름 얼룩은 바탕 지우기가 남긴 흰 테두리와 밝은 점을 지웠다.
+    ("decal-1", "바닥 장식: 기름 얼룩", 32,
+     "a dark oil stain puddle on the floor, irregular splat shape, seen from directly above"),
+    ("decal-2", "바닥 장식: 흩어진 나사", 32,
+     "a few tiny scattered metal screws, nuts and washers lying on the floor, seen from directly above"),
 ]
 
-# 이어 붙이는 바닥 타일. 밝은 회색으로 뽑고 방마다 바닥 색을 곱한다. 한 장이 2유닛(48px)이다.
+# 이어 붙이는 타일. 밝은 회색으로 뽑고 방마다 색을 곱한다. 한 장이 2유닛(64px)이다.
+# rd_tile__single_tile은 팔레트를 주면 2~3색만 썼다. 곱하는 색이 명암을 맡으니 오히려 깔끔하다.
 TILES = [
-    ("floor", "바닥 타일", 48, "light grey concrete floor tiles, subtle cracks and scuffs, flat even lighting"),
+    ("floor", "바닥 타일", 64,
+     "light grey square ceramic kitchen floor tiles with thin grout lines, subtle scuffs and tiny chips, flat even "
+     "lighting, seen from directly above"),
+    ("wall", "벽 타일(방 벽 색을 곱한다)", 64, "light grey painted brick wall texture with a few cracks, flat even lighting"),
 ]
 
 # 한 장에 물건 여러 개를 그리는 시트. 잘라서 <id>-1, <id>-2 …로 넣고, 게임은 주울 것마다 하나를 고른다.
@@ -63,8 +85,9 @@ RETRO_DIFFUSION = {
     "edit_endpoint": "https://api.retrodiffusion.ai/v2/edit",
     # rd_pro: 장당 $0.18, 12~256px. 싸게 볼 때는 rd_lite__topdown(장당 $0.05).
     # rd_pro__simple이 색 6~20개의 깔끔한 덩어리를 그렸다. rd_pro__topdown은 여백을 많이 남겨서 프린터에만 썼다.
-    "style": "rd_pro__simple",
-    "styles": {"printer_3d": "rd_pro__topdown", "player": "rd_pro__default"},
+    # 6차부터 캐릭터는 rd_pro__default(주인공과 같은 화풍). 예전 적·보스는 rd_pro__simple·rd_pro__topdown이었다.
+    "style": "rd_pro__default",
+    "styles": {"decal-1": "rd_tile__tile_object", "decal-2": "rd_tile__tile_object"},
     "tile_style": "rd_tile__single_tile",
     # 256×256만 되고 장당 $0.18. 물건마다 크기가 제각각으로 나온다.
     "sheet_style": "rd_pro__inventory_items",

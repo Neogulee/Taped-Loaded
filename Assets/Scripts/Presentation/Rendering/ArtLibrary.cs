@@ -13,11 +13,14 @@ namespace TapedLoaded.Presentation.Rendering
     {
         private const string Folder = "Art";
         private const string FloorId = "floor";
+        private const string WallId = "wall";
+        private const string DecalPrefix = "decal-";
 
         private readonly Dictionary<string, Texture2D> _textures = new Dictionary<string, Texture2D>();
         private readonly Dictionary<string, Sprite> _sprites = new Dictionary<string, Sprite>();
         private readonly Dictionary<string, List<string>> _looks = new Dictionary<string, List<string>>();
         private readonly Dictionary<string, ArtShadow> _shadows = new Dictionary<string, ArtShadow>();
+        private readonly Dictionary<string, Sprite> _flashes = new Dictionary<string, Sprite>();
 
         public ArtLibrary()
         {
@@ -29,8 +32,8 @@ namespace TapedLoaded.Presentation.Rendering
                 _textures[texture.name] = texture;
                 AddLook(texture.name);
 
-                // 그림자는 처음 불러올 때 한 번만 잰다(ArtShadow). 바닥은 깔개라 그림자가 없다.
-                if (texture.name == FloorId) continue;
+                // 그림자는 처음 불러올 때 한 번만 잰다(ArtShadow). 바닥·벽 타일과 바닥 장식은 깔개라 그림자가 없다.
+                if (IsFlat(texture.name)) continue;
                 ArtShadow shadow = ArtShadow.Measure(texture);
                 if (shadow != null) _shadows[texture.name] = shadow;
             }
@@ -77,7 +80,51 @@ namespace TapedLoaded.Presentation.Rendering
             return _shadows.TryGetValue(sprite.texture.name, out ArtShadow shadow) ? shadow : null;
         }
 
-        /// <summary>이어 깔 그림(바닥). 한 장이 unitsPerTile 유닛이다. 타일 모드로 그리려면 FullRect 메시여야 한다.</summary>
+        /// <summary>
+        /// 이 그림(Get·GetLook이 돌려준 것)과 같은 모양의 흰 실루엣. 맞은 순간 적을 하얗게 번쩍이게 할 때 쓴다.
+        /// 곱하는 색으로는 그림을 하얗게 만들 수 없어서, 처음 쓸 때 그림마다 한 번 만든다. 읽을 수 없는 텍스처면 null.
+        /// </summary>
+        public Sprite FlashOf(Sprite sprite)
+        {
+            if (sprite == null || sprite.texture == null) return null;
+            string key = sprite.texture.name;
+            if (_flashes.TryGetValue(key, out Sprite cached)) return cached;
+
+            Sprite flash = null;
+            Texture2D source = sprite.texture;
+            try
+            {
+                Color32[] pixels = source.GetPixels32();
+                for (int i = 0; i < pixels.Length; i++)
+                {
+                    pixels[i] = pixels[i].a >= 128 ? new Color32(255, 255, 255, 255) : new Color32(255, 255, 255, 0);
+                }
+
+                var texture = new Texture2D(source.width, source.height, TextureFormat.RGBA32, false)
+                {
+                    name = key + " (번쩍)",
+                    filterMode = FilterMode.Point,
+                    wrapMode = TextureWrapMode.Clamp,
+                };
+                texture.SetPixels32(pixels);
+                texture.Apply(false, true);
+                Vector2 pivot = new Vector2(sprite.pivot.x / sprite.rect.width, sprite.pivot.y / sprite.rect.height);
+                flash = Sprite.Create(texture, new Rect(0f, 0f, source.width, source.height), pivot, sprite.pixelsPerUnit);
+            }
+            catch (UnityException)
+            {
+                flash = null;
+            }
+
+            _flashes[key] = flash;
+            return flash;
+        }
+
+        /// <summary>바닥에 까는 그림(바닥·벽 타일, 바닥 장식)인지. 그림자를 재지 않는다.</summary>
+        private static bool IsFlat(string name) =>
+            name == FloorId || name == WallId || name.StartsWith(DecalPrefix, System.StringComparison.Ordinal);
+
+        /// <summary>이어 깔 그림(바닥·벽). 한 장이 unitsPerTile 유닛이다. 타일 모드로 그리려면 FullRect 메시여야 한다.</summary>
         public Sprite GetTile(string id, float unitsPerTile)
         {
             if (string.IsNullOrEmpty(id) || unitsPerTile <= 0f) return null;

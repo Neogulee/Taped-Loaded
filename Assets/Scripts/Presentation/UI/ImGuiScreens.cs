@@ -196,7 +196,7 @@ namespace TapedLoaded.Presentation.UI
             Color health = ratio > 0.5f ? HealthHigh : ratio > 0.25f ? HealthMid : HealthLow;
             var bar = new Rect(x, panel.y + 28f, w, 20f);
             ImGuiDraw.Bar(bar, ratio, health, BarBack);
-            ImGuiDraw.ShadowLabel(new Rect(bar.x, bar.y + 3f, bar.width, 16f),
+            ImGuiDraw.OutlineLabel(new Rect(bar.x, bar.y + 3f, bar.width, 16f),
                 $"체력 {Mathf.CeilToInt(m.Health)} / {Mathf.CeilToInt(m.MaxHealth)}", styles.SmallCenter, Color.white);
 
             GUI.Label(new Rect(x, panel.y + 54f, w, 18f),
@@ -219,7 +219,7 @@ namespace TapedLoaded.Presentation.UI
             ImGuiDraw.Bar(junk, m.RewardProgress, JunkColor, BarBack);
             string text = $"잡동사니 {m.Junk}/{m.JunkNeeded}";
             if (m.PendingRewards > 0) text += $" · 보상 {m.PendingRewards}개 대기";
-            ImGuiDraw.ShadowLabel(new Rect(junk.x, junk.y + 3f, junk.width, 16f), text, styles.SmallCenter, Color.white);
+            ImGuiDraw.OutlineLabel(new Rect(junk.x, junk.y + 3f, junk.width, 16f), text, styles.SmallCenter, Color.white);
             return panel.yMax;
         }
 

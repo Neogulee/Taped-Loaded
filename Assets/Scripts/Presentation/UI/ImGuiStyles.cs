@@ -234,6 +234,25 @@ namespace TapedLoaded.Presentation.UI
             GUI.color = previous;
         }
 
+        /// <summary>
+        /// 둘레에 한 도트 검은 테를 두른 글(막대 위 글). 밝은 막대(초록 체력, 노랑 잡동사니) 위에서 그림자 하나로는
+        /// 흰 글이 묻혀서(플레이테스트 6차) 네 방향으로 테를 두른다.
+        /// </summary>
+        public static void OutlineLabel(Rect rect, string text, GUIStyle style, Color color)
+        {
+            Color previous = GUI.color;
+            const float o = PixelFrames.Pixel * 0.5f;
+            GUI.color = new Color(0f, 0f, 0f, 0.9f * previous.a);
+            GUI.Label(new Rect(rect.x - o, rect.y, rect.width, rect.height), text, style);
+            GUI.Label(new Rect(rect.x + o, rect.y, rect.width, rect.height), text, style);
+            GUI.Label(new Rect(rect.x, rect.y - o, rect.width, rect.height), text, style);
+            GUI.Label(new Rect(rect.x, rect.y + o, rect.width, rect.height), text, style);
+            GUI.Label(new Rect(rect.x + o, rect.y + o, rect.width, rect.height), text, style);
+            GUI.color = new Color(color.r, color.g, color.b, color.a * previous.a);
+            GUI.Label(rect, text, style);
+            GUI.color = previous;
+        }
+
         public static string Colored(string text, string hex) => "<color=" + hex + ">" + text + "</color>";
 
         /// <summary>효과 한 줄. 이로운 줄은 초록 "+", 부작용은 빨강 "-". 범위는 보여 줄 때만 흐리게 붙인다.</summary>
