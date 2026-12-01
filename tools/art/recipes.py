@@ -9,8 +9,12 @@ ASSETS = [
     # id, 설명(사람용), 크기, 대상 설명
     # "tinkerer"·"tool belt"를 넣으면 옆에 작업대를 같이 그렸다.
     # 24px(다듬으면 22px)는 픽셀이 적다고 해서 32px로 다시 뽑았다. 그때 22px 그림을 --reference로 줘서 같은 생쥐로 그리게 했다.
+    # 6차: "못생겼다, 망가 스타일로 귀엽게"라서 2등신 치비로 다시 뽑았다(rd_pro__default). 회청색 털은 어두운 바닥에 묻혀서 크림색으로.
+    # 넣은 그림은 손에 든 스패너를 지우고(왼쪽 반을 거울로 옮김) 초록 입을 갈색으로 칠한 것이다.
     ("player", "주인공(생쥐 땜장이)", 32,
-     "small grey mouse with big round pink ears and welding goggles, standing alone, full body, front view"),
+     "cute chibi mouse mechanic in anime manga style, oversized round head, huge shiny black eyes with white sparkle "
+     "highlights, small pink blush cheeks, big round pink ears, cream white fur, welding goggles pushed up on the forehead, "
+     "short orange work apron, tiny body and small feet, cheerful smile, standing alone, full body, front view"),
     ("mini_cleaner", "미니 청소봇", 20,
      "small round robot vacuum, blue-grey plastic, one red eye light"),
     ("drone", "드론", 16,
@@ -60,7 +64,7 @@ RETRO_DIFFUSION = {
     # rd_pro: 장당 $0.18, 12~256px. 싸게 볼 때는 rd_lite__topdown(장당 $0.05).
     # rd_pro__simple이 색 6~20개의 깔끔한 덩어리를 그렸다. rd_pro__topdown은 여백을 많이 남겨서 프린터에만 썼다.
     "style": "rd_pro__simple",
-    "styles": {"printer_3d": "rd_pro__topdown"},
+    "styles": {"printer_3d": "rd_pro__topdown", "player": "rd_pro__default"},
     "tile_style": "rd_tile__single_tile",
     # 256×256만 되고 장당 $0.18. 물건마다 크기가 제각각으로 나온다.
     "sheet_style": "rd_pro__inventory_items",
