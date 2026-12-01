@@ -72,7 +72,7 @@ GitHub에 푸시하면 **CI**(GitHub Actions)가 Unity 없이 같은 테스트�
 
 ## 글꼴과 한글
 
-UI는 한글 픽셀 글꼴 **Galmuri11 Bold·Condensed**(© Lee Minseo, SIL Open Font License 1.1)를 쓴다. 파일과 라이선스는 `Assets/Art/Resources/Fonts/`에 있다. 픽셀 글꼴이라 UI 배율이 1 이상(게임 창이 1280×720 이상)일 때 가장 또렷하다. 에디터 Game 창을 작게 두면 글자가 부드럽게 줄어든다.
+UI는 한글 픽셀 글꼴 **Galmuri11 Bold·보통**(© Lee Minseo, SIL Open Font License 1.1)를 쓴다. 파일과 라이선스는 `Assets/Art/Resources/Fonts/`에 있다. 픽셀 글꼴이라 UI 배율이 1 이상(게임 창이 1280×720 이상)일 때 가장 또렷하다. 에디터 Game 창을 작게 두면 글자가 부드럽게 줄어든다.
 
 글꼴 파일이 없어져서 한글이 네모로 보이면 `Game` 오브젝트 → `GameBootstrapper` → **UI Font**에 한글 폰트(.ttf/.otf)를 넣는다.
 

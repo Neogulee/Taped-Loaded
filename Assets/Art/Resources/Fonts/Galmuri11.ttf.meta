@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 9cbb774adfec400a98cfe4565234fa00
+guid: 0bcf6e7ddab34d36891c60ebb60863d4
 TrueTypeFontImporter:
   externalObjects: {}
   serializedVersion: 4
@@ -9,7 +9,7 @@ TrueTypeFontImporter:
   characterPadding: 1
   includeFontData: 1
   fontNames:
-  - Galmuri11 Condensed
+  - Galmuri11
   fallbackFontReferences: []
   customCharacters: 
   fontRenderingMode: 2

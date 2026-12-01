@@ -3,9 +3,11 @@ using UnityEngine;
 namespace TapedLoaded.Presentation.UI
 {
     /// <summary>
-    /// UI 픽셀 글꼴(Galmuri11 Bold·Condensed, SIL OFL 1.1, Resources/Fonts/).
+    /// UI 픽셀 글꼴(Galmuri11 Bold·보통, SIL OFL 1.1, Resources/Fonts/).
     /// 두 굵기 모두 12px에 맞춰 그린 글꼴이라 글자 크기는 12나 24(정수 배)만 쓴다. 그 밖의 크기는 도트가 일그러진다.
-    /// Galmuri의 다른 굵기(14·11 보통·9)는 한글 일부가 다른 글꼴에서 온 글리프라 쓰지 않는다(README 참고).
+    /// 처음에는 본문에 Condensed를 썼는데 좌우가 좁아 보여서(플레이테스트) 보통으로 바꿨다. 보통의 한글 2,355자는
+    /// 작가가 직접 만든 글리프가 아니라고 Galmuri README가 밝히고 있다(닌텐도 DS 글꼴에서 영감, 작가는 권리 침해는 아니라고 적음).
+    /// 사용자가 알고 고른 것이다(2026-12-02). Bold는 모두 작가가 직접 만들었다.
     ///
     /// 화면을 정수 배가 아닌 배율로 늘이면(1280×720 기준 → 1920×1080은 1.5배) 글자 텍스처가 부드럽게 늘어나 번진다.
     /// 1배 이상이면 점 필터로 늘여 또렷하게 하고, 1배보다 작으면 점 필터는 획을 빠뜨려서 부드럽게 둔다(<see cref="SetCrisp"/>).
@@ -18,7 +20,7 @@ namespace TapedLoaded.Presentation.UI
         public const int LargeSize = 24;
 
         private const string BoldPath = "Fonts/Galmuri11-Bold";
-        private const string RegularPath = "Fonts/Galmuri11-Condensed";
+        private const string RegularPath = "Fonts/Galmuri11";
 
         private bool _crisp = true;
 

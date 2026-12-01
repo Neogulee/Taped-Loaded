@@ -168,5 +168,5 @@ flowchart LR
 | 입력 | `ENABLE_LEGACY_INPUT_MANAGER` / `ENABLE_INPUT_SYSTEM` 정의를 보고 켜진 쪽을 쓴다. 둘 다 못 쓰는 설정이면 시작할 때 경고를 남긴다 |
 | 패키지 | `Packages/manifest.json`에는 실제로 쓰는 것만 적는다: Test Framework, IMGUI 모듈, 오디오 모듈(효과음), IDE 연동. URP는 버전을 손으로 적지 않고 `UrpSetup`이 에디터에 맞는 버전으로 설치한다. 내장 모듈 목록은 에디터 버전마다 달라서(예: VR 모듈은 6.3부터 obsolete이고 제거될 예정) 안 쓰는 모듈까지 적으면 새 버전에서 패키지를 못 찾을 수 있다. 물리 등은 필요할 때 Package Manager > Built-in에서 켠다 |
 | 렌더 파이프라인 | URP + 2D 렌더러. Built-In Render Pipeline은 Unity 6.5부터 지원 중단이라 쓰지 않는다. 파이프라인 에셋은 GUID가 박힌 YAML이라 손으로 쓰지 않고, `UrpSetup`이 처음 열 때 URP 패키지가 없으면 Package Manager로 설치하고(버전은 에디터가 고른다), URP API로 에셋을 만들어 지정한다. URP 코드는 `TL_URP` 정의 안에 있어서 패키지가 없어도 컴파일된다(이미 다른 파이프라인이 지정돼 있으면 건드리지 않는다). 스프라이트는 `Sprite-Unlit-Default`를 쓰고, 셰이더가 빌드에서 빠져도 렌더러 기본 재질로 보인다 |
-| 한글 | UI는 픽셀 글꼴 Galmuri11 Bold·Condensed(`Resources/Fonts/`, SIL OFL 1.1)를 쓴다(04-design 4.3). 파일이 없을 때만 `GameBootstrapper.uiFont`로 돌아가고, 그것도 없으면 IMGUI 기본 폰트(OS 폰트)다 |
+| 한글 | UI는 픽셀 글꼴 Galmuri11 Bold·보통(`Resources/Fonts/`, SIL OFL 1.1)를 쓴다(04-design 4.3). 파일이 없을 때만 `GameBootstrapper.uiFont`로 돌아가고, 그것도 없으면 IMGUI 기본 폰트(OS 폰트)다 |
 | 씬 | `Assets/Scenes/Prototype.unity` 하나. 카메라와 `GameBootstrapper`만 있고 나머지는 코드가 조립한다. 빌드 설정에 등록돼 있다. 같은 씬을 `Taped-Loaded > Create Prototype Scene`으로 다시 만들 수 있다 |
