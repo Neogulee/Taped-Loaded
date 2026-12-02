@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using NUnit.Framework;
 using TapedLoaded.Content;
 using TapedLoaded.Domain.Combat;
+using TapedLoaded.Domain.Parts;
 using UnityEditor;
 using UnityEngine;
 
@@ -28,6 +29,19 @@ namespace TapedLoaded.Tests
             foreach (string id in ids)
             {
                 Assert.IsNotNull(Resources.Load<Texture2D>("Art/" + id), ArtFolder + "/" + id + ".png가 없다");
+            }
+        }
+
+        /// <summary>부품 카드 아이콘: 부품마다 part-&lt;id&gt;.png가 있고 모두 32px 판이다(UI가 1배·2배 정수 배로 그린다).</summary>
+        [Test]
+        public void EveryPart_HasA32pxCardIcon()
+        {
+            foreach (PartDefinition part in new BuiltInContentCatalog().Parts)
+            {
+                Texture2D icon = Resources.Load<Texture2D>("Art/part-" + part.Id);
+                Assert.IsNotNull(icon, ArtFolder + "/part-" + part.Id + ".png가 없다");
+                Assert.AreEqual(32, icon.width, part.Id + " 아이콘 폭");
+                Assert.AreEqual(32, icon.height, part.Id + " 아이콘 높이");
             }
         }
 

@@ -79,6 +79,62 @@ SHEETS = [
      "Each item small and simple with a bold dark outline"),
 ]
 
+# 부품 카드 아이콘(남은 것 5의 ⑨). id는 "part-" + PartDefinition.Id. 카드 왼쪽 위에 2배로 그린다(ImGuiDraw.PartIcon).
+# 2026-12: rd_lite__simple 32px, 부품마다 1장($0.05). 대상 설명은 모두 끝에 ICON_SUFFIX가 붙는다.
+# 이 환경의 셸은 결과 주소(S3)에 못 닿아서, Retro Diffusion MCP의 fix_pixel_art(neural, 32×32, $0.005)에 주소를 넘겨
+# PNG를 base64로 돌려받았다. 이때 바탕이 흰색으로 채워져 와서 generate.remove_white와 팔레트 맞추기로 다듬었다.
+# 처음 뽑은 타이어 조각은 검은 덩어리, 아이스팩은 흰 바탕에 묻히는 흰 주머니라서 설명을 바꿔 다시 뽑았다(seed 11).
+ICON_SUFFIX = ", single object icon, centered, bold dark outline, on a plain white background"
+
+PART_ICONS = [
+    # 부품 id, 이름(사람용), 대상 설명(ICON_SUFFIX 앞)
+    ("toothpick", "이쑤시개", "a small bundle of wooden toothpicks tied together"),
+    ("sewing_needle", "바늘", "a long silver sewing needle with red thread looped through its eye, diagonal"),
+    ("fridge_magnet", "냉장고 자석", "a red horseshoe fridge magnet with silver tips"),
+    ("compass", "나침반", "a round brass pocket compass with a red needle and a glass face"),
+    ("straw", "빨대", "a red and white striped bendy drinking straw, diagonal"),
+    ("cross_pipe", "+자 배관", "a grey metal plus-shaped cross pipe fitting with four open round ends"),
+    ("shower_head", "샤워기 헤드", "a round chrome shower head with a short neck, many small water holes on its face"),
+    ("fork", "포크", "a silver kitchen fork with three prongs, diagonal"),
+    ("rubber_band", "고무줄", "a small bundle of orange rubber bands looped together"),
+    ("ping_pong_ball", "탁구공", "a bright orange ping pong ball with a small shine highlight"),
+    ("tire_scrap", "고무 타이어 조각", "a curved strip cut from a dark grey rubber bicycle tire, showing clear zigzag tread on its surface"),
+    ("ice_pack", "아이스팩", "a medium blue gel cold pack pouch with white frost speckles and a darker blue border"),
+    ("frozen_peas", "냉동 완두콩", "a green plastic bag of frozen peas covered in frost"),
+    ("pc_fan", "컴퓨터 쿨러", "a square black computer cooling fan with grey curved blades and screw holes in the corners"),
+    ("battery", "건전지", "a rectangular 9-volt battery, black and gold with two snap terminals on top"),
+    ("copper_wire", "구리선", "a coil of shiny copper wire with two stripped ends sticking out"),
+    ("power_strip", "멀티탭", "an orange power strip extension block with three sockets and a short coiled black cable with a plug"),
+    ("spring", "스프링", "a big shiny silver steel coil spring, upright"),
+    ("oil_can", "윤활유", "a small green metal oil can with a long thin spout and a drop of oil, side view"),
+    ("rubber_grip", "고무 손잡이", "a black rubber handlebar grip with raised ridges, diagonal"),
+    ("bike_rack", "자전거 짐받이", "a black metal bicycle rear luggage rack with parallel rails, side view"),
+    ("rubber_gasket", "고무 패킹", "a thick black rubber o-ring gasket seal, a round ring"),
+    ("firecracker", "폭죽", "a red paper firecracker stick with a lit sparkling fuse"),
+    ("balloon", "풍선", "a shiny red party balloon with a curly string"),
+    ("butane_can", "부탄가스", "a portable blue and silver butane gas canister with a red warning label, upright"),
+    ("lighter", "라이터", "a red plastic disposable lighter with a small yellow flame on top"),
+    ("chili_flakes", "고춧가루", "a small glass shaker jar full of red chili pepper flakes with a metal cap"),
+    ("charcoal", "숯 덩어리", "a black charcoal briquette lump with glowing orange embers and cracks"),
+    ("pressure_weight", "압력솥 추", "the round black weighted pressure valve cap from a pressure cooker with a puff of white steam coming out"),
+    ("thermostat", "온도 조절기", "a round beige boiler thermostat with a big dial, temperature marks and a red needle"),
+    ("glue", "접착제", "a yellow squeeze tube of super glue with a red pointed cap and a glue drop"),
+    ("chewing_gum", "껌", "a sticky wad of bright pink chewing gum stretched with a string of gum"),
+    ("magnifier", "돋보기", "a magnifying glass with a round glass lens with a shine and a brown wooden handle, diagonal"),
+    ("hex_nut", "육각 너트", "a heavy thick bronze hex nut seen at an angle"),
+    ("razor_blade", "면도날", "a thin double-edged steel razor blade with a slotted center"),
+    ("glasses", "안경", "a pair of round brown tortoiseshell reading glasses, front view"),
+    ("dice", "주사위", "a red six-sided die cube with white pips hanging from a small metal keyring"),
+    ("wind_up_key", "태엽 장치", "a brass wind-up key with a butterfly shaped handle and a short shaft"),
+    ("plunger", "뚫어뻥", "a toilet plunger with a red rubber cup and a wooden handle, upright"),
+    ("hair_dryer", "헤어드라이어", "a pink handheld hair dryer, side view, nozzle pointing right"),
+    ("power_drill", "전동 드릴", "a yellow and black cordless power drill with a silver drill bit, side view, pointing right"),
+    ("car_battery", "자동차 배터리", "a black car battery box with a red positive terminal and a black negative terminal on top"),
+    ("fire_extinguisher", "소화기", "a red fire extinguisher with a black hose and a silver handle, upright"),
+    ("blender_blade", "믹서기 칼날", "a silver four-pronged blender blade assembly with sharp angled blades on a dark hub, top view"),
+    ("gas_torch", "가스 토치", "a handheld kitchen butane blow torch with a red body, black nozzle and a blue flame shooting right"),
+]
+
 # 제공자별 설정. 값은 generate.py로 먼저 본다(--yes 없으면 청구 없음).
 RETRO_DIFFUSION = {
     "endpoint": "https://api.retrodiffusion.ai/v2/inferences",
@@ -91,6 +147,8 @@ RETRO_DIFFUSION = {
     "tile_style": "rd_tile__single_tile",
     # 256×256만 되고 장당 $0.18. 물건마다 크기가 제각각으로 나온다.
     "sheet_style": "rd_pro__inventory_items",
+    # 부품 아이콘(PART_ICONS). 장당 $0.05, 32px에서도 덩어리가 또렷했다.
+    "icon_style": "rd_lite__simple",
 }
 
 PIXELLAB = {

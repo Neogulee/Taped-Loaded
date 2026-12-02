@@ -424,6 +424,7 @@ namespace TapedLoaded.App.Models
             return new PartCardViewModel
             {
                 InstanceId = part.InstanceId,
+                PartId = definition.Id,
                 Title = part.DisplayName,
                 RarityName = rarity.DisplayName,
                 RarityRank = rarity.Rank,

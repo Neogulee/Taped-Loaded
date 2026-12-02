@@ -304,20 +304,55 @@ namespace TapedLoaded.Presentation.UI
             return y + height + spacing;
         }
 
+        /// <summary>부품 아이콘(32px 그림)을 칸 크기 그대로 정수 배로 그릴 때 칸 한 변. 큰 카드는 2배(UI 도트와 같은 굵기).</summary>
+        public const float PartIconLarge = 64f;
+
+        /// <summary>좁은 카드(작업대 가방)와 총 정보의 부품 줄은 1배로 그린다. 2배면 제목이 들어갈 자리가 모자란다.</summary>
+        public const float PartIconSmall = 32f;
+
+        /// <summary>
+        /// 부품 아이콘 칸: 한 도트 외곽선 안에 판보다 밝은 바탕을 깔고 그림을 그린다. 검은 부품(자전거 짐받이·자동차 배터리)이
+        /// 남색 카드에 묻히지 않게 바탕을 밝힌다. 칸 한 변은 iconSize + 테두리 두 도트다. 차지한 한 변을 돌려준다.
+        /// </summary>
+        public static float PartIcon(float x, float y, Texture2D icon, float iconSize)
+        {
+            const float p = PixelFrames.Pixel;
+            float side = iconSize + p * 2f;
+            Fill(new Rect(x, y, side, side), PixelFrames.Ink);
+            var inner = new Rect(x + p, y + p, iconSize, iconSize);
+            Fill(inner, PixelFrames.Slate);
+            if (icon != null) GUI.DrawTexture(inner, icon, ScaleMode.ScaleToFit, true);
+            return side;
+        }
+
         /// <summary>
         /// 부품 카드 내용(사각형 버전). 제목·무게 → 희귀도·꼬리표 → 효과 줄 → 맨 아래 설명 순서.
+        /// 아이콘이 있으면 왼쪽 위에 칸을 두고 제목·희귀도 줄을 그 오른쪽으로 민다. 효과 줄은 아이콘 아래(또는 희귀도 줄 아래)부터 카드 폭을 다 쓴다.
         /// 공간이 모자라면 아래쪽(설명)부터 생략한다.
         /// </summary>
-        public static void PartCard(Rect rect, PartCardViewModel card, ImGuiStyles styles, bool showRanges)
+        public static void PartCard(Rect rect, PartCardViewModel card, ImGuiStyles styles, bool showRanges,
+            Texture2D icon = null, float iconSize = PartIconLarge)
         {
-            const float weightWidth = 72f;
-            GUI.Label(new Rect(rect.x, rect.y, rect.width - weightWidth, 24f), Colored(card.Title, RarityHex(card.RarityRank)), styles.Header);
-            GUI.Label(new Rect(rect.xMax - weightWidth, rect.y + 4f, weightWidth, 20f), Colored(card.WeightText, MutedHex), styles.SmallRight);
+            string weight = Colored(card.WeightText, MutedHex);
+            float weightWidth = styles.SmallRight.CalcSize(new GUIContent(weight)).x + 8f;
+
+            float textLeft = rect.x;
+            float iconBottom = rect.y;
+            if (icon != null)
+            {
+                float side = PartIcon(rect.x, rect.y, icon, iconSize);
+                textLeft = rect.x + side + 8f;
+                iconBottom = rect.y + side;
+            }
+
+            var head = new Rect(textLeft, rect.y, rect.xMax - textLeft, rect.height);
+            GUI.Label(new Rect(head.x, head.y, head.width - weightWidth, 24f), Colored(card.Title, RarityHex(card.RarityRank)), styles.Header);
+            GUI.Label(new Rect(rect.xMax - weightWidth, rect.y + 4f, weightWidth, 20f), weight, styles.SmallRight);
 
             float bottom = rect.yMax;
             float y = rect.y + 26f;
-            y = StackLabel(rect, y, MetaLine(card, false), styles.Small, bottom);
-            y += 6f;
+            y = StackLabel(head, y, MetaLine(card, false), styles.Small, bottom);
+            y = Mathf.Max(y, iconBottom) + 6f;
 
             for (int i = 0; i < card.Lines.Length; i++)
             {
@@ -336,10 +371,23 @@ namespace TapedLoaded.Presentation.UI
         }
 
         /// <summary>부품 카드 내용(GUILayout 버전). 바깥에서 BeginVertical로 감싸서 쓴다.</summary>
-        public static void PartCardBody(PartCardViewModel card, ImGuiStyles styles, bool showRanges)
+        public static void PartCardBody(PartCardViewModel card, ImGuiStyles styles, bool showRanges, Texture2D icon = null)
         {
             // 줄바꿈되는 라벨을 가로 묶음에 넣으면 폭 계산이 틀어져서 제목과 희귀도·꼬리표·무게를 각각 한 줄로 쓴다.
-            GUILayout.Label(Colored(card.Title, RarityHex(card.RarityRank)), styles.Header);
+            string title = Colored(card.Title, RarityHex(card.RarityRank));
+            if (icon != null)
+            {
+                // 아이콘 칸과 제목만 한 줄에 둔다. 제목은 한 줄이라 줄바꿈 폭 문제가 없다. 자리는 GetRect로 잡고 직접 그린다.
+                float side = PartIconSmall + PixelFrames.Pixel * 2f;
+                Rect row = GUILayoutUtility.GetRect(0f, side, GUILayout.ExpandWidth(true), GUILayout.Height(side));
+                PartIcon(row.x, row.y, icon, PartIconSmall);
+                GUI.Label(new Rect(row.x + side + 8f, row.y + (side - 24f) * 0.5f, row.width - side - 8f, 24f), title, styles.Header);
+            }
+            else
+            {
+                GUILayout.Label(title, styles.Header);
+            }
+
             GUILayout.Label(MetaLine(card, true), styles.Small);
 
             for (int i = 0; i < card.Lines.Length; i++)

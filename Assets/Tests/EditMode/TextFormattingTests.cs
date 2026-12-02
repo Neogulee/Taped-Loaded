@@ -14,6 +14,20 @@ namespace TapedLoaded.Tests
     {
         private readonly PartTextFormatter _formatter = new PartTextFormatter();
 
+        /// <summary>뷰가 부품 아이콘(part-&lt;id&gt;)을 찾을 수 있게 카드가 부품 종류 id를 들고 간다.</summary>
+        [Test]
+        public void Card_CarriesThePartId()
+        {
+            PartDefinition part = new PartDefinition("spring", "스프링", string.Empty, 1f, 1, null,
+                new[] { EffectRange.Fixed(new StatEffect(GunStat.Pierce, ModifierOp.Flat, 1f)) }, Array.Empty<EffectRange>(),
+                TestData.Rarity("흔함", 0));
+
+            PartCardViewModel card = _formatter.CreateCard(new PartInstance(7, part), 1);
+
+            Assert.AreEqual("spring", card.PartId);
+            Assert.AreEqual(7, card.InstanceId);
+        }
+
         [Test]
         public void RangedLine_ShowsRolledValueAndRange()
         {

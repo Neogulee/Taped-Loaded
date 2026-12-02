@@ -181,9 +181,13 @@
 [member?] Scripts/Presentation/UI/ImGuiScreens.cs: .verticalScrollbar
 [member?] Scripts/Presentation/UI/ImGuiScreens.cs: .white
 [member?] Scripts/Presentation/UI/ImGuiStyles.cs: .CalcHeight
+[member?] Scripts/Presentation/UI/ImGuiStyles.cs: .CalcSize
+[member?] Scripts/Presentation/UI/ImGuiStyles.cs: .ExpandWidth
+[member?] Scripts/Presentation/UI/ImGuiStyles.cs: .GetRect
 [member?] Scripts/Presentation/UI/ImGuiStyles.cs: .MiddleCenter
 [member?] Scripts/Presentation/UI/ImGuiStyles.cs: .Normal
 [member?] Scripts/Presentation/UI/ImGuiStyles.cs: .Repaint
+[member?] Scripts/Presentation/UI/ImGuiStyles.cs: .ScaleToFit
 [member?] Scripts/Presentation/UI/ImGuiStyles.cs: .UpperLeft
 [member?] Scripts/Presentation/UI/ImGuiStyles.cs: .UpperRight
 [member?] Scripts/Presentation/UI/ImGuiStyles.cs: .a

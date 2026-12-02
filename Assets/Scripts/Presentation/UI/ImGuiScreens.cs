@@ -25,6 +25,10 @@ namespace TapedLoaded.Presentation.UI
 
         protected void Defer(Action action) => Host.Enqueue(action);
 
+        /// <summary>부품 카드 아이콘(part-&lt;id&gt;). 그림이 없거나 아직 그림을 안 불렀으면 null이고, 카드는 아이콘 없이 그린다.</summary>
+        protected Texture2D PartIcon(PartCardViewModel card) =>
+            Host.Art != null && card != null ? Host.Art.PartIconOf(card.PartId) : null;
+
         protected static Rect Inset(Rect area, float margin) =>
             new Rect(area.x + margin, area.y + margin, area.width - margin * 2f, area.height - margin * 2f);
 
@@ -781,7 +785,7 @@ namespace TapedLoaded.Presentation.UI
                 if (GUI.Button(rect, GUIContent.none, styles.Tile)) _selected = i;
                 Color rarity = ImGuiDraw.Hex(ImGuiDraw.RarityHex(card.RarityRank));
                 ImGuiDraw.RarityStrip(rect, rarity);
-                ImGuiDraw.PartCard(Inset(rect, CardPadding), card, styles, selected);
+                ImGuiDraw.PartCard(Inset(rect, CardPadding), card, styles, selected, PartIcon(card));
                 if (selected) ImGuiDraw.Outline(rect, rarity, 2f);
             }
 
@@ -1162,7 +1166,7 @@ namespace TapedLoaded.Presentation.UI
 
                 Color rarity = ImGuiDraw.Hex(ImGuiDraw.RarityHex(card.RarityRank));
                 ImGuiDraw.RarityStrip(rect, rarity);
-                ImGuiDraw.PartCard(Inset(rect, CardPadding), card, styles, isSelected);
+                ImGuiDraw.PartCard(Inset(rect, CardPadding), card, styles, isSelected, PartIcon(card), ImGuiDraw.PartIconSmall);
                 if (isSelected) ImGuiDraw.Outline(rect, rarity, 2f);
             }
 
@@ -1292,7 +1296,7 @@ namespace TapedLoaded.Presentation.UI
                     if (GUI.Button(rect, GUIContent.none, styles.Tile)) _selected = i;
                     Color rarity = ImGuiDraw.Hex(ImGuiDraw.RarityHex(item.Part.RarityRank));
                     ImGuiDraw.RarityStrip(rect, rarity);
-                    ImGuiDraw.PartCard(Inset(rect, CardPadding), item.Part, styles, isSelected);
+                    ImGuiDraw.PartCard(Inset(rect, CardPadding), item.Part, styles, isSelected, PartIcon(item.Part));
                     if (isSelected) ImGuiDraw.Outline(rect, rarity, 2f);
 
                     var buy = new Rect(rect.x, rect.yMax + 8f, rect.width, BuyHeight);
@@ -1444,7 +1448,7 @@ namespace TapedLoaded.Presentation.UI
             if (GUI.Button(close, "닫기 (Tab)", styles.BigButton)) Defer(() => listener.OnClose());
         }
 
-        private static Vector2 DrawGun(Rect rect, GunCardViewModel gun, Vector2 scroll, ImGuiStyles styles)
+        private Vector2 DrawGun(Rect rect, GunCardViewModel gun, Vector2 scroll, ImGuiStyles styles)
         {
             GUILayout.BeginArea(rect);
             // 가로 스크롤 막대는 숨긴다. 줄바꿈 라벨이라 가로로 넘칠 일이 없다.
@@ -1458,7 +1462,7 @@ namespace TapedLoaded.Presentation.UI
             for (int p = 0; p < gun.Parts.Length; p++)
             {
                 GUILayout.Space(6f);
-                ImGuiDraw.PartCardBody(gun.Parts[p], styles, false);
+                ImGuiDraw.PartCardBody(gun.Parts[p], styles, false, PartIcon(gun.Parts[p]));
             }
 
             GUILayout.EndScrollView();

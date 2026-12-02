@@ -22,6 +22,9 @@ namespace TapedLoaded.App.Models
     {
         public int InstanceId { get; set; }
 
+        /// <summary>부품 종류 id. 예) "spring". 뷰가 부품 그림(part-spring)을 찾을 때 쓴다.</summary>
+        public string PartId { get; set; } = string.Empty;
+
         /// <summary>예) "스프링"</summary>
         public string Title { get; set; } = string.Empty;
 
