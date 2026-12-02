@@ -6,7 +6,7 @@ using TapedLoaded.Domain.Rewards;
 
 namespace TapedLoaded.Content
 {
-    /// <summary>고장 나서 폭주한 집 안 기계들과 보스 셋(로봇 경비견, 로봇청소기, 3D 프린터). 부수면 잡동사니가 떨어진다.</summary>
+    /// <summary>고장 나서 폭주한 집 안 기계들(일반 적 9종)과 보스 셋(로봇 경비견, 로봇청소기, 3D 프린터). 부수면 잡동사니가 떨어진다.</summary>
     public sealed class BuiltInEnemies
     {
         public BuiltInEnemies()
@@ -28,6 +28,25 @@ namespace TapedLoaded.Content
             DustBunny = new EnemyDefinition("dust_bunny", "먼지 뭉치", "#B9B2A8",
                 maxHealth: 5f, moveSpeed: 2.6f, radius: 0.3f, contactDamage: 5f, junkValue: 1,
                 behavior: new WeaveBehavior(amplitudeDegrees: 40f, cyclesPerSecond: 1.1f));
+
+            // 새 행동 셋(R-43~45). 토스터는 부서지면 식빵 두 장이 튀어나와 내달리고(분열),
+            // 서빙 로봇은 쟁반으로 앞을 막고(방패, 둘레를 돌거나 폭발·화상으로 뚫는다),
+            // 스프링클러는 바닥 밑에 숨어 다가와 솟아오르며 물줄기를 둘레로 뿌린다(숨었다 튀어나오기).
+            Toast = new EnemyDefinition("toast", "식빵", "#E0B56A",
+                maxHealth: 6f, moveSpeed: 3.2f, radius: 0.24f, contactDamage: 4f, junkValue: 1,
+                behavior: new ScurryBehavior(maxAngleDegrees: 45f, pauseChance: 0.15f, speedMultiplier: 1.3f));
+            Toaster = new EnemyDefinition("toaster", "토스터", "#C8553D",
+                maxHealth: 30f, moveSpeed: 1.8f, radius: 0.42f, contactDamage: 9f, junkValue: 2,
+                behavior: new ScurryBehavior(maxAngleDegrees: 25f, minDashSeconds: 0.5f, maxDashSeconds: 0.9f,
+                    pauseChance: 0.35f, pauseSeconds: 0.4f, speedMultiplier: 1f),
+                splitInto: Toast, splitCount: 2);
+            ServingBot = new EnemyDefinition("serving_bot", "서빙 로봇", "#A7B3C2",
+                maxHealth: 40f, moveSpeed: 1.5f, radius: 0.5f, contactDamage: 11f, junkValue: 3,
+                behavior: new ShieldBearerBehavior(turnDegreesPerSecond: 70f),
+                shield: new EnemyShield(arcDegrees: 140f, damageTaken: 0.2f));
+            Sprinkler = new EnemyDefinition("sprinkler", "스프링클러", "#4F8FBF",
+                maxHealth: 22f, moveSpeed: 2.6f, radius: 0.36f, contactDamage: 7f, junkValue: 2,
+                behavior: new AmbushBehavior());
 
             // 보스 셋. 마지막 스테이지에서 하나가 무작위로 나온다.
             RobotDog = new EnemyDefinition("robot_dog", "로봇 경비견", "#E08A3C",
@@ -55,6 +74,18 @@ namespace TapedLoaded.Content
 
         /// <summary>로봇청소기가 흡입을 마치면 뱉어 내는 작은 적.</summary>
         public EnemyDefinition DustBunny { get; }
+
+        /// <summary>부서지면 식빵 두 장으로 나뉜다(R-43).</summary>
+        public EnemyDefinition Toaster { get; }
+
+        /// <summary>토스터가 부서질 때 튀어나오는 작은 적.</summary>
+        public EnemyDefinition Toast { get; }
+
+        /// <summary>쟁반으로 앞을 막는다(R-44).</summary>
+        public EnemyDefinition ServingBot { get; }
+
+        /// <summary>바닥 밑에 숨었다가 솟아오른다(R-45).</summary>
+        public EnemyDefinition Sprinkler { get; }
 
         public EnemyDefinition RobotDog { get; }
 
@@ -85,9 +116,11 @@ namespace TapedLoaded.Content
                     new LootEntry(parts.BlenderBlade, 0.5f),
                     new LootEntry(parts.GasTorch, 0.5f)),
                 Spawns(0.9f, 1, 3,
-                    new SpawnEntry(enemies.MiniCleaner, 5f),
-                    new SpawnEntry(enemies.Drone, 3f),
-                    new SpawnEntry(enemies.SecurityBot, 1f)),
+                    new SpawnEntry(enemies.MiniCleaner, 4f),
+                    new SpawnEntry(enemies.Toaster, 2.5f),
+                    new SpawnEntry(enemies.Drone, 2f),
+                    new SpawnEntry(enemies.SecurityBot, 1f),
+                    new SpawnEntry(enemies.ServingBot, 0.8f)),
                 floorColorHex: "#3D2B22"),
 
             new RoomDefinition("bathroom", "욕실", "샤워기 헤드·헤어드라이어·면도날·고무 패킹이 잘 나와요.", RoomKind.Combat,
@@ -104,8 +137,9 @@ namespace TapedLoaded.Content
                     new LootEntry(parts.Plunger, 1f)),
                 Spawns(0.85f, 1, 3,
                     new SpawnEntry(enemies.Drone, 4f),
-                    new SpawnEntry(enemies.MiniCleaner, 3f),
-                    new SpawnEntry(enemies.SecurityBot, 1.5f)),
+                    new SpawnEntry(enemies.MiniCleaner, 2.5f),
+                    new SpawnEntry(enemies.Sprinkler, 2f),
+                    new SpawnEntry(enemies.SecurityBot, 1f)),
                 floorColorHex: "#203238"),
 
             new RoomDefinition("garage", "차고", "건전지·멀티탭·고무 타이어 조각·자전거 짐받이가 잘 나와요.", RoomKind.Combat,
@@ -125,8 +159,10 @@ namespace TapedLoaded.Content
                     new LootEntry(parts.CarBattery, 0.5f)),
                 Spawns(1.0f, 1, 3,
                     new SpawnEntry(enemies.SecurityBot, 3f),
+                    new SpawnEntry(enemies.MiniCleaner, 2f),
                     new SpawnEntry(enemies.BallBot, 1.5f),
-                    new SpawnEntry(enemies.MiniCleaner, 2f)),
+                    new SpawnEntry(enemies.ServingBot, 1.2f),
+                    new SpawnEntry(enemies.Sprinkler, 1f)),
                 floorColorHex: "#2C2D2F"),
 
             new RoomDefinition("storage", "창고", "폭죽·풍선·주사위·태엽 장치가 잘 나와요.", RoomKind.Combat,
@@ -149,7 +185,8 @@ namespace TapedLoaded.Content
                     new SpawnEntry(enemies.SecurityBot, 2f),
                     new SpawnEntry(enemies.BallBot, 2f),
                     new SpawnEntry(enemies.MiniCleaner, 2f),
-                    new SpawnEntry(enemies.Drone, 1f)),
+                    new SpawnEntry(enemies.ServingBot, 1.5f),
+                    new SpawnEntry(enemies.Toaster, 1.5f)),
                 floorColorHex: "#302C1E"),
         };
 
@@ -161,7 +198,8 @@ namespace TapedLoaded.Content
                 Spawns(2.0f, 1, 2,
                     new SpawnEntry(enemies.MiniCleaner, 3f),
                     new SpawnEntry(enemies.Drone, 2f),
-                    new SpawnEntry(enemies.SecurityBot, 1f)),
+                    new SpawnEntry(enemies.SecurityBot, 1f),
+                    new SpawnEntry(enemies.ServingBot, 1f)),
                 enemies.RobotDog,
                 "#35222F"),
 
@@ -170,7 +208,8 @@ namespace TapedLoaded.Content
                 Spawns(2.0f, 1, 2,
                     new SpawnEntry(enemies.Drone, 2f),
                     new SpawnEntry(enemies.MiniCleaner, 2f),
-                    new SpawnEntry(enemies.DustBunny, 2f)),
+                    new SpawnEntry(enemies.DustBunny, 2f),
+                    new SpawnEntry(enemies.Sprinkler, 1f)),
                 enemies.RobotVacuum,
                 "#2B2F38"),
 
@@ -178,7 +217,8 @@ namespace TapedLoaded.Content
                 LootTable.Empty,
                 Spawns(2.4f, 1, 2,
                     new SpawnEntry(enemies.MiniCleaner, 2f),
-                    new SpawnEntry(enemies.SecurityBot, 1f)),
+                    new SpawnEntry(enemies.SecurityBot, 1f),
+                    new SpawnEntry(enemies.Toaster, 1f)),
                 enemies.Printer,
                 "#2F2A1F"),
         };

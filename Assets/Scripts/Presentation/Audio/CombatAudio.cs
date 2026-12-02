@@ -122,6 +122,10 @@ namespace TapedLoaded.Presentation.Audio
                 case CombatEventType.EliteSpawned:
                     PlayAt(Sfx.Alarm, e.Position, 1f, 0f);
                     break;
+                case CombatEventType.ShieldBlocked:
+                    // R-44: 쟁반에 막힌 탄은 튕김 소리를 높게 낸다. 맞은 소리(Hit)도 같이 난다.
+                    PlayAt(Sfx.Bounce, e.Position, 0.8f, 0.05f, 1.35f);
+                    break;
             }
         }
 
@@ -155,13 +159,13 @@ namespace TapedLoaded.Presentation.Audio
         }
 
         /// <summary>전투 안 어느 자리에서 난 소리. 플레이어 기준으로 좌우를 나누고 멀면 줄인다.</summary>
-        private void PlayAt(Sfx sound, Vec2 position, float volume = 1f, float pitchVariation = 0.05f)
+        private void PlayAt(Sfx sound, Vec2 position, float volume = 1f, float pitchVariation = 0.05f, float pitch = 1f)
         {
             Vec2 listener = _world.Player.Position;
             float pan = Mathf.Clamp((position.X - listener.X) / PanDistance, -1f, 1f) * MaxPan;
             float distance = Vec2.Distance(position, listener);
             float falloff = 1f - FalloffAmount * Mathf.Clamp01((distance - NearDistance) / FalloffRange);
-            _player.Play(sound, volume * falloff, Vary(pitchVariation), pan);
+            _player.Play(sound, volume * falloff, Vary(pitchVariation) * pitch, pan);
         }
 
         /// <summary>1 근처에서 ±amount만큼 흔든 음높이. 같은 소리가 반복돼도 덜 기계적으로 들린다.</summary>

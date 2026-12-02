@@ -25,6 +25,15 @@ namespace TapedLoaded.Domain.Combat
         /// <summary>엘리트가 나왔다(R-36). 값은 최대 체력.</summary>
         EliteSpawned,
 
+        /// <summary>탄이 방패에 막혔다(R-44). 값은 줄어든 뒤 들어간 피해. 같은 자리에 Hit도 함께 기록된다.</summary>
+        ShieldBlocked,
+
+        /// <summary>숨어 있던 적이 솟아올랐다(R-45). 이때부터 맞는다.</summary>
+        EnemySurfaced,
+
+        /// <summary>적이 바닥 밑으로 숨었다(R-45).</summary>
+        EnemyBurrowed,
+
         /// <summary>총이 한 번 쐈다. 여러 발이 한꺼번에 나가도 한 번이다. 값은 그 한 번의 피해 합(한 발 × 발 수 × 강화 배율). 효과음용.</summary>
         GunFired,
     }

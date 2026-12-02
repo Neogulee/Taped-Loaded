@@ -35,6 +35,20 @@ ASSETS = [
     ("dust_bunny", "먼지 뭉치", 24,
      "cute fluffy grey-beige dust bunny enemy in anime manga style, a round ball of dust and lint with stray fluffy wisps, "
      "tiny angry black eyes, front view, full body"),
+    # 새 적 넷(R-43~45). 지금 들어 있는 그림은 tools/art/placeholders.py가 코드로 그린 임시판이다(돈이 안 든다).
+    # AI로 바꿀 때는 아래 설명으로 뽑아 --pick한다. 서빙 로봇의 쟁반은 보는 쪽(오른쪽)에 세워 들어야 방패로 읽힌다.
+    ("toaster", "토스터(부서지면 식빵 둘)", 34,
+     "cute angry red toaster robot enemy in anime manga style, two slices of bread poking out of the top slots, "
+     "chrome lever on the side, big angry eyes on the front, tiny stubby feet, front view, full body"),
+    ("toast", "식빵(토스터 조각)", 20,
+     "cute angry slice of toast bread enemy in anime manga style filling the whole frame, golden brown crust, "
+     "tiny angry black eyes, front view, full body"),
+    ("serving_bot", "서빙 로봇(쟁반 방패)", 40,
+     "cute silver restaurant serving robot enemy in anime manga style, round dome head with a glowing cyan visor, "
+     "holding a big round metal tray upright on its right side like a shield, small wheels, front view, full body"),
+    ("sprinkler", "스프링클러(숨었다 솟음)", 30,
+     "cute angry pop-up lawn sprinkler robot enemy in anime manga style rising out of a hole in the floor, blue "
+     "nozzle head with angry eyes, metal riser pipe, water droplets spraying out, front view, full body"),
     # 104px로 뽑으면 개를 작게(45px) 그리고 흰 판 위에 얹었다. "filling the whole frame"을 넣자 꽉 차게 그렸다.
     # 바탕 지우기가 흰 판을 못 지워서 generate.remove_white로 지웠다.
     ("robot_dog", "보스: 로봇 경비견", 104,

@@ -189,6 +189,84 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
+        public void Splitter_BreaksIntoPieces_ThatPopApart()
+        {
+            // R-43: 부서지면 조각이 둘레로 튀어나와 흩어진다. 조각은 다시 나뉘지 않는다.
+            var loadout = TestData.Loadout(_gunRules, TestData.Gun(damage: 50f, fireRate: 2f));
+            var world = new CombatWorld(TestData.Setup(loadout), new SplitMix64Random(4));
+            var piece = new EnemyDefinition("piece", "조각", "#FFFFFF", 1000f, 0f, 0.2f, 0f, 1);
+            var splitter = new EnemyDefinition("splitter", "분열", "#FFFFFF", 10f, 0f, 0.4f, 0f, 2, splitInto: piece, splitCount: 3);
+            Vec2 at = new Vec2(4f, 0f);
+            world.SpawnEnemy(splitter, at);
+
+            Assert.IsTrue(TestData.StepUntil(world, () => CountAlive(world, piece) == 3, 120), "조각 셋이 나온다");
+            Assert.AreEqual(0, CountAlive(world, splitter), "부서진 것은 사라진다");
+
+            TestData.StepFor(world, 0.4f);
+            foreach (Enemy enemy in world.Enemies)
+            {
+                Assert.Greater(Vec2.Distance(enemy.Position, at), 0.8f, "한 점에 겹치지 않고 밀려 나간다");
+            }
+
+            Assert.AreEqual(3, CountAlive(world, piece));
+        }
+
+        [Test]
+        public void Shield_BlocksShotsFromTheFront_AndStopsThem()
+        {
+            // R-44: 쟁반 쪽에서 온 탄은 피해가 0.2배로 줄고, 관통이 남아도 그 자리에서 멈춘다.
+            var loadout = TestData.Loadout(_gunRules, TestData.Gun(damage: 10f, fireRate: 3f, pierce: 5f));
+            var world = new CombatWorld(TestData.Setup(loadout), new SplitMix64Random(5));
+            Enemy bearer = world.SpawnEnemy(ShieldDef(), new Vec2(5f, 0f));
+            Enemy behind = world.SpawnEnemy(TestData.Enemy(health: 1000f), new Vec2(7f, 0f));
+
+            Assert.IsTrue(TestData.StepUntil(world, () => bearer.Health < bearer.MaxHealth, 120));
+            Assert.AreEqual(bearer.MaxHealth - 2f, bearer.Health, 1e-3f);
+            Assert.IsTrue(HasEvent(world, CombatEventType.ShieldBlocked), "막힌 것을 화면·소리에 알린다");
+
+            TestData.StepFor(world, 1f);
+            Assert.AreEqual(behind.MaxHealth, behind.Health, 1e-3f, "막힌 탄은 뒤의 적까지 꿰뚫지 못한다");
+        }
+
+        [Test]
+        public void Shield_DoesNotCoverItsBack()
+        {
+            // R-44: 쟁반이 반대쪽을 보고 있으면 탄이 그대로 들어간다.
+            var loadout = TestData.Loadout(_gunRules, TestData.Gun(damage: 10f, fireRate: 3f));
+            var world = new CombatWorld(TestData.Setup(loadout), new SplitMix64Random(5));
+            Enemy bearer = world.SpawnEnemy(ShieldDef(), new Vec2(5f, 0f));
+            bearer.Heading = Vec2.Right;
+
+            Assert.IsTrue(TestData.StepUntil(world, () => bearer.Health < bearer.MaxHealth, 120));
+            Assert.AreEqual(bearer.MaxHealth - 10f, bearer.Health, 1e-3f);
+            Assert.IsFalse(HasEvent(world, CombatEventType.ShieldBlocked));
+        }
+
+        [Test]
+        public void Ambusher_HidesUntouchable_ThenSurfacesAndSpraysARing()
+        {
+            // R-45: 숨은 동안에는 총이 겨누지 않고 몸에 닿아도 아프지 않다. 솟아오르면 고리로 예고한 뒤 둘레로 쏘고, 그때부터 맞는다.
+            var loadout = TestData.Loadout(_gunRules, TestData.Gun(damage: 10f, fireRate: 3f));
+            var world = new CombatWorld(TestData.Setup(loadout), new SplitMix64Random(6));
+            var behavior = new AmbushBehavior(minBurrowedSeconds: 1f, maxBurrowedSeconds: 1f, surfaceDistance: 3f,
+                windUpSeconds: 0.4f, exposedSeconds: 1f, shotCount: 6, shotDamage: 5f, secondVolley: false);
+            var definition = new EnemyDefinition("ambusher", "숨는 적", "#FFFFFF", 1000f, 2f, 0.4f, 20f, 1, behavior);
+            Enemy ambusher = world.SpawnEnemy(definition, new Vec2(0.3f, 0f));
+
+            TestData.StepFor(world, 0.8f);
+            Assert.IsTrue(ambusher.IsBurrowed);
+            Assert.AreEqual(0, world.Projectiles.Count, "숨은 적은 겨누지 않는다");
+            Assert.AreEqual(world.Player.MaxHealth, world.Player.Health, 1e-3f, "발밑을 지나가도 아프지 않다");
+
+            Assert.IsTrue(TestData.StepUntil(world, () => !ambusher.IsBurrowed, 120));
+            Assert.IsTrue(HasEvent(world, CombatEventType.EnemySurfaced));
+            Assert.AreEqual(TelegraphKind.Ring, ambusher.TelegraphKind, "솟아오르며 고리로 예고한다");
+
+            Assert.IsTrue(TestData.StepUntil(world, () => world.EnemyShots.Count >= 6, 120), "둘레로 여섯 발");
+            Assert.IsTrue(TestData.StepUntil(world, () => ambusher.Health < ambusher.MaxHealth, 120), "드러난 동안에는 맞는다");
+        }
+
+        [Test]
         public void Elites_ComeAtTheirTimes_BiggerTougherAndRicher()
         {
             // R-36: 10초 버티기 → 3.5초, 7초에 하나씩. 체력 ×6, 크기 ×1.4, 몸통 피해 ×1.5, 잡동사니 ×6.
@@ -261,6 +339,33 @@ namespace TapedLoaded.Tests
 
         private static EnemyDefinition Def(IEnemyBehavior behavior, float speed = 2f, float radius = 0.4f, bool boss = false) =>
             new EnemyDefinition("test_" + behavior.GetType().Name, "시험", "#FFFFFF", 1000f, speed, radius, 0f, 1, behavior, boss);
+
+        /// <summary>돌지도 들이받지도 않고 제자리에서 처음 본 쪽(플레이어 쪽)만 막는 쟁반 든 적.</summary>
+        private static EnemyDefinition ShieldDef() =>
+            new EnemyDefinition("shield_test", "쟁반", "#FFFFFF", 1000f, 0f, 0.4f, 0f, 1,
+                new ShieldBearerBehavior(turnDegreesPerSecond: 0f, bashDistance: 0f),
+                shield: new EnemyShield(arcDegrees: 140f, damageTaken: 0.2f));
+
+        private static int CountAlive(CombatWorld world, EnemyDefinition definition)
+        {
+            int count = 0;
+            foreach (Enemy enemy in world.Enemies)
+            {
+                if (enemy.IsAlive && enemy.Definition == definition) count++;
+            }
+
+            return count;
+        }
+
+        private static bool HasEvent(CombatWorld world, CombatEventType type)
+        {
+            foreach (CombatEvent e in world.Events)
+            {
+                if (e.Type == type) return true;
+            }
+
+            return false;
+        }
 
         private static void AddAll(List<EnemyDefinition> list, SpawnTable spawns)
         {

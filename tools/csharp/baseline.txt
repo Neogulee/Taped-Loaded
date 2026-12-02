@@ -10,6 +10,7 @@
 [member?] Scripts/App/Views/ViewContracts.cs: .Clone
 [member?] Scripts/Domain/Combat/CombatWorld.cs: .MaxValue
 [member?] Scripts/Domain/Combat/CombatWorld.cs: .Sort
+[member?] Scripts/Domain/Combat/EnemyBehaviors.cs: .MaxValue
 [member?] Scripts/Domain/Common/MathUtil.cs: .AwayFromZero
 [member?] Scripts/Domain/Effects/OnHitBurnEffect.cs: .Expect
 [member?] Scripts/Domain/Effects/OnHitChainEffect.cs: .Expect

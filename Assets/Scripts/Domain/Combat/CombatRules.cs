@@ -84,5 +84,8 @@ namespace TapedLoaded.Domain.Combat
 
         /// <summary>엘리트가 떨구는 잡동사니 배율. 잡으면 보상 게이지가 크게 찬다.</summary>
         public int EliteJunkMultiplier { get; set; } = 6;
+
+        /// <summary>분열(R-43): 부서진 적에서 튀어나온 조각이 밀려 나가는 거리. 한 점에 겹쳐 나오지 않게 한다.</summary>
+        public float SplitPopDistance { get; set; } = 1.2f;
     }
 }

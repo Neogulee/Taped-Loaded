@@ -15,6 +15,7 @@ Unity 밖에서 쓰는 개발 도구. 모두 Python 3.9 이상이고, Unity는 �
 | `sfx/verify_cs.py` | `SoundBank.cs`를 고친 뒤 | C# 레시피·크기 표가 파이썬 판(`sfx/recipes.py`)과 같은지 대조한다 |
 | `balance/part_audit.py` | 부품 수치를 고친 뒤, 밸런스를 볼 때 | 부품 하나를 시작 총에 붙였을 때의 DPS 배율·초당 열·값을 표로 뽑는다(파이썬으로 옮긴 어림). 결과는 `docs/balance-notes.md` 3절에 붙인다 |
 | `art/generate.py` | 그림을 새로 뽑을 때 | 값을 먼저 보여 주고, `--yes`면 Retro Diffusion(또는 PixelLab)으로 후보를 뽑아 `tools/art/out/`에 쌓는다. `--pick`으로 고른 것만 `Assets/Art/Resources/Art/`에 `.meta`와 함께 넣는다 |
+| `art/placeholders.py` | AI로 뽑기 전 임시 그림이 필요할 때 | 돈 없이 코드로 도트 그림을 그려(ENDESGA 32, 1px 외곽선) `generate.py`와 같은 다듬기·`.meta`로 넣는다. `--preview 파일.png`는 넣지 않고 8배 미리보기만 만든다. 지금은 토스터·식빵·서빙 로봇·스프링클러 |
 
 ## C# 정적 점검
 

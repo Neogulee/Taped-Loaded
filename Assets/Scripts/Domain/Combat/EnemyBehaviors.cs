@@ -84,6 +84,15 @@ namespace TapedLoaded.Domain.Combat
             }
         }
 
+        /// <summary>count발을 둘레로 고르게 쏜다. 첫 발은 startDegrees 방향이다.</summary>
+        public static void FireRing(Enemy enemy, IEnemyContext context, int count, float startDegrees, float speed, float damage, float radius)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                context.FireEnemyShot(enemy.Position, Vec2.FromAngleDegrees(startDegrees + 360f * i / count), speed, damage, radius);
+            }
+        }
+
         /// <summary>count발을 spread 각도 안에 고르게 쏜다. 한 발이면 정면으로.</summary>
         public static void FireFan(Enemy enemy, IEnemyContext context, Vec2 aim, int count, float spread, float speed, float damage, float radius)
         {
@@ -608,6 +617,222 @@ namespace TapedLoaded.Domain.Combat
 
                     return EnemySteering.KeepDistance(toward, distance, _preferredDistance, 1.5f, enemy.Definition.MoveSpeed, enemy.Wobble);
             }
+        }
+    }
+
+    /// <summary>
+    /// 서빙 로봇(R-44): 쟁반(방패, <see cref="EnemyShield"/>)을 든 채 천천히 다가온다. 쟁반은 <see cref="Enemy.Heading"/> 쪽을 막고,
+    /// 플레이어 쪽으로 정해진 빠르기로만 돌아간다. 그래서 둘레를 돌면 등이 드러난다.
+    /// 가까워지면 멈춰서 쟁반을 치켜들고(선 예고) 앞으로 짧게 들이받는다. 예고 동안에는 돌지 않는다.
+    /// </summary>
+    public sealed class ShieldBearerBehavior : IEnemyBehavior
+    {
+        private const int Advance = 0;
+        private const int WindUp = 1;
+        private const int Bash = 2;
+        private const int Rest = 3;
+
+        private readonly float _turnDegreesPerSecond;
+        private readonly float _bashDistance;
+        private readonly float _windUp;
+        private readonly float _bashSpeedMultiplier;
+        private readonly float _bashSeconds;
+        private readonly float _restSeconds;
+        private readonly float _cooldown;
+
+        public ShieldBearerBehavior(
+            float turnDegreesPerSecond = 70f,
+            float bashDistance = 2.2f,
+            float windUpSeconds = 0.5f,
+            float bashSpeedMultiplier = 4f,
+            float bashSeconds = 0.35f,
+            float restSeconds = 0.6f,
+            float cooldownSeconds = 2.5f)
+        {
+            _turnDegreesPerSecond = Math.Max(0f, turnDegreesPerSecond);
+            _bashDistance = bashDistance;
+            _windUp = Math.Max(0.01f, windUpSeconds);
+            _bashSpeedMultiplier = bashSpeedMultiplier;
+            _bashSeconds = bashSeconds;
+            _restSeconds = restSeconds;
+            _cooldown = cooldownSeconds;
+        }
+
+        public void Begin(Enemy enemy, IEnemyContext context)
+        {
+            enemy.Heading = EnemySteering.Toward(enemy, context, out _);
+            enemy.AttackTimer = context.Random.Range(0.5f, Math.Max(0.5f, _cooldown));
+        }
+
+        public Vec2 Update(Enemy enemy, IEnemyContext context, float deltaTime)
+        {
+            Vec2 toward = EnemySteering.Toward(enemy, context, out float distance);
+            float speed = enemy.Definition.MoveSpeed;
+
+            switch (enemy.Phase)
+            {
+                case WindUp:
+                    enemy.PhaseTimer -= deltaTime;
+                    enemy.SetTelegraph(TelegraphKind.Line, 1f - enemy.PhaseTimer / _windUp, speed * _bashSpeedMultiplier * _bashSeconds);
+                    if (enemy.PhaseTimer <= 0f)
+                    {
+                        enemy.Phase = Bash;
+                        enemy.PhaseTimer = _bashSeconds;
+                        enemy.ClearTelegraph();
+                    }
+
+                    return Vec2.Zero;
+
+                case Bash:
+                    enemy.PhaseTimer -= deltaTime;
+                    if (enemy.PhaseTimer <= 0f)
+                    {
+                        enemy.Phase = Rest;
+                        enemy.PhaseTimer = _restSeconds;
+                    }
+
+                    return enemy.Heading * (speed * _bashSpeedMultiplier);
+
+                case Rest:
+                    enemy.PhaseTimer -= deltaTime;
+                    Turn(enemy, toward, deltaTime);
+                    if (enemy.PhaseTimer <= 0f)
+                    {
+                        enemy.Phase = Advance;
+                        enemy.AttackTimer = _cooldown;
+                    }
+
+                    return Vec2.Zero;
+
+                default:
+                    Turn(enemy, toward, deltaTime);
+                    enemy.AttackTimer -= deltaTime;
+                    if (enemy.AttackTimer <= 0f && distance <= _bashDistance)
+                    {
+                        enemy.Phase = WindUp;
+                        enemy.PhaseTimer = _windUp;
+                        return Vec2.Zero;
+                    }
+
+                    return toward * speed;
+            }
+        }
+
+        private void Turn(Enemy enemy, Vec2 toward, float deltaTime)
+        {
+            Vec2 heading = enemy.Heading.SqrMagnitude > 1e-6f ? enemy.Heading : toward;
+            enemy.Heading = Vec2.RotateTowards(heading, toward, _turnDegreesPerSecond * deltaTime).Normalized;
+        }
+    }
+
+    /// <summary>
+    /// 스프링클러(R-45): 바닥 밑에 숨어(<see cref="Enemy.IsBurrowed"/>) 플레이어 가까이로 파고든다. 숨은 동안에는 맞지도 않고 아프게 하지도 않는다.
+    /// 때가 되면 솟아올라 고리로 예고한 뒤 물줄기를 둘레로 뿌리고, 잠깐 드러나 있다가 반 칸 비켜 한 번 더 뿌리고 다시 숨는다.
+    /// 솟아오르는 예고부터 맞을 수 있으므로, 고리를 보고 피하면서 드러난 동안 때린다.
+    /// </summary>
+    public sealed class AmbushBehavior : IEnemyBehavior
+    {
+        private const int Burrowed = 0;
+        private const int Surfacing = 1;
+        private const int Exposed = 2;
+
+        private readonly float _minBurrowed;
+        private readonly float _maxBurrowed;
+        private readonly float _burrowSpeedMultiplier;
+        private readonly float _surfaceDistance;
+        private readonly float _windUp;
+        private readonly float _exposedSeconds;
+        private readonly int _shotCount;
+        private readonly float _shotSpeed;
+        private readonly float _shotDamage;
+        private readonly float _shotRadius;
+        private readonly bool _secondVolley;
+
+        public AmbushBehavior(
+            float minBurrowedSeconds = 1.6f,
+            float maxBurrowedSeconds = 2.6f,
+            float burrowSpeedMultiplier = 1.6f,
+            float surfaceDistance = 3f,
+            float windUpSeconds = 0.7f,
+            float exposedSeconds = 1.8f,
+            int shotCount = 8,
+            float shotSpeed = 5f,
+            float shotDamage = 7f,
+            float shotRadius = 0.2f,
+            bool secondVolley = true)
+        {
+            _minBurrowed = Math.Max(0f, minBurrowedSeconds);
+            _maxBurrowed = Math.Max(_minBurrowed, maxBurrowedSeconds);
+            _burrowSpeedMultiplier = burrowSpeedMultiplier;
+            _surfaceDistance = surfaceDistance;
+            _windUp = Math.Max(0.01f, windUpSeconds);
+            _exposedSeconds = Math.Max(0.01f, exposedSeconds);
+            _shotCount = Math.Max(1, shotCount);
+            _shotSpeed = shotSpeed;
+            _shotDamage = shotDamage;
+            _shotRadius = shotRadius;
+            _secondVolley = secondVolley;
+        }
+
+        public void Begin(Enemy enemy, IEnemyContext context) => Burrow(enemy, context.Random);
+
+        public Vec2 Update(Enemy enemy, IEnemyContext context, float deltaTime)
+        {
+            Vec2 toward = EnemySteering.Toward(enemy, context, out float distance);
+
+            switch (enemy.Phase)
+            {
+                case Surfacing:
+                    enemy.PhaseTimer -= deltaTime;
+                    enemy.SetTelegraph(TelegraphKind.Ring, 1f - enemy.PhaseTimer / _windUp, enemy.Radius + 1.2f);
+                    if (enemy.PhaseTimer <= 0f)
+                    {
+                        enemy.ClearTelegraph();
+                        EnemySteering.FireRing(enemy, context, _shotCount, toward.AngleDegrees, _shotSpeed, _shotDamage, _shotRadius);
+                        enemy.Phase = Exposed;
+                        enemy.PhaseTimer = _exposedSeconds;
+                        enemy.SecondaryTimer = _secondVolley ? _exposedSeconds * 0.5f : float.MaxValue;
+                    }
+
+                    return Vec2.Zero;
+
+                case Exposed:
+                    enemy.PhaseTimer -= deltaTime;
+                    enemy.SecondaryTimer -= deltaTime;
+                    if (enemy.SecondaryTimer <= 0f)
+                    {
+                        // 두 번째는 반 칸 비켜 뿌려서, 첫 물줄기 사이로 피한 자리를 덮는다.
+                        EnemySteering.FireRing(enemy, context, _shotCount, toward.AngleDegrees + 180f / _shotCount, _shotSpeed, _shotDamage, _shotRadius);
+                        enemy.SecondaryTimer = float.MaxValue;
+                    }
+
+                    if (enemy.PhaseTimer <= 0f) Burrow(enemy, context.Random);
+                    return Vec2.Zero;
+
+                default:
+                    enemy.PhaseTimer -= deltaTime;
+                    if (enemy.PhaseTimer <= 0f && distance <= _surfaceDistance + 1.5f)
+                    {
+                        enemy.IsBurrowed = false;
+                        enemy.Phase = Surfacing;
+                        enemy.PhaseTimer = _windUp;
+                        enemy.SetTelegraph(TelegraphKind.Ring, 0f, enemy.Radius + 1.2f);
+                        return Vec2.Zero;
+                    }
+
+                    // 플레이어 발밑까지 오지 않고 조금 떨어진 둘레를 맴돈다. 바로 밑에서 솟으면 피할 틈이 없다.
+                    float speed = enemy.Definition.MoveSpeed * _burrowSpeedMultiplier;
+                    return EnemySteering.KeepDistance(toward, distance, _surfaceDistance, 0.5f, speed, enemy.Wobble);
+            }
+        }
+
+        private void Burrow(Enemy enemy, IRandom random)
+        {
+            enemy.IsBurrowed = true;
+            enemy.Phase = Burrowed;
+            enemy.PhaseTimer = random.Range(_minBurrowed, _maxBurrowed);
+            enemy.Wobble = random.NextFloat() < 0.5f ? 1f : -1f;
+            enemy.ClearTelegraph();
         }
     }
 }

@@ -113,6 +113,16 @@ namespace TapedLoaded.Presentation.Rendering
         private static readonly Color EliteBarBack = new Color(0f, 0f, 0f, 0.6f);
         private const float EliteBarHeight = 4f * Px;
 
+        // 방패(R-44): 보는 쪽 앞에 쟁반 막대를 그린다. 그림만으로는 쟁반이 지금 어느 쪽을 막는지 안 읽혀서다.
+        private static readonly Color ShieldColor = new Color(0.86f, 0.9f, 0.96f, 0.9f);
+        private static readonly Color ShieldBlockColor = new Color(0.9f, 0.95f, 1f, 0.8f);
+        private const float ShieldWidth = 3f * Px;
+
+        // 숨은 적(R-45): 그림 대신 흙 둔덕(납작한 어두운 원)이 꿈틀대고 흙먼지가 인다.
+        private static readonly Color BurrowColor = new Color(0.1f, 0.07f, 0.06f, 0.45f);
+        private static readonly Color DirtColor = new Color32(0x73, 0x3e, 0x39, 255);
+        private const float DirtPerSecond = 6f;
+
         // 화염 방사(R-39) 불길 색: 갓 나온 속불 → 주황 → 사라지는 붉은 끝.
         private static readonly Color FlameCoreColor = new Color(1f, 0.93f, 0.55f);
         private static readonly Color FlameMidColor = new Color(1f, 0.55f, 0.15f);
@@ -152,6 +162,7 @@ namespace TapedLoaded.Presentation.Rendering
         private SpritePool _telegraphRings;
         private SpritePool _eliteRings;
         private SpritePool _eliteBars;
+        private SpritePool _shields;
         private Sprite _wallTile;
         private float _hurtFlash;
         private SpriteFactory _shapes;
@@ -201,6 +212,7 @@ namespace TapedLoaded.Presentation.Rendering
             _burnGlows = new SpritePool(root, "BurnGlows", sprites.Square, material, 11);
             _eliteRings = new SpritePool(root, "EliteRings", sprites.Ring, material, 12);
             _eliteBars = new SpritePool(root, "EliteBars", sprites.Square, material, 13);
+            _shields = new SpritePool(root, "Shields", sprites.Square, material, 14);
             _guns = new SpritePool(root, "Guns", sprites.Square, material, GunBackOrder);
             _player = CreateSingle(root, "Player", sprites.Circle, material, 20);
             _projectiles = new SpritePool(root, "Projectiles", sprites.Circle, material, 30);
@@ -352,6 +364,14 @@ namespace TapedLoaded.Presentation.Rendering
                     case CombatEventType.EliteSpawned:
                         AddRing(e.Position, 3.5f, EliteColor, 0.6f);
                         break;
+                    case CombatEventType.ShieldBlocked:
+                        AddRing(e.Position, 0.7f, ShieldBlockColor, 0.1f);
+                        SpawnSparks(e.Position, ShieldBlockColor, 3, 5f, 0.14f, 1);
+                        break;
+                    case CombatEventType.EnemySurfaced:
+                    case CombatEventType.EnemyBurrowed:
+                        SpawnDirt(e.Position, 8);
+                        break;
                     case CombatEventType.JunkCollected:
                         SpawnSparks(e.Position, SparkleColor, 2, 2f, 0.25f, 1);
                         break;
@@ -470,12 +490,18 @@ namespace TapedLoaded.Presentation.Rendering
             _burnGlows.Begin();
             _eliteRings.Begin();
             _eliteBars.Begin();
+            _shields.Begin();
             IReadOnlyList<Enemy> enemies = _world.Enemies;
             float playerX = _world.Player.Position.X;
             for (int i = 0; i < enemies.Count; i++)
             {
                 Enemy enemy = enemies[i];
                 if (!enemy.IsAlive) continue;
+                if (enemy.IsBurrowed)
+                {
+                    DrawBurrow(enemy, deltaTime);
+                    continue;
+                }
 
                 // 그림은 제 색을 지니므로 흰색(곱해도 그대로)에서 시작해 아래 상태 색만 얹는다.
                 Sprite art = ArtFor(enemy.Definition.Id);
@@ -517,7 +543,10 @@ namespace TapedLoaded.Presentation.Rendering
                 }
 
                 // 그림은 오른쪽이나 앞을 보게 그렸다. 주인공이 왼쪽에 있으면 뒤집어서 주인공 쪽을 보게 한다.
-                bool flip = art != null && playerX < enemy.Position.X;
+                // 방패를 든 적(R-44)은 쟁반이 막는 쪽(Heading)을 따른다. 쟁반은 천천히 돌아서 주인공 쪽과 다를 수 있다.
+                EnemyShield shield = enemy.Definition.Shield;
+                bool faceLeft = shield != null && enemy.Heading.SqrMagnitude > 1e-6f ? enemy.Heading.X < 0f : playerX < enemy.Position.X;
+                bool flip = art != null && faceLeft;
                 DrawShadow(art, enemy.Position, size, flip, flying ? FlyingLift * size : 0f, flying ? FlyingShadowAlpha : ShadowAlpha);
                 SpriteRenderer sprite = _enemies.Next();
                 var drawnAt = new Vector2(at.x, at.y + lift);
@@ -534,6 +563,7 @@ namespace TapedLoaded.Presentation.Rendering
 
                 // 번쩍이는 동안에는 흰 실루엣이 덮으므로 불빛은 얹지 않는다(불씨는 계속 피어오른다).
                 if (enemy.IsBurning) DrawBurn(art, drawnAt, flip, phase, size, drawn == art, deltaTime);
+                if (shield != null) DrawShield(enemy);
                 if (enemy.IsElite) DrawEliteMarks(enemy);
             }
 
@@ -541,6 +571,44 @@ namespace TapedLoaded.Presentation.Rendering
             _burnGlows.End();
             _eliteRings.End();
             _eliteBars.End();
+            _shields.End();
+        }
+
+        /// <summary>R-44: 보는 쪽 앞에 몸 너비만 한 쟁반 막대. 막대가 보이는 쪽에서 쏜 탄은 막힌다.</summary>
+        private void DrawShield(Enemy enemy)
+        {
+            if (enemy.Heading.SqrMagnitude < 1e-6f) return;
+            Vector2 heading = ToVector2(enemy.Heading.Normalized);
+            Vector2 side = new Vector2(-heading.y, heading.x) * (enemy.Radius * 0.9f);
+            Vector2 center = ToVector2(enemy.Position) + heading * (enemy.Radius + 2f * Px);
+            PlaceLine(_shields.Next(), center - side, center + side, ShieldWidth, ShieldColor);
+        }
+
+        /// <summary>R-45: 숨은 적은 그림 대신 꿈틀대는 흙 둔덕과 흙먼지로 보인다. 맞지 않으므로 상태 표시는 그리지 않는다.</summary>
+        private void DrawBurrow(Enemy enemy, float deltaTime)
+        {
+            float phase = (RuntimeHelpers.GetHashCode(enemy) & 1023) / 1023f;
+            float wobble = 1f + 0.12f * Mathf.Sin((Time.time * 7f + phase) * Mathf.PI * 2f);
+            float width = enemy.Radius * 1.8f * wobble;
+            SpriteRenderer mound = _enemies.Next();
+            mound.sprite = _shapes.Circle;
+            mound.flipX = false;
+            mound.transform.position = new Vector3(SnapCoord(enemy.Position.X), SnapCoord(enemy.Position.Y - enemy.Radius * 0.4f), 0f);
+            mound.transform.localScale = new Vector3(width, width * 0.45f, 1f);
+            mound.color = BurrowColor;
+
+            if (Random.value < deltaTime * DirtPerSecond) SpawnDirt(enemy.Position, 1);
+        }
+
+        private void SpawnDirt(Vec2 at, int count)
+        {
+            Vector2 origin = ToVector2(at);
+            for (int k = 0; k < count; k++)
+            {
+                Vector2 dir = Random.insideUnitCircle.normalized;
+                if (dir.sqrMagnitude < 0.01f) dir = Vector2.up;
+                AddParticle(origin, dir * Random.Range(0.6f, 2f), 0.05f, Random.Range(2f, 4f), Random.Range(0.3f, 0.5f), DirtColor, 1, true);
+            }
         }
 
         /// <summary>

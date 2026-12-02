@@ -260,6 +260,7 @@ classDiagram
         +TelegraphKind TelegraphKind
         +float Telegraph
         +bool IsElite
+        +bool IsBurrowed
         +float Radius
         +float ContactDamage
         +int JunkValue
@@ -288,6 +289,13 @@ classDiagram
     class ChargerBehavior
     class BouncerBehavior
     class SummonerBehavior
+    class ShieldBearerBehavior
+    class AmbushBehavior
+    class EnemyShield {
+        +float ArcDegrees
+        +float DamageTaken
+        +Covers(heading, travel) bool
+    }
     class ArenaBounds {
         <<value>>
         +Contains(Vec2, float) bool
@@ -330,6 +338,10 @@ classDiagram
     IEnemyBehavior <|.. ChargerBehavior
     IEnemyBehavior <|.. BouncerBehavior
     IEnemyBehavior <|.. SummonerBehavior
+    IEnemyBehavior <|.. ShieldBearerBehavior
+    IEnemyBehavior <|.. AmbushBehavior
+    EnemyDefinition --> EnemyShield : 방패(있으면)
+    EnemyDefinition --> EnemyDefinition : 분열 조각(있으면)
     GunMount --> Gun
     GunMount ..> ShotBoost : 이번 발
     CombatWorld ..> ShotBoost : 탄에 곱한다
@@ -359,6 +371,10 @@ classDiagram
 - **강해지는 탄도 쏠 때 정한다(R-31).** `CombatWorld`는 쏘기 직전에 `GunMount.NextShotBoost`로 이번 발의 배율을 묻고, 한 번에 나가는 탄 모두에 곱한 뒤 `RegisterShot`으로 열과 발 수를 올린다. 묻는 쪽은 상태를 바꾸지 않아서 순서가 헷갈리지 않는다. 배율을 아는 건 열·과열 뒤 탄·발 수를 가진 `GunMount`뿐이다(Information Expert). 강해진 탄은 `Projectile.IsEmpowered`로 표시만 하고, 크고 밝게 그리는 건 프레젠테이션이 한다.
 - **벽 튕김은 탄을 옮기는 자리에서(R-32).** 빠른 탄을 잘게 나눠 옮기는 그 루프에서 벽을 넘은 순간 접어 넣는다. 그래서 튕긴 직후의 같은 조각에서 바로 충돌을 본다. 튕기면 `CombatEventType.WallBounce`를 남겨 화면이 작은 고리를 그린다.
 - **엘리트는 새 적 종류가 아니라 같은 적의 강화판이다(R-36).** `CombatWorld`가 방 등장표에서 뽑은 적을 `Enemy.MakeElite`로 키운다. 그래서 행동(`IEnemyBehavior`)을 그대로 쓰고, 적 종류를 엘리트용으로 하나씩 더 만들 필요가 없다. 크기·몸통 피해·잡동사니 양은 종류에서 바로 읽던 값이었는데, 개체마다 달라질 수 있게 `Enemy`가 등장할 때 복사해 들고 있게 바꿨다. 언제 나올지는 `CombatRules.EliteSpawnFractions`로 세계를 만들 때 시각표를 정해 두고 매 스텝 확인한다(6.3절). `MakeElite`가 `internal`이라 다른 어셈블리는 적을 마음대로 키울 수 없다.
+- **분열·방패는 적 종류의 데이터, 숨기는 행동이 켜는 상태다(R-43~45).** 분열(`SplitInto`·`SplitCount`)과 방패(`EnemyShield`)는 어떤 행동과도 섞일 수 있어서 행동이 아니라 `EnemyDefinition`에 둔다. 토스터의 걸음은 미니 청소봇과 같은 `ScurryBehavior`이고, 방패만 다른 행동에 붙여도 된다. 숨기는 "언제 숨고 언제 솟을지"가 행동마다 달라서 `AmbushBehavior`가 `Enemy.IsBurrowed`를 켜고 끈다. 세계는 그 상태만 본다.
+- **방패는 탄 하나에만 묻는다(R-44).** `CombatWorld.Hit`이 `EnemyShield.Covers(Heading, 탄 방향)`으로 막혔는지 보고 들어갈 피해만 줄인다. 적중 효과에는 줄지 않은 피해를 넘겨서, 폭발·화상·전기 부품이 방패를 뚫는 수단이 된다(부품 쪽은 고칠 것이 없다). 폭발·연쇄 피해(`DealTriggerDamage`)는 방패를 보지 않는다. 막는 쪽은 `Heading`이고, 행동이 그것을 천천히 돌려서 "둘레를 돌면 뚫린다"는 수가 생긴다.
+- **숨은 적은 칸에 넣지 않는다(R-45).** 공간 해시를 다시 짤 때 `IsTargetable`(살아 있고 숨지 않음)만 넣는다. 그래서 탄 충돌·폭발·연쇄·유도·튕김·밀어내기가 한 군데 고침으로 모두 숨은 적을 지나간다. 총 조준(`FindNearestEnemy`)만 목록을 직접 돌아서 따로 거른다. 숨고 솟는 순간은 세계가 행동 전후의 `IsBurrowed`를 견줘 `EnemyBurrowed`·`EnemySurfaced` 이벤트로 알린다(행동 통로 `IEnemyContext`는 그대로).
+- **분열 조각도 스텝 끝에 나온다(R-43).** 부하와 같은 대기열(`PendingSpawn`)에 "나오자마자 밀려 나갈 거리"를 더해 넣는다. 부서짐은 탄 처리·화상 중에 일어나지만 적 목록은 적 행동이 끝난 뒤에만 늘어난다.
 
 ## 3. 런(집합 루트)과 경제
 
@@ -984,6 +1000,9 @@ sequenceDiagram
 | R-39 공격 방식 | `FireMode`, `FireModeEffect`, `IPartBuildSink.TryClaimFireMode`, `GunBuildCalculator`, `GunBuild.FireMode`, `BuiltInParts.GasTorch`, `GunTextFormatter`(방식 줄·꺼짐·안 켜짐), `GunNamer.FireModeOf`, `CombatRenderer.DrawFlame`, `CombatAudio.PlayShot` | `FireModeTests.ModePart_*`, `OnlyTheFirstModePart_IsOn`, `OtherParts_StillMix_*`, `ModeEffect_*`, `GasTorch_*`(탄 DPS·열 그대로, 사거리 ×0.4), `Flame_PassesThroughACrowd_*`(관통·짧은 사거리), `Texts_*`(카드·미리보기·이름·꺼짐), `ContentTests.Content_KeepsMalfunctionAndInaccuracyOff`(묶음도 본다). 불길 모양과 소리는 플레이로 확인 |
 | R-35 총 이름 | `GunNamer`, `GunDefinition.NamePrefix`, `UiText.GunNoun`, `GunTextFormatter.CreatePreview`(새 이름), `ScreenModelFactory`(HUD·결과) | `GunNamingTests` 전체 |
 | R-36 엘리트 | `CombatRules.Elite*`, `CombatWorld.SpawnElites`, `Enemy.MakeElite/IsElite`, `CombatEventType.EliteSpawned`, `CombatRenderer`(금색 고리·체력 막대), `HudViewModel.EliteAlive` | `EnemyBehaviorTests.Elites_*` |
+| R-43 분열 | `EnemyDefinition.SplitInto/SplitCount`, `CombatWorld.QueueSplit`, `PendingSpawn.Push`, `CombatRules.SplitPopDistance`, `BuiltInEnemies.Toaster/Toast` | `EnemyBehaviorTests.Splitter_BreaksIntoPieces_ThatPopApart` |
+| R-44 방패 | `EnemyShield`, `EnemyDefinition.Shield`, `ShieldBearerBehavior`, `CombatWorld.Hit`, `CombatEventType.ShieldBlocked`, `CombatRenderer.DrawShield`, `CombatAudio`(높은 튕김 소리), `BuiltInEnemies.ServingBot` | `EnemyBehaviorTests.Shield_BlocksShotsFromTheFront_AndStopsThem`, `Shield_DoesNotCoverItsBack` |
+| R-45 숨기 | `Enemy.IsBurrowed/IsTargetable`, `AmbushBehavior`, `CombatWorld`(칸·조준·접촉·밀어내기), `CombatEventType.EnemySurfaced/EnemyBurrowed`, `CombatRenderer.DrawBurrow`, `BuiltInEnemies.Sprinkler` | `EnemyBehaviorTests.Ambusher_HidesUntouchable_ThenSurfacesAndSpraysARing` |
 | 효과음(요구사항 규칙 21, NFR-07) | `SoundCue`, `ISoundEffects`, `SilentSoundEffects`, `GameStateBase.PlayResult`, 상태 객체들, `CombatViewGroup`, `CombatEventType.GunFired`, `SoundSynth`, `SoundBank`, `SfxPlayer`, `SoftClipper`, `CombatAudio`, `FlowSounds` | `GameFlowTests.Sounds_FollowWhatHappened_FromRouteToReward`, 흐름 테스트마다 마지막 신호 확인(거절·클리어·보강·패배·사기·승리), `GameFlowTests.CombatViewGroup_PassesEveryCallToEachView`, `CombatWorldTests.GunFired_ComesOncePerVolley_WithTheVolleyDamage`. 소리 자체는 같은 계산을 파이썬으로 돌려 들어 보고 확인했다(유니티 테스트 없음) |
 | R-37 AI 그림 | `ArtLibrary`(`Get`, 모습 여럿 `GetLook`, `GetTile`, 그림자 `ShadowOf`), `ArtShadow`(그림을 재서 만든 픽셀 그림자), `GunSkins`(테이프만 칠한 총 그림), `GunMount.Aim`(겨눈 방향), `CombatRenderer`(그림·도형 고르기, 총·바닥 색 곱하기, 좌우 뒤집기, 잡동사니 모습 고르기, `DrawShadow`), `GameBootstrapper`, `tools/art/` | `ArtAssetTests.EveryEnemy_AndThePlayerSide_HaveArt`(id마다 그림 파일이 있다), `Junk_HasSeveralLooks`(잡동사니 모습이 둘 이상이다), `ArtTextures_ImportWithTheirOwnPixels`(2의 거듭제곱 맞추기·밉맵·압축 없이 점 필터로 들인다). 보이는 모양·크기·그리는 순서와 그림자의 크기·자리·진하기는 플레이로 확인 |
 | R-40 도트 규칙과 손맛 연출 | `CombatRenderer`(`WorldPixelsPerUnit`, `ArtSize`, `Snap`, `ApplyCamera`·`Shake`, 걸음·들썩임, `FlashOf`·`IsFlashing`으로 번쩍임, `DrawBurn`·`HeatOf`로 불타는 적, 파티클, `ScatterDecals`, 벽 타일, 비네트), `ArtLibrary.FlashOf`·`HeatOf`, `SpriteFactory`(`Disc`, 도트 원·고리, `Pixel`, `Vignette`), `tools/art/recipes.py`(32px 기준) | `CombatWorldTests.Burn_DoesNotKeepTheEnemyFlashing`(화상으로는 번쩍이지 않는다). 나머지는 Unity 화면 코드라 테스트 없음. `ArtAssetTests`가 새 그림(`wall`, `decal-*`)의 들이는 설정도 본다. 도트 크기·떨림·연출 세기는 플레이로 확인 |

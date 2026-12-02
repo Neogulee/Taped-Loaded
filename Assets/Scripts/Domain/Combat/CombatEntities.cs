@@ -77,6 +77,15 @@ namespace TapedLoaded.Domain.Combat
 
         public bool IsBoss => Definition.IsBoss;
 
+        /// <summary>
+        /// 바닥 밑에 숨어 있는지(R-45). 숨은 적은 총이 겨누지 않고, 탄·폭발·전기에 맞지 않고, 몸으로 부딪혀도 아프지 않다.
+        /// 행동(<see cref="AmbushBehavior"/>)이 켜고 끈다.
+        /// </summary>
+        public bool IsBurrowed { get; internal set; }
+
+        /// <summary>총에 맞을 수 있는지: 살아 있고 숨지 않았다.</summary>
+        public bool IsTargetable => IsAlive && !IsBurrowed;
+
         /// <summary>0.4면 40% 느려진 상태.</summary>
         public float SlowFactor { get; internal set; }
 
@@ -132,6 +141,7 @@ namespace TapedLoaded.Domain.Combat
             ContactDamage = definition.ContactDamage;
             JunkValue = definition.JunkValue;
             IsElite = false;
+            IsBurrowed = false;
             SlowFactor = 0f;
             SlowTimer = 0f;
             HitFlashTimer = 0f;

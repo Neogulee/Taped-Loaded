@@ -269,7 +269,8 @@ namespace TapedLoaded.Domain.Combat
             _grid.Clear();
             for (int i = 0; i < _enemies.Count; i++)
             {
-                if (_enemies[i].IsAlive) _grid.Insert(_enemies[i]);
+                // 숨은 적(R-45)은 칸에 넣지 않는다. 그래서 탄·폭발·전기·유도·밀어내기가 모두 그냥 지나간다.
+                if (_enemies[i].IsTargetable) _grid.Insert(_enemies[i]);
             }
         }
 
@@ -308,7 +309,7 @@ namespace TapedLoaded.Domain.Combat
             for (int i = 0; i < _enemies.Count; i++)
             {
                 Enemy enemy = _enemies[i];
-                if (!enemy.IsAlive) continue;
+                if (!enemy.IsTargetable) continue;
                 float reach = range + enemy.Radius;
                 float distance = Vec2.DistanceSquared(enemy.Position, origin);
                 if (distance > reach * reach || distance >= bestDistance) continue;
@@ -455,26 +456,39 @@ namespace TapedLoaded.Domain.Combat
             for (int j = 0; j < _collisionBuffer.Count && projectile.IsAlive; j++)
             {
                 Enemy enemy = _collisionBuffer[j];
-                if (!enemy.IsAlive || projectile.HasHit(enemy.Id)) continue;
+                if (!enemy.IsTargetable || projectile.HasHit(enemy.Id)) continue;
                 Hit(projectile, enemy);
             }
         }
 
-        /// <summary>R-08: 피해 → 적중 효과 → 튕김 → 관통 → 소멸.</summary>
+        /// <summary>
+        /// R-08: 피해 → 적중 효과 → 튕김 → 관통 → 소멸.
+        /// R-44: 방패가 덮는 쪽에서 온 탄은 들어가는 피해가 줄고 그 자리에서 멈춘다. 적중 효과는 줄지 않은 피해로 일어난다.
+        /// </summary>
         private void Hit(Projectile projectile, Enemy enemy)
         {
             float damage = projectile.Damage;
             Vec2 hitPosition = enemy.Position;
+            EnemyShield shield = enemy.Definition.Shield;
+            bool blocked = shield != null && shield.Covers(enemy.Heading, projectile.Direction);
+            float dealt = blocked ? damage * shield.DamageTaken : damage;
             projectile.RememberHit(enemy.Id);
-            ApplyDamage(enemy, damage);
-            _events.Add(CombatEvent.At(CombatEventType.Hit, hitPosition, damage, projectile.GunIndex));
-            if (projectile.IsCritical) _events.Add(CombatEvent.At(CombatEventType.CriticalHit, hitPosition, damage, projectile.GunIndex));
+            ApplyDamage(enemy, dealt);
+            _events.Add(CombatEvent.At(CombatEventType.Hit, hitPosition, dealt, projectile.GunIndex));
+            if (blocked) _events.Add(CombatEvent.At(CombatEventType.ShieldBlocked, hitPosition, dealt, projectile.GunIndex));
+            if (projectile.IsCritical) _events.Add(CombatEvent.At(CombatEventType.CriticalHit, hitPosition, dealt, projectile.GunIndex));
 
             IReadOnlyList<IHitTrigger> triggers = _guns[projectile.GunIndex].Build.HitTriggers;
             if (triggers.Count > 0)
             {
                 var hit = new HitInfo(enemy, hitPosition, damage, projectile.GunIndex, projectile.Direction, projectile.IsCritical);
                 for (int k = 0; k < triggers.Count; k++) triggers[k].OnHit(hit, this);
+            }
+
+            if (blocked)
+            {
+                projectile.IsAlive = false;
+                return;
             }
 
             if (projectile.BounceLeft > 0)
@@ -539,6 +553,26 @@ namespace TapedLoaded.Domain.Combat
             if (enemy == _boss) BossDefeated = true;
             _events.Add(CombatEvent.At(CombatEventType.EnemyKilled, enemy.Position, enemy.JunkValue));
             DropPickup(enemy.Position, enemy.JunkValue);
+            QueueSplit(enemy);
+        }
+
+        /// <summary>
+        /// R-43: 부서진 적의 조각을 둘레로 고르게 튀어나오게 한다. 이번 스텝 적 행동이 끝날 때 나오고(<see cref="SpawnPendingMinions"/>),
+        /// 살아 있는 적 상한을 넘으면 나오지 않는다. 엘리트가 부서져도 조각은 평범하다.
+        /// </summary>
+        private void QueueSplit(Enemy enemy)
+        {
+            EnemyDefinition piece = enemy.Definition.SplitInto;
+            int count = enemy.Definition.SplitCount;
+            if (piece == null || count <= 0) return;
+
+            float start = _random.Range(0f, 360f);
+            for (int i = 0; i < count; i++)
+            {
+                Vec2 direction = Vec2.FromAngleDegrees(start + 360f * i / count);
+                Vec2 at = enemy.Position + direction * (enemy.Radius * 0.5f);
+                _pendingSpawns.Add(new PendingSpawn(piece, at, direction * _rules.SplitPopDistance));
+            }
         }
 
         // ───────────────────────── 적 ─────────────────────────
@@ -564,12 +598,21 @@ namespace TapedLoaded.Domain.Combat
                 if (enemy.IsBurning && TickBurn(enemy, deltaTime)) continue;
 
                 // R-30: 행동이 가고 싶은 속도를 정하고(공격도 이때 한다), 둔화·밀어내기·밀치기·벽은 여기서 적용한다.
+                bool wasBurrowed = enemy.IsBurrowed;
                 Vec2 velocity = enemy.Definition.Behavior.Update(enemy, this, deltaTime);
                 Vec2 moved = enemy.Position
                     + velocity * ((1f - enemy.SlowFactor) * deltaTime)
-                    + ComputeSeparation(enemy)
+                    + (wasBurrowed ? Vec2.Zero : ComputeSeparation(enemy))
                     + TakeKnockbackStep(enemy, deltaTime);
                 enemy.Position = Arena.Clamp(moved, enemy.Radius);
+
+                // R-45: 숨고 솟는 순간을 화면·소리에 알린다. 숨은 적은 몸으로 부딪혀도 아프지 않다.
+                if (enemy.IsBurrowed != wasBurrowed)
+                {
+                    _events.Add(CombatEvent.At(enemy.IsBurrowed ? CombatEventType.EnemyBurrowed : CombatEventType.EnemySurfaced, enemy.Position, 0f));
+                }
+
+                if (enemy.IsBurrowed) continue;
 
                 float contact = Player.Radius + enemy.Radius;
                 if (Vec2.DistanceSquared(Player.Position, enemy.Position) <= contact * contact)
@@ -587,7 +630,8 @@ namespace TapedLoaded.Domain.Combat
             for (int i = 0; i < _pendingSpawns.Count; i++)
             {
                 if (_enemies.Count >= _rules.MaxAliveEnemies) break;
-                SpawnEnemy(_pendingSpawns[i].Definition, _pendingSpawns[i].Position);
+                Enemy spawned = SpawnEnemy(_pendingSpawns[i].Definition, _pendingSpawns[i].Position);
+                spawned.KnockbackRemaining = _pendingSpawns[i].Push;
             }
 
             _pendingSpawns.Clear();
@@ -863,7 +907,7 @@ namespace TapedLoaded.Domain.Combat
 
         void IEnemyContext.SpawnMinion(EnemyDefinition definition, Vec2 position)
         {
-            if (definition != null) _pendingSpawns.Add(new PendingSpawn(definition, position));
+            if (definition != null) _pendingSpawns.Add(new PendingSpawn(definition, position, Vec2.Zero));
         }
 
         void IEnemyContext.PullPlayer(Vec2 displacement) =>
@@ -871,15 +915,19 @@ namespace TapedLoaded.Domain.Combat
 
         private readonly struct PendingSpawn
         {
-            public PendingSpawn(EnemyDefinition definition, Vec2 position)
+            public PendingSpawn(EnemyDefinition definition, Vec2 position, Vec2 push)
             {
                 Definition = definition;
                 Position = position;
+                Push = push;
             }
 
             public EnemyDefinition Definition { get; }
 
             public Vec2 Position { get; }
+
+            /// <summary>나오자마자 밀려 나갈 거리(R-43 분열 조각). 부른 부하는 0이다.</summary>
+            public Vec2 Push { get; }
         }
     }
 }
