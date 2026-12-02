@@ -27,7 +27,7 @@ namespace TapedLoaded.Playtest
             var views = new BotViews();
             var input = new BotInput();
             var rules = GameRules.CreateDefault();
-            var rng = new Random(unchecked((int)(seed * 2654435761UL) ^ brain.Name.GetHashCode()));
+            var rng = new Random(unchecked((int)(seed * 2654435761UL) ^ StableHash(brain.Name)));
             var flow = new GameFlow(new BuiltInContentCatalog(), rules, views.ToGameViews(), input, seed);
             var ctx = new BotContext { Flow = flow, Views = views, Rng = rng, Log = log };
             var pilot = new Pilot(brain.Skill, new Random(unchecked((int)seed * 31 + 7)));
@@ -206,6 +206,17 @@ namespace TapedLoaded.Playtest
 
             log.WallSeconds = clock.Elapsed.TotalSeconds;
             return log;
+        }
+
+        /// <summary>string.GetHashCode는 실행마다 달라서 같은 씨앗도 다른 판이 된다. 이름으로 고정된 수를 만든다.</summary>
+        private static int StableHash(string text)
+        {
+            unchecked
+            {
+                int h = 17;
+                foreach (char ch in text) h = h * 31 + ch;
+                return h;
+            }
         }
 
         private static void CountOffers(RunLog log, RewardViewModel reward)
