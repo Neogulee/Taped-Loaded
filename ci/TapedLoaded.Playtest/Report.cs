@@ -113,8 +113,8 @@ namespace TapedLoaded.Playtest
 
             // 5. 방별
             sb.AppendLine("## 5. 방별 (전투 방, 움직이는 사람 봇)");
-            sb.AppendLine("| 방 | 들어감 | 쓰러짐 | 받은 피해 평균 | 가장 아픈 것 |");
-            sb.AppendLine("|---|---|---|---|---|");
+            sb.AppendLine("| 방 | 들어감 | 쓰러짐 | 1스테이지 쓰러짐 | 2~6스테이지 쓰러짐 | 받은 피해 평균 | 가장 아픈 것 |");
+            sb.AppendLine("|---|---|---|---|---|---|---|");
             foreach (var g in moverStages.Where(s => !s.IsBoss).GroupBy(s => s.Room).OrderBy(g => g.Key))
             {
                 var src = new Dictionary<string, float>();
@@ -129,7 +129,9 @@ namespace TapedLoaded.Playtest
 
                 float tot = Math.Max(1f, src.Values.Sum());
                 string top = string.Join(", ", src.OrderByDescending(kv => kv.Value).Take(3).Select(kv => $"{kv.Key} {kv.Value / tot:P0}"));
-                sb.AppendLine($"| {g.Key} | {g.Count()} | {g.Count(s => s.Died)} | {g.Average(s => s.DamageTaken):0} | {top} |");
+                int e1 = g.Count(s => s.Index == 0), d1 = g.Count(s => s.Index == 0 && s.Died);
+                int e2 = g.Count(s => s.Index > 0), d2 = g.Count(s => s.Index > 0 && s.Died);
+                sb.AppendLine($"| {g.Key} | {g.Count()} | {g.Count(s => s.Died)} | {d1}/{e1} | {d2}/{e2} | {g.Average(s => s.DamageTaken):0} | {top} |");
             }
 
             sb.AppendLine();
