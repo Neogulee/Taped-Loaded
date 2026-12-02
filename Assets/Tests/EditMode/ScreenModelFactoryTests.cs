@@ -1,11 +1,20 @@
+using System.Collections.Generic;
 using NUnit.Framework;
 using TapedLoaded.App.Models;
+using TapedLoaded.Content;
+using TapedLoaded.Domain.Combat;
+using TapedLoaded.Domain.Map;
+using TapedLoaded.Domain.Parts;
+using TapedLoaded.Domain.Rewards;
 using TapedLoaded.Domain.Runs;
 using TapedLoaded.Domain.Shops;
 
 namespace TapedLoaded.Tests
 {
-    /// <summary>작업대 가방과 상점에도 보상 화면과 같은 붙이기 미리보기가 붙는다(UC-06, UC-07).</summary>
+    /// <summary>
+    /// 작업대 가방과 상점에도 보상 화면과 같은 붙이기 미리보기가 붙는다(UC-06, UC-07).
+    /// 방 카드는 많이 나오는 꼬리표·잘 나오는 부품·나오는 적을 보여 준다(UC-02).
+    /// </summary>
     public sealed class ScreenModelFactoryTests
     {
         private readonly TestCatalog _catalog = new TestCatalog();
@@ -62,6 +71,111 @@ namespace TapedLoaded.Tests
             Assert.IsTrue(after.Items[0].Sold);
             Assert.AreEqual(0, after.Items[0].Previews.Length, "팔린 부품은 미리보기가 없다");
             for (int i = 1; i < after.Items.Length; i++) Assert.AreEqual(3, after.Items[i].Previews.Length);
+        }
+
+        [Test]
+        public void StageOption_MergesRepeatedLoot_AndKeepsListedOrderOnTies()
+        {
+            var room = new RoomDefinition("mixed", "섞인 방", string.Empty, RoomKind.Combat,
+                new LootTable(new[]
+                {
+                    new LootEntry(_catalog.PartC, 1f),
+                    new LootEntry(_catalog.PartA, 0.5f),
+                    new LootEntry(_catalog.PartB, 1f),
+                    new LootEntry(_catalog.PartA, 0.6f),
+                }),
+                SpawnTable.None);
+
+            StageOptionViewModel option = _models.CreateStageOption(room, null);
+
+            Assert.AreEqual(3, option.Loot.Length, "같은 부품은 한 번만");
+            Assert.AreEqual("part_a", option.Loot[0].Title, "두 줄을 합친 가중치 1.1이 가장 크다");
+            Assert.AreEqual("part_c", option.Loot[1].Title, "가중치가 같으면 적힌 순서");
+            Assert.AreEqual("part_b", option.Loot[2].Title);
+            Assert.AreEqual(0, option.MoreLootCount);
+            Assert.AreEqual("분열", option.Tags[0].Name);
+            Assert.AreEqual(0, option.Enemies.Length, "적이 안 나오는 방");
+            Assert.IsNull(option.Boss);
+        }
+
+        [Test]
+        public void StageSelect_MarksTagsAlreadyOnTheGuns()
+        {
+            RunSession run = NewRun();
+            run.Loadout[0].Attach(TestData.Instance(_catalog.PartA, 1)); // 분열
+
+            StageSelectViewModel model = _models.CreateStageSelect(run);
+
+            StageOptionViewModel split = Find(model, "room_1");
+            StageOptionViewModel explosive = Find(model, "room_2");
+            Assert.AreEqual("분열", split.Tags[0].Name);
+            Assert.IsTrue(split.Tags[0].InBuild, "총에 분열 부품이 붙어 있다");
+            Assert.AreEqual("폭발", explosive.Tags[0].Name);
+            Assert.IsFalse(explosive.Tags[0].InBuild);
+        }
+
+        [Test]
+        public void StageOption_BuiltInCombatRoom_ShowsTopLootAndEnemiesByFrequency()
+        {
+            var catalog = new BuiltInContentCatalog();
+            RoomDefinition kitchen = FindRoom(catalog.CombatRooms, "kitchen");
+
+            StageOptionViewModel option = _models.CreateStageOption(kitchen, new HashSet<PartTag>());
+
+            Assert.IsFalse(option.IsBoss);
+            Assert.AreEqual(kitchen.FloorColorHex, option.FloorColorHex);
+            Assert.AreEqual(3, option.Tags.Length);
+            Assert.AreEqual(6, option.Loot.Length);
+            Assert.AreEqual(kitchen.Loot.Entries.Count - 6, option.MoreLootCount);
+
+            Assert.AreEqual(kitchen.Spawns.Entries.Count, option.Enemies.Length);
+            Assert.AreEqual("mini_cleaner", option.Enemies[0].Id, "가장 많이 나오는 적이 맨 앞");
+            float total = 0f;
+            for (int i = 0; i < option.Enemies.Length; i++)
+            {
+                total += option.Enemies[i].Share;
+                if (i > 0) Assert.LessOrEqual(option.Enemies[i].Share, option.Enemies[i - 1].Share);
+            }
+
+            Assert.AreEqual(1f, total, 0.001f);
+        }
+
+        [Test]
+        public void StageOption_BuiltInBossRoom_ShowsTheBoss()
+        {
+            var catalog = new BuiltInContentCatalog();
+            RoomDefinition livingRoom = FindRoom(catalog.BossRooms, "living_room");
+
+            StageOptionViewModel option = _models.CreateStageOption(livingRoom, null);
+
+            Assert.IsTrue(option.IsBoss);
+            Assert.IsNotNull(option.Boss);
+            Assert.AreEqual("robot_dog", option.Boss.Id);
+            Assert.AreEqual(0, option.Loot.Length, "보스 방에는 루트 테이블이 없다");
+            Assert.AreEqual(0, option.Tags.Length);
+            Assert.Greater(option.Enemies.Length, 0, "졸개는 따로 보인다");
+        }
+
+        private static StageOptionViewModel Find(StageSelectViewModel model, string title)
+        {
+            foreach (StageOptionViewModel option in model.Options)
+            {
+                if (option.Title == title) return option;
+            }
+
+            Assert.Fail(title + " 방이 후보에 없다");
+            return null;
+        }
+
+        private static RoomDefinition FindRoom(IReadOnlyList<RoomDefinition> rooms, string id)
+        {
+            foreach (RoomDefinition room in rooms)
+            {
+                if (room.Id == id) return room;
+            }
+
+            Assert.Fail(id + " 방이 없다");
+            return null;
         }
 
         private RunSession NewRun() => new RunSession(_catalog, TestData.RichRules(), 7);

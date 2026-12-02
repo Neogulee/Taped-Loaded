@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using TapedLoaded.Presentation.Audio;
+using TapedLoaded.Presentation.Rendering;
 using UnityEngine;
 
 namespace TapedLoaded.Presentation.UI
@@ -31,6 +32,7 @@ namespace TapedLoaded.Presentation.UI
         private PixelFonts _fonts;
         private float _scale = 1f;
         private ISoundSwitch _sound;
+        private ArtLibrary _art;
 
         public HudScreen Hud { get; private set; }
 
@@ -49,12 +51,16 @@ namespace TapedLoaded.Presentation.UI
         /// <summary>소리 스위치. 없으면 null이고, 그때는 M 키도 안내도 없다.</summary>
         public ISoundSwitch Sound => _sound;
 
-        public void Configure(Font font, float scale, ISoundSwitch sound = null)
+        /// <summary>전투와 같은 그림(적·바닥). 없으면 null이고, 그때 화면은 색 칸으로 대신 그린다.</summary>
+        public ArtLibrary Art => _art;
+
+        public void Configure(Font font, float scale, ISoundSwitch sound = null, ArtLibrary art = null)
         {
             _fonts = PixelFonts.Load(font);
             _scale = Mathf.Clamp(scale, 0.5f, 3f);
             _styles = null;
             _sound = sound;
+            _art = art;
 
             Hud = new HudScreen(this);
             StageSelect = new StageSelectScreen(this);

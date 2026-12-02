@@ -19,6 +19,10 @@ namespace TapedLoaded.App.Models
     /// </summary>
     public sealed class ScreenModelFactory
     {
+        /// <summary>방 카드에 싣는 잘 나오는 부품·많이 나오는 꼬리표의 최대 수(UC-02).</summary>
+        private const int MaxStageLoot = 6;
+        private const int MaxStageTags = 3;
+
         private readonly PartTextFormatter _parts;
         private readonly GunTextFormatter _guns;
 
@@ -68,16 +72,11 @@ namespace TapedLoaded.App.Models
         public StageSelectViewModel CreateStageSelect(RunSession run)
         {
             IReadOnlyList<StageNode> nodes = run.GetRouteOptions();
+            HashSet<PartTag> owned = TagsInBuild(run);
             var options = new StageOptionViewModel[nodes.Count];
             for (int i = 0; i < options.Length; i++)
             {
-                RoomDefinition room = nodes[i].Room;
-                options[i] = new StageOptionViewModel
-                {
-                    Title = room.DisplayName,
-                    KindLabel = UiText.KindLabel(room.Kind),
-                    Description = room.Description,
-                };
+                options[i] = CreateStageOption(nodes[i].Room, owned);
             }
 
             return new StageSelectViewModel
@@ -89,6 +88,151 @@ namespace TapedLoaded.App.Models
                 BagCount = run.Bag.Count,
                 Guns = CreateGunCards(run),
             };
+        }
+
+        /// <summary>방 카드 하나. 루트 테이블에서 많이 나오는 꼬리표와 부품을, 등장 표에서 나오는 적을 뽑는다.</summary>
+        public StageOptionViewModel CreateStageOption(RoomDefinition room, ICollection<PartTag> tagsInBuild)
+        {
+            if (room == null) throw new ArgumentNullException(nameof(room));
+            IReadOnlyList<LootEntry> loot = room.Loot.Entries;
+
+            // 잘 나오는 부품: 같은 부품이 두 줄에 있으면 가중치를 합친다. 가중치가 큰 순서, 같으면 희귀한 것, 그래도 같으면 적힌 순서.
+            var parts = new List<PartDefinition>();
+            var partWeights = new List<float>();
+            var tagWeights = new Dictionary<PartTag, float>();
+            for (int i = 0; i < loot.Count; i++)
+            {
+                PartDefinition part = loot[i].Part;
+                float weight = loot[i].Weight;
+                if (part == null || weight <= 0f) continue;
+
+                int at = parts.IndexOf(part);
+                if (at < 0)
+                {
+                    parts.Add(part);
+                    partWeights.Add(weight);
+                }
+                else
+                {
+                    partWeights[at] += weight;
+                }
+
+                for (int t = 0; t < part.Tags.Count; t++)
+                {
+                    tagWeights.TryGetValue(part.Tags[t], out float sum);
+                    tagWeights[part.Tags[t]] = sum + weight;
+                }
+            }
+
+            int[] partOrder = StableOrder(parts.Count, (a, b) =>
+            {
+                int byWeight = partWeights[b].CompareTo(partWeights[a]);
+                return byWeight != 0 ? byWeight : parts[b].Rarity.Rank.CompareTo(parts[a].Rarity.Rank);
+            });
+            int shownParts = MathUtil.Min(MaxStageLoot, parts.Count);
+            var lootCards = new StageLootViewModel[shownParts];
+            for (int i = 0; i < shownParts; i++)
+            {
+                PartDefinition part = parts[partOrder[i]];
+                lootCards[i] = new StageLootViewModel { Title = part.DisplayName, RarityRank = part.Rarity.Rank };
+            }
+
+            // 많이 나오는 꼬리표: 가중치 합이 큰 순서, 같으면 꼬리표 순서.
+            var tags = new List<PartTag>(tagWeights.Keys);
+            tags.Sort((a, b) =>
+            {
+                int byWeight = tagWeights[b].CompareTo(tagWeights[a]);
+                return byWeight != 0 ? byWeight : ((int)a).CompareTo((int)b);
+            });
+            int shownTags = MathUtil.Min(MaxStageTags, tags.Count);
+            var tagCards = new StageTagViewModel[shownTags];
+            for (int i = 0; i < shownTags; i++)
+            {
+                tagCards[i] = new StageTagViewModel
+                {
+                    Name = UiText.TagName(tags[i]),
+                    InBuild = tagsInBuild != null && tagsInBuild.Contains(tags[i]),
+                };
+            }
+
+            return new StageOptionViewModel
+            {
+                Title = room.DisplayName,
+                KindLabel = UiText.KindLabel(room.Kind),
+                Description = room.Description,
+                IsBoss = room.Kind == RoomKind.Boss,
+                FloorColorHex = room.FloorColorHex,
+                Tags = tagCards,
+                Loot = lootCards,
+                MoreLootCount = parts.Count - shownParts,
+                Enemies = CreateStageEnemies(room.Spawns),
+                Boss = room.Boss != null ? EnemyCard(room.Boss, 1f) : null,
+            };
+        }
+
+        private static StageEnemyViewModel[] CreateStageEnemies(SpawnTable spawns)
+        {
+            IReadOnlyList<SpawnEntry> entries = spawns.Entries;
+            float total = 0f;
+            for (int i = 0; i < entries.Count; i++) total += MathUtil.Max(0f, entries[i].Weight);
+            if (total <= 0f) return Array.Empty<StageEnemyViewModel>();
+
+            int[] order = StableOrder(entries.Count, (a, b) => entries[b].Weight.CompareTo(entries[a].Weight));
+            var cards = new List<StageEnemyViewModel>(entries.Count);
+            for (int i = 0; i < order.Length; i++)
+            {
+                SpawnEntry entry = entries[order[i]];
+                if (entry.Weight <= 0f) continue;
+                cards.Add(EnemyCard(entry.Enemy, entry.Weight / total));
+            }
+
+            return cards.ToArray();
+        }
+
+        private static StageEnemyViewModel EnemyCard(EnemyDefinition enemy, float share) => new StageEnemyViewModel
+        {
+            Id = enemy.Id,
+            Name = enemy.DisplayName,
+            ColorHex = enemy.ColorHex,
+            Share = share,
+        };
+
+        /// <summary>지금 총 3자루에 붙은 부품의 꼬리표 전부.</summary>
+        private static HashSet<PartTag> TagsInBuild(RunSession run)
+        {
+            var tags = new HashSet<PartTag>();
+            for (int g = 0; g < Loadout.GunCount; g++)
+            {
+                IReadOnlyList<PartInstance> parts = run.Loadout[g].Parts;
+                for (int p = 0; p < parts.Count; p++)
+                {
+                    IReadOnlyList<PartTag> partTags = parts[p].Definition.Tags;
+                    for (int t = 0; t < partTags.Count; t++) tags.Add(partTags[t]);
+                }
+            }
+
+            return tags;
+        }
+
+        /// <summary>0..count-1을 compare 순서로 늘어놓는다. 같으면 원래 순서를 지킨다(List.Sort는 안정 정렬이 아니다).</summary>
+        private static int[] StableOrder(int count, Comparison<int> compare)
+        {
+            var order = new int[count];
+            for (int i = 0; i < count; i++) order[i] = i;
+            for (int i = 1; i < count; i++)
+            {
+                int item = order[i];
+                int j = i - 1;
+                while (j >= 0 && compare(order[j], item) > 0)
+                {
+                    order[j + 1] = order[j];
+                    j--;
+                }
+
+                order[j + 1] = item;
+            }
+
+            return order;
         }
 
         public RewardViewModel CreateReward(RunSession run, RewardOffer offer, string message)

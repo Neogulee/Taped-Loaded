@@ -19,8 +19,8 @@
 | Tab / I | 총 정보(총 3자루의 전체 성능과 붙은 부품). 보는 동안 게임이 멈춘다 |
 | (자동) | 총 3자루가 각자 가장 가까운 적을 조준해서 쏜다 |
 | 1 · 2 · 3 | 선택 화면에서 그 방·총·상품 고르기 |
-| ← / → (A / D) | 보상·가방·상품 카드 고르기 |
-| Enter / Space | 다음으로(작업대 "다음 방으로", 상점 "나가기", 결과 "다시 시작") |
+| ← / → (A / D) | 방·보상·가방·상품 카드 고르기 |
+| Enter / Space | 다음으로(방 고르기 "여기로 간다", 작업대 "다음 방으로", 상점 "나가기", 결과 "다시 시작") |
 | B · R · X | 보상: 가방에 넣기 · 리롤 · 건너뛰기. 작업대: X 분해 |
 | S | 작업대: 고물상 들르기 |
 | M | 소리 끄기/켜기. 껐는지는 다음 실행에도 남는다 |
@@ -58,9 +58,9 @@ flowchart LR
 
 ## 테스트
 
-**Window > General > Test Runner > EditMode > Run All.** 테스트는 170개다. 규칙과 전투가 순수 C#이라 씬이나 Play 모드 없이 몇 초 안에 끝난다.
+**Window > General > Test Runner > EditMode > Run All.** 테스트는 174개다. 규칙과 전투가 순수 C#이라 씬이나 Play 모드 없이 몇 초 안에 끝난다.
 
-GitHub에 푸시하면 **CI**(GitHub Actions)가 Unity 없이 같은 테스트를 돌린다. 순수 C# 계층(Domain·Content·App)을 C# 9·.NET Standard 2.1로 컴파일하고, 그림 파일을 보는 `ArtAssetTests` 3개를 뺀 167개를 돌린다. 결과는 커밋 옆 ✅/❌로 보이고, 실패하면 테스트 이름·메시지나 컴파일 오류가 주석으로 남는다. Presentation·Editor는 CI에서 컴파일하지 않으므로 Unity에서 본다. 프로젝트 파일은 `ci/`, 워크플로는 `.github/workflows/ci.yml`이다.
+GitHub에 푸시하면 **CI**(GitHub Actions)가 Unity 없이 같은 테스트를 돌린다. 순수 C# 계층(Domain·Content·App)을 C# 9·.NET Standard 2.1로 컴파일하고, 그림 파일을 보는 `ArtAssetTests` 3개를 뺀 171개를 돌린다. 결과는 커밋 옆 ✅/❌로 보이고, 실패하면 테스트 이름·메시지나 컴파일 오류가 주석으로 남는다. Presentation·Editor는 CI에서 컴파일하지 않으므로 Unity에서 본다. 프로젝트 파일은 `ci/`, 워크플로는 `.github/workflows/ci.yml`이다.
 
 ## 소리가 안 나면
 

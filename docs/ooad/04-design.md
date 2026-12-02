@@ -953,7 +953,7 @@ sequenceDiagram
 | 유스케이스·규칙 | 클래스 | 테스트 |
 |---|---|---|
 | UC-01 런 시작 | `GameFlow.StartNewRun`, `RunSession` | `GameFlowTests.StartNewRun_ShowsStageSelect` |
-| UC-02 방 고르기, R-17 | `RouteGenerator`, `StageSelectState`, `BuiltInRooms`(방마다 잘 나오는 부품) | `RunSessionTests.Route_*`(보스 전까지 전투 방만, 보스 무작위), `GameFlowTests.ChoosingCombatRoom_StartsCombat`, `ContentTests.EveryPart_IsFavoredBySomeCombatRoom` |
+| UC-02 방 고르기, R-17 | `RouteGenerator`, `StageSelectState`, `BuiltInRooms`(방마다 잘 나오는 부품), `ScreenModelFactory.CreateStageOption`(꼬리표·부품·적), `StageSelectScreen`(진행 줄, 카드, 단축키) | `RunSessionTests.Route_*`(보스 전까지 전투 방만, 보스 무작위), `GameFlowTests.ChoosingCombatRoom_StartsCombat`, `ContentTests.EveryPart_IsFavoredBySomeCombatRoom`, `ScreenModelFactoryTests.StageOption_*`(같은 부품 합치기·순서, 실제 방의 적 순서와 몫, 보스), `ScreenModelFactoryTests.StageSelect_MarksTagsAlreadyOnTheGuns` |
 | UC-03 전투, R-07~R-09 | `CombatWorld`(`FireVolley`: 짝수 발 반 칸 비키기), `GunMount`, `*Trigger` | `CombatWorldTests` 전체(`EvenVolley_SendsOneProjectileAtTheTarget_AlternatingSides`) |
 | UC-04 보상, R-10, R-11 | `RewardState`, `RunSession`, `OfferGenerator`, `RewardScreen`(단축키) | `RunSessionTests.AddJunk_*`, `TakeReward*`, `Offer_CannotBeResolvedTwice`, `OfferGeneratorTests`, `GameFlowTests.PendingReward_*` |
 | UC-05 리롤, R-12 | `RunSession.TryReroll`, `EconomyRules.RerollCost` | `RunSessionTests.Reroll_*`, `EconomyTests.RerollCost_Escalates`, `GameFlowTests.RerollWithoutScrap_*` |
