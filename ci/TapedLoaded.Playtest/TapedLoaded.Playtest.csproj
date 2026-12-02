@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    플레이테스트 봇(알파 테스트). 화면 흐름(GameFlow)을 가짜 뷰로 띄워 놓고, 사람처럼 생각하는 봇 여럿이
+    화면 모델(사람이 보는 글과 숫자)을 읽고 버튼을 눌러 한 판을 처음부터 끝까지 한다. 전투에서는 피해 다니는 이동 AI가 움직인다.
+    게임 코드가 아니라서 Assets 밖에 둔다. C# 9는 Directory.Build.props에서 온다.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>TapedLoaded.Playtest</AssemblyName>
+    <EnableDefaultCompileItems>true</EnableDefaultCompileItems>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <ServerGarbageCollection>true</ServerGarbageCollection>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../TapedLoaded.Domain/TapedLoaded.Domain.csproj" />
+    <ProjectReference Include="../TapedLoaded.Content/TapedLoaded.Content.csproj" />
+    <ProjectReference Include="../TapedLoaded.App/TapedLoaded.App.csproj" />
+  </ItemGroup>
+</Project>

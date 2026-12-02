@@ -69,3 +69,32 @@ jobs:
 
       - name: 결과 표를 주석으로
         run: python3 tools/ci/notice_file.py "부품 밸런스 측정" ci/out/balance.md
+
+  playtest:
+    # 플레이테스트 봇(ci/TapedLoaded.Playtest). 사람 유형 여섯이 한 판씩 끝까지 한다. 오래 걸려서 playtest/ 브랜치와 수동 실행에서만 돈다.
+    # 주석은 한 단계에 10개까지라 요약과 화면 기록(둘로 나눔)을 단계별로 남긴다.
+    name: 플레이테스트 봇
+    if: ${{ startsWith(github.ref, 'refs/heads/playtest') || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: 한 판씩 끝까지 플레이
+        run: dotnet run --project ci/TapedLoaded.Playtest/TapedLoaded.Playtest.csproj -c Release -- ci/out/playtest.md ci/out/playtest-screens.md 24 1200
+
+      - name: 요약을 주석으로
+        if: ${{ !cancelled() && hashFiles('ci/out/playtest.md') != '' }}
+        run: python3 tools/ci/notice_file.py "플레이테스트 봇" ci/out/playtest.md
+
+      - name: 화면 기록 1을 주석으로
+        if: ${{ !cancelled() && hashFiles('ci/out/playtest-screens-1.md') != '' }}
+        run: python3 tools/ci/notice_file.py "플레이테스트 화면 1" ci/out/playtest-screens-1.md
+
+      - name: 화면 기록 2를 주석으로
+        if: ${{ !cancelled() && hashFiles('ci/out/playtest-screens-2.md') != '' }}
+        run: python3 tools/ci/notice_file.py "플레이테스트 화면 2" ci/out/playtest-screens-2.md
