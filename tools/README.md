@@ -88,7 +88,7 @@ python3 tools/art/generate.py --provider pixellab drone --yes  # PixelLab
 ```
 
 - 키는 환경변수 `RETRO_DIFFUSION_API_KEY`, `PIXELLAB_API_KEY`.
-- 키가 없고 셸 네트워크가 `api.retrodiffusion.ai`·S3를 막는 환경(2026-12 Claude 작업 환경)에서는 Retro Diffusion MCP 커넥터로 뽑았다. 커넥터는 그림을 S3 주소로만 돌려주므로, 사용자의 Chrome(Claude in Chrome)에서 그 주소를 열고 캔버스로 픽셀을 읽어 받아 왔다. 받은 후보를 `tools/art/out/retrodiffusion/<id>_<번호>.png`에 두면 `--pick`은 그대로 쓴다.
+- 키가 없고 셸 네트워크가 `api.retrodiffusion.ai`·S3를 막는 환경(2026-12 Claude 작업 환경)에서는 Retro Diffusion MCP 커넥터로 뽑았다. 커넥터는 그림을 S3 주소로만 돌려주므로, 사용자의 Chrome(Claude in Chrome)에서 그 주소를 열고 캔버스로 픽셀을 읽어 받아 왔다. 받은 후보를 `tools/art/out/retrodiffusion/<id>_<번호>.png`에 두면 `--pick`은 그대로 쓴다. 자바스크립트 결과는 1000자 안팎에서 잘리므로, 7차에는 그림을 페이지에 1점 = 10px로 크게 그리고(반투명은 128에서 끊고 투명은 마젠타 #ff00ff) 확대 스크린숏(`zoom`, 무손실 PNG로 작업 환경에 남는다)에서 점 가운데 색을 읽었다. 점마다 3×3 표본이 같은지, 브라우저에서 잰 불투명 점 수·색 합이 같은지로 확인했다.
 - 흐름: 뽑은 후보는 `tools/art/out/<제공자>/<id>_<번호>.png`와 8배 확대판으로 쌓이고(git에 안 올린다), 번호는 이어서 붙는다. 어떻게 뽑았는지는 같은 폴더의 `<id>.json`에 남는다. 눈으로 보고 `--pick`으로 고른 것만 `Assets/Art/Resources/Art/<id>.png`가 된다.
 - Retro Diffusion은 `check_cost`로 값을 본다. **API는 미리 넣은 달러 잔액만 쓴다.** 웹사이트의 무료 크레딧(`credits`)은 API에서 못 쓰고, 잔액이 0이면 `would_use: blocked`, 실제 요청은 `insufficient_balance`로 실패한다(청구 없음). 실패한 요청(예: 시간 초과 504)은 청구가 취소되고, 도구는 나머지 그림을 이어서 뽑는다.
 - 스타일: 작은 그림은 `rd_pro__simple`(장당 $0.18)이 가장 깔끔했다. 큰 그림은 몸을 화면 밖으로 자르기도 해서, 그럴 때는 `--outpaint`로 잘린 쪽을 넓힌다. 흰 바탕에 얹어 보내고, 돌아오면 가장자리에서 이어진 흰색과 몸 안에 갇힌 흰 덩어리(7칸 이상)를 지운 뒤 팔레트 색으로 맞춘다. `rd_pro__topdown`은 여백을 많이 남기고 때로 방 한 칸을 통째로 그린다. 바닥은 `rd_tile__single_tile`(장당 $0.06, 이음매 없음)이고 밝은 회색으로 뽑아 게임이 방 색을 곱한다. 총도 밝은 회색으로 뽑아 총 색을 곱한다.

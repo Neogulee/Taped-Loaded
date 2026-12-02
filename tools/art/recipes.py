@@ -8,30 +8,39 @@
 
 # 대상 설명(prompt)에는 무엇을 그릴지만 쓴다. 화풍은 스타일이, 색은 팔레트가 정한다.
 # 6차: 주인공을 망가풍 치비로 바꾸면서 적도 같은 화풍(rd_pro__default, "cute ... in anime manga style")으로 다시 뽑았다.
+# 7차("더 일본 덕후스럽게"): 주인공을 쥐귀 메카닉 소녀로 바꾸고, 적을 모에풍(반짝이는 큰 눈, 볼터치)으로 다시 뽑았다.
+# 먼지 뭉치는 후보 둘 다 해골처럼 보여 6차 그림을 두었다. 보스 셋은 잔액이 모자라 6차 그림 그대로다(아래 설명은 7차용).
+# "fang"처럼 날카로운 낱말을 넣으면 검열(content_rejected)에 걸렸다. 흰 바탕을 대고 remove_bg를 켠다.
 ASSETS = [
     # id, 설명(사람용), 크기, 대상 설명
     # "tinkerer"·"tool belt"를 넣으면 옆에 작업대를 같이 그렸다.
     # 24px(다듬으면 22px)는 픽셀이 적다고 해서 32px로 다시 뽑았다. 그때 22px 그림을 --reference로 줘서 같은 생쥐로 그리게 했다.
     # 6차: "못생겼다, 망가 스타일로 귀엽게"라서 2등신 치비로 다시 뽑았다(rd_pro__default). 회청색 털은 어두운 바닥에 묻혀서 크림색으로.
     # 넣은 그림은 손에 든 스패너를 지우고(왼쪽 반을 거울로 옮김) 초록 입을 갈색으로 칠한 것이다.
-    ("player", "주인공(생쥐 땜장이)", 32,
-     "cute chibi mouse mechanic in anime manga style, oversized round head, huge shiny black eyes with white sparkle "
-     "highlights, small pink blush cheeks, big round pink ears, cream white fur, welding goggles pushed up on the forehead, "
-     "short orange work apron, tiny body and small feet, cheerful smile, standing alone, full body, front view"),
+    # 7차: 쥐귀 메카닉 소녀. 후보 3장 가운데 손에 아무것도 안 든 것(총과 안 겹친다)을 넣었다.
+    ("player", "주인공(쥐귀 땜장이 소녀)", 32,
+     "cute chibi anime girl mechanic with big round mouse ears on top of her head, moe style, oversized head, huge "
+     "sparkling eyes with white highlights, pink blush cheeks, short fluffy cream-blonde bob hair, welding goggles pushed "
+     "up on her forehead, orange work overalls with a tool pouch, tiny body and small boots, cheerful open-mouth smile, "
+     "standing alone, full body, front view, on a plain white background"),
     ("mini_cleaner", "미니 청소봇", 26,
-     "small cute round robot vacuum cleaner enemy in anime manga style, blue-grey plastic shell, one big glowing red eye "
-     "with an angry little frown, tiny spinning side brushes, front three-quarter view, full body"),
+     "small cute round robot vacuum cleaner enemy in kawaii anime style, pastel blue-grey plastic shell, a small face "
+     "screen with big shiny grumpy eyes and pink blush marks, two little ear-shaped bumps on top, tiny spinning side "
+     "brushes, front three-quarter view, full body, on a plain white background"),
     # 20px로 뽑으면 14px밖에 안 돼서(판정 지름 16px보다 작다) "filling the whole frame"을 넣어 26px로 다시 뽑았다(다듬으면 20px).
     # 바탕 지우기가 흰 바탕을 못 지워서 generate.remove_white로 지웠다.
     ("drone", "드론", 26,
-     "small cute green quadcopter drone enemy in anime manga style filling the whole frame, four little propellers, one "
-     "big round black camera eye with a white highlight, hovering, front view, full body"),
+     "small kawaii green quadcopter drone enemy in moe anime style filling the whole frame, four little propellers, one "
+     "huge round sparkling eye with star highlights and long eyelashes, pink blush, hovering, front view, full body, "
+     "on a plain white background"),
     ("security_bot", "경비 로봇", 36,
-     "cute boxy orange-brown security robot enemy in anime manga style, big glowing visor eye, stubby little legs, "
-     "holding a small blaster pistol, front view, full body"),
+     "kawaii boxy orange security robot enemy in moe anime style, a visor screen showing big sparkling determined anime "
+     "eyes, pink blush marks, a little police cap, stubby little legs, holding a small toy-like blaster pistol, front "
+     "view, full body, on a plain white background"),
     ("ball_bot", "쇠공 로봇", 44,
-     "cute purple-grey steel ball robot enemy in anime manga style, curled up into a round armored ball, one big glowing "
-     "cyan eye peeking out, riveted metal plates, front view, full body"),
+     "cute purple-grey steel ball robot enemy in kawaii anime style, curled up into a round armored ball, one big "
+     "sparkling cyan anime eye with a star highlight peeking out, pink blush mark, riveted metal plates, front view, "
+     "full body, on a plain white background"),
     ("dust_bunny", "먼지 뭉치", 24,
      "cute fluffy grey-beige dust bunny enemy in anime manga style, a round ball of dust and lint with stray fluffy wisps, "
      "tiny angry black eyes, front view, full body"),
@@ -65,9 +74,10 @@ ASSETS = [
     # 104px로 뽑으면 개를 작게(45px) 그리고 흰 판 위에 얹었다. "filling the whole frame"을 넣자 꽉 차게 그렸다.
     # 바탕 지우기가 흰 판을 못 지워서 generate.remove_white로 지웠다.
     ("robot_dog", "보스: 로봇 경비견", 104,
-     "a big orange robot guard dog boss in cute anime manga style filling the whole frame, chibi proportions with a big "
-     "head, metal armor plates, glowing red eyes, spiked collar, standing on four legs, front three-quarter view, full "
-     "body, large and centered"),
+     "a big orange robot guard dog boss in kawaii moe anime style filling the whole frame, chibi proportions with a big "
+     "round head, floppy metal ears, huge sparkling angry anime eyes with star highlights, pink blush marks, a cute "
+     "pouting mouth, metal armor plates, a spiked collar with a bell, standing on four legs, front three-quarter view, "
+     "full body, large and centered, on a plain white background"),
     ("robot_vacuum", "보스: 로봇청소기", 96,
      "huge round robot vacuum cleaner boss in cute anime manga style, silver metal body, a big angry cartoon face with "
      "glowing red eyes on the front, red warning lights, two spinning side brushes, front three-quarter view, full body, "
