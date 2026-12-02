@@ -253,6 +253,25 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
+        public void Burn_DoesNotKeepTheEnemyFlashing()
+        {
+            // R-08, R-40: 탄에 맞은 순간은 번쩍이지만, 화상 피해는 적중이 아니라서 번쩍임을 다시 켜지 않는다.
+            Loadout loadout = TestData.Loadout(_gunRules, TestData.Gun(damage: 10f, fireRate: 0.1f));
+            loadout[0].Attach(TestData.Instance(TestData.Part("lighter", benefits: new IPartEffect[] { new OnHitBurnEffect(0.5f, 2f) })));
+            var world = new CombatWorld(TestData.Setup(loadout), new SplitMix64Random(11));
+            Enemy target = world.SpawnEnemy(TestData.Enemy(health: 100f), new Vec2(5f, 0f));
+
+            Assert.IsTrue(TestData.StepUntil(world, () => target.Health < 100f));
+            Assert.Greater(target.HitFlashTimer, 0f);
+
+            TestData.StepFor(world, 0.5f);
+
+            Assert.IsTrue(target.IsBurning);
+            Assert.Less(target.Health, 90f); // 화상 피해는 계속 들어간다
+            Assert.AreEqual(0f, target.HitFlashTimer);
+        }
+
+        [Test]
         public void Knockback_PushesEnemyAlongTheShot()
         {
             // R-22: 탄이 날아가던 방향으로 정해진 거리만큼 밀려난다.

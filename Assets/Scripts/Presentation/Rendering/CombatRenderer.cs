@@ -62,6 +62,11 @@ namespace TapedLoaded.Presentation.Rendering
         private const float BigExplosionShake = 0.08f;
         private const float ShakeSeconds = 0.22f;
 
+        // 맞은 번쩍임 박자(R-40). 세계의 HitFlashTimer는 맞을 때마다 0.08초로 다시 차서, 계속 맞는 적(화염 방사·연사)은
+        // 줄곧 켜져 있다. 그대로 흰 실루엣으로 그리면 하얀 덩어리가 되므로, 한 번 켜면 0.06초만 하얗고 0.2초가 지나야 다시 켠다.
+        private const float FlashOnSeconds = 0.06f;
+        private const float FlashEverySeconds = 0.2f;
+
         private const float VignetteAlpha = 0.42f;
         // 바닥 얼룩: 방 넓이 1유닛²당 개수와 진하기. 처음(0.07개, 그림 제 색)은 얼룩·나사가 적·잡동사니처럼 보여
         // 화면이 지저분했다(플레이테스트 6차). 그래서 모양만 남긴 옅은 그늘로, 훨씬 드물게 깐다.
@@ -108,6 +113,12 @@ namespace TapedLoaded.Presentation.Rendering
         private readonly List<TransientEffect> _effects = new List<TransientEffect>(MaxEffects);
         private readonly List<Particle> _particles = new List<Particle>(MaxParticles);
         private readonly Dictionary<string, Color> _colors = new Dictionary<string, Color>();
+
+        /// <summary>적마다 번쩍임 박자. 렌더러가 개체마다 들고 있는 유일한 상태라, 적이 사라지면 저절로 비워지는 표에 둔다.</summary>
+        private readonly ConditionalWeakTable<Enemy, FlashState> _flashStates = new ConditionalWeakTable<Enemy, FlashState>();
+
+        // 리플렉션(GetOrCreateValue) 없이 만들고, 부를 때마다 람다를 새로 만들지 않게 한 번만 만들어 둔다.
+        private static readonly ConditionalWeakTable<Enemy, FlashState>.CreateValueCallback NewFlashState = _ => new FlashState();
 
         private Camera _camera;
         private CombatWorld _world;
@@ -481,7 +492,7 @@ namespace TapedLoaded.Presentation.Rendering
                 if (enemy.IsBurning) color = Color.Lerp(color, BurnTint, 0.35f + 0.25f * Mathf.PingPong(Time.time * 6f, 1f));
 
                 Sprite drawn = art;
-                if (enemy.HitFlashTimer > 0f)
+                if (IsFlashing(enemy))
                 {
                     // 맞은 순간: 그림은 흰 실루엣으로 바꾼다. 도형은 흰색 쪽으로 밝힌다.
                     Sprite flash = art != null && _art != null ? _art.FlashOf(art) : null;
@@ -514,6 +525,23 @@ namespace TapedLoaded.Presentation.Rendering
             _enemies.End();
             _eliteRings.End();
             _eliteBars.End();
+        }
+
+        /// <summary>
+        /// 지금 이 적을 흰 실루엣으로 그릴지. 세계가 번쩍임을 켜 두었고 지난번 번쩍임에서 FlashEverySeconds가 지났으면
+        /// 새로 FlashOnSeconds 동안 켠다. 그래서 한 번 맞으면 한 번 번쩍이고, 계속 맞으면 0.2초마다 짧게 깜빡인다.
+        /// </summary>
+        private bool IsFlashing(Enemy enemy)
+        {
+            FlashState state = _flashStates.GetValue(enemy, NewFlashState);
+            float now = Time.time;
+            if (enemy.HitFlashTimer > 0f && now >= state.NextAllowed)
+            {
+                state.WhiteUntil = now + FlashOnSeconds;
+                state.NextAllowed = now + FlashEverySeconds;
+            }
+
+            return now < state.WhiteUntil;
         }
 
         /// <summary>R-36: 엘리트는 금빛 고리가 숨 쉬듯 커졌다 작아지고, 머리 위에 체력 막대가 뜬다.</summary>
@@ -1078,6 +1106,12 @@ namespace TapedLoaded.Presentation.Rendering
                 Duration = duration > 0f ? duration : 0.01f;
                 Remaining = Duration;
             }
+        }
+
+        private sealed class FlashState
+        {
+            public float WhiteUntil = -1f;
+            public float NextAllowed = -1f;
         }
 
         private struct Particle

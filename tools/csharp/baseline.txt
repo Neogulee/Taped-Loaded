@@ -104,6 +104,8 @@
 [member?] Scripts/Presentation/Rendering/ArtShadow.cs: .Point
 [member?] Scripts/Presentation/Rendering/ArtShadow.cs: .RGBA32
 [member?] Scripts/Presentation/Rendering/ArtShadow.cs: .a
+[member?] Scripts/Presentation/Rendering/CombatRenderer.cs: .CreateValueCallback
+[member?] Scripts/Presentation/Rendering/CombatRenderer.cs: .GetValue
 [member?] Scripts/Presentation/Rendering/CombatRenderer.cs: .NextDouble
 [member?] Scripts/Presentation/Rendering/CombatRenderer.cs: .PI
 [member?] Scripts/Presentation/Rendering/CombatRenderer.cs: .PingPong

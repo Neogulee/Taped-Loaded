@@ -520,12 +520,16 @@ namespace TapedLoaded.Domain.Combat
             return best;
         }
 
-        private void ApplyDamage(Enemy enemy, float amount)
+        /// <param name="flash">
+        /// 맞은 번쩍임(HitFlashTimer)을 켤지. 화상처럼 매 스텝 조금씩 깎는 피해는 적중이 아니라서 켜지 않는다(R-08, R-40).
+        /// 켜면 불타는 동안 줄곧 번쩍여서 화면에서 하얀 덩어리로 보였다.
+        /// </param>
+        private void ApplyDamage(Enemy enemy, float amount, bool flash = true)
         {
             if (!enemy.IsAlive || amount <= 0f) return;
             DamageDealt += MathUtil.Min(amount, enemy.Health);
             enemy.Health -= amount;
-            enemy.HitFlashTimer = HitFlashSeconds;
+            if (flash) enemy.HitFlashTimer = HitFlashSeconds;
             if (!enemy.IsAlive) Kill(enemy);
         }
 
@@ -626,7 +630,7 @@ namespace TapedLoaded.Domain.Combat
                 enemy.BurnDamagePerSecond = 0f;
             }
 
-            ApplyDamage(enemy, damage);
+            ApplyDamage(enemy, damage, flash: false);
             return !enemy.IsAlive;
         }
 
