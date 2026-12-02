@@ -63,7 +63,10 @@ namespace TapedLoaded.Presentation.Rendering
         private const float ShakeSeconds = 0.22f;
 
         private const float VignetteAlpha = 0.42f;
-        private const float DecalsPerSquareUnit = 0.07f;
+        // 바닥 얼룩: 방 넓이 1유닛²당 개수와 진하기. 처음(0.07개, 그림 제 색)은 얼룩·나사가 적·잡동사니처럼 보여
+        // 화면이 지저분했다(플레이테스트 6차). 그래서 모양만 남긴 옅은 그늘로, 훨씬 드물게 깐다.
+        private const float DecalsPerSquareUnit = 0.01f;
+        private const float DecalAlpha = 0.1f;
 
         private static readonly Color PlayerColor = new Color(0.95f, 0.93f, 0.88f);
         private static readonly Color HurtColor = new Color(1f, 0.35f, 0.3f);
@@ -237,8 +240,10 @@ namespace TapedLoaded.Presentation.Rendering
         }
 
         /// <summary>
-        /// 바닥 장식(기름 얼룩, 흩어진 나사)을 방 넓이에 맞춰 흩뿌린다. 방 크기와 색으로 정한 시드라 같은 방은 늘 같은 자리다.
-        /// 한 번 깔면 방을 나갈 때까지 그대로다. 그림이 없으면 깔지 않는다.
+        /// 바닥 얼룩을 방 넓이에 맞춰 드문드문 깐다. 방 크기와 색으로 정한 시드라 같은 방은 늘 같은 자리다.
+        /// 그림의 색과 외곽선은 버리고 모양(흰 실루엣)만 검게 아주 옅게 얹어서, 바닥 무늬가 조금 얼룩진 정도로만 보이게 한다.
+        /// 눈에 띄면 적·잡동사니와 헷갈리고 화면이 지저분해진다. 90° 단위로 돌리고 뒤집어 같은 모양이 덜 반복돼 보이게 한다.
+        /// 한 번 깔면 방을 나갈 때까지 그대로다. 그림이 없거나 실루엣을 못 만들면 깔지 않는다.
         /// </summary>
         private void ScatterDecals(ArenaBounds arena, Color floorColor)
         {
@@ -250,14 +255,17 @@ namespace TapedLoaded.Presentation.Rendering
                 int seed = Mathf.RoundToInt(arena.HalfWidth * 131f + arena.HalfHeight * 17f + floorColor.r * 977f + floorColor.g * 389f);
                 var random = new System.Random(seed);
                 int count = Mathf.RoundToInt(4f * w * h * DecalsPerSquareUnit);
-                Color tint = Color.Lerp(Color.white, floorColor, 0.3f);
-                tint.a = 0.85f;
                 for (int i = 0; i < count && w > 0f && h > 0f; i++)
                 {
-                    Sprite look = _art.GetLook("decal", random.Next());
-                    if (look == null) break;
+                    Sprite shape = _art.FlashOf(_art.GetLook("decal", random.Next()));
+                    if (shape == null) break;
                     var at = new Vector2((float)(random.NextDouble() * 2.0 - 1.0) * w, (float)(random.NextDouble() * 2.0 - 1.0) * h);
-                    PlaceArt(_decals.Next(), look, at, tint, random.Next(2) == 0);
+                    var shade = new Color(0f, 0f, 0f, DecalAlpha * (0.8f + 0.3f * (float)random.NextDouble()));
+                    SpriteRenderer decal = _decals.Next();
+                    PlaceArt(decal, shape, at, shade, random.Next(2) == 0);
+                    // 정사각형 그림만 90° 단위로 돌린다(그래야 돌려도 도트 격자가 그대로 맞는다).
+                    int turns = random.Next(4);
+                    if (Mathf.Approximately(shape.rect.width, shape.rect.height)) decal.transform.rotation = Quaternion.Euler(0f, 0f, 90f * turns);
                 }
             }
 

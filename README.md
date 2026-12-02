@@ -2,7 +2,7 @@
 
 잡동사니를 테이프로 덕지덕지 붙여 총 3자루를 개조하며 버티는 탑뷰 뱀서라이크(불릿 헤븐). Unity 프로젝트다.
 
-> **상태: v0.1 프로토타입.** 한 판을 처음부터 끝까지 할 수 있다. 주인공·적·보스·잡동사니·총·바닥·벽·바닥 장식은 AI(Retro Diffusion)로 뽑은 망가풍 픽셀아트이고(모두 1유닛 = 32px), 탄·효과·파편은 코드로 그린 도트다. UI는 임시(IMGUI)다.
+> **상태: v0.1 프로토타입.** 한 판을 처음부터 끝까지 할 수 있다. 주인공·적·보스·잡동사니·총·바닥·벽은 AI(Retro Diffusion)로 뽑은 망가풍 픽셀아트이고(모두 1유닛 = 32px), 탄·효과·파편은 코드로 그린 도트다. UI는 임시(IMGUI)다.
 
 ## 실행하기
 
@@ -87,7 +87,7 @@ Assets/
 │  ├─ Presentation/  Unity 쪽: 조립(GameBootstrapper)·입력·스프라이트 렌더링·효과음·IMGUI
 │  └─ Editor/        프로토타입 씬 생성·URP 설치/설정
 ├─ Tests/EditMode/   NUnit 테스트
-├─ Art/Resources/Art/ AI로 뽑은 스프라이트 <id>.png (적은 EnemyDefinition.Id, 그 밖에 player·gun·floor·wall, 잡동사니는 junk-1~9, 바닥 장식은 decal-1~2. 모두 1유닛 = 32px로 뽑는다)
+├─ Art/Resources/Art/ AI로 뽑은 스프라이트 <id>.png (적은 EnemyDefinition.Id, 그 밖에 player·gun·floor·wall, 잡동사니는 junk-1~9, 바닥 얼룩은 decal-1(모양만 옅게 쓴다). 모두 1유닛 = 32px로 뽑는다)
 ├─ Scenes/          Prototype.unity (카메라 + GameBootstrapper)
 └─ Settings/        URP 에셋 (처음 열 때 생성)
 docs/ooad/           설계 문서

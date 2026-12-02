@@ -50,12 +50,12 @@ ASSETS = [
      "light and an angry cartoon expression on its front panel, front view, full body, centered"),
     ("gun", "총(색은 게임이 총마다 곱한다)", 16,
      "small scrap pistol made of junk wrapped in tape, light grey and white, side view, pointing right"),
-    # 바닥 장식(제 색 그대로). 방마다 바닥에 몇 개 흩뿌린다(CombatRenderer.ScatterDecals). 스타일은 rd_tile__tile_object.
+    # 바닥 얼룩. 게임은 그림의 색은 버리고 모양(흰 실루엣)만 검게 아주 옅게(알파 0.1) 드문드문 깐다(CombatRenderer.ScatterDecals).
+    # 처음에는 제 색 그대로 넓이 1유닛²당 0.07개를 깔았더니 얼룩이 적처럼, 나사가 잡동사니처럼 보여 화면이 지저분했다(6차).
+    # 그래서 "흩어진 나사"(decal-2)는 지웠다. 주울 것과 헷갈리는 바닥 장식은 넣지 않는다. 스타일은 rd_tile__tile_object.
     # 기름 얼룩은 바탕 지우기가 남긴 흰 테두리와 밝은 점을 지웠다.
-    ("decal-1", "바닥 장식: 기름 얼룩", 32,
+    ("decal-1", "바닥 얼룩(모양만 쓴다)", 32,
      "a dark oil stain puddle on the floor, irregular splat shape, seen from directly above"),
-    ("decal-2", "바닥 장식: 흩어진 나사", 32,
-     "a few tiny scattered metal screws, nuts and washers lying on the floor, seen from directly above"),
 ]
 
 # 이어 붙이는 타일. 밝은 회색으로 뽑고 방마다 색을 곱한다. 한 장이 2유닛(64px)이다.
@@ -87,7 +87,7 @@ RETRO_DIFFUSION = {
     # rd_pro__simple이 색 6~20개의 깔끔한 덩어리를 그렸다. rd_pro__topdown은 여백을 많이 남겨서 프린터에만 썼다.
     # 6차부터 캐릭터는 rd_pro__default(주인공과 같은 화풍). 예전 적·보스는 rd_pro__simple·rd_pro__topdown이었다.
     "style": "rd_pro__default",
-    "styles": {"decal-1": "rd_tile__tile_object", "decal-2": "rd_tile__tile_object"},
+    "styles": {"decal-1": "rd_tile__tile_object"},
     "tile_style": "rd_tile__single_tile",
     # 256×256만 되고 장당 $0.18. 물건마다 크기가 제각각으로 나온다.
     "sheet_style": "rd_pro__inventory_items",
