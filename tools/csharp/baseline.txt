@@ -86,6 +86,7 @@
 [member?] Scripts/Presentation/GameBootstrapper.cs: .LogWarning
 [member?] Scripts/Presentation/Rendering/ArtLibrary.cs: .CompareTo
 [member?] Scripts/Presentation/Rendering/ArtLibrary.cs: .FullRect
+[member?] Scripts/Presentation/Rendering/ArtLibrary.cs: .Func
 [member?] Scripts/Presentation/Rendering/ArtLibrary.cs: .GetPixels32
 [member?] Scripts/Presentation/Rendering/ArtLibrary.cs: .LastIndexOf
 [member?] Scripts/Presentation/Rendering/ArtLibrary.cs: .LoadAll
@@ -96,8 +97,11 @@
 [member?] Scripts/Presentation/Rendering/ArtLibrary.cs: .StringComparison
 [member?] Scripts/Presentation/Rendering/ArtLibrary.cs: .TryParse
 [member?] Scripts/Presentation/Rendering/ArtLibrary.cs: .a
+[member?] Scripts/Presentation/Rendering/ArtLibrary.cs: .b
+[member?] Scripts/Presentation/Rendering/ArtLibrary.cs: .g
 [member?] Scripts/Presentation/Rendering/ArtLibrary.cs: .pivot
 [member?] Scripts/Presentation/Rendering/ArtLibrary.cs: .pixelsPerUnit
+[member?] Scripts/Presentation/Rendering/ArtLibrary.cs: .r
 [member?] Scripts/Presentation/Rendering/ArtLibrary.cs: .rect
 [member?] Scripts/Presentation/Rendering/ArtLibrary.cs: .texture
 [member?] Scripts/Presentation/Rendering/ArtShadow.cs: .GetPixels32
@@ -108,6 +112,7 @@
 [member?] Scripts/Presentation/Rendering/CombatRenderer.cs: .GetValue
 [member?] Scripts/Presentation/Rendering/CombatRenderer.cs: .NextDouble
 [member?] Scripts/Presentation/Rendering/CombatRenderer.cs: .PI
+[member?] Scripts/Presentation/Rendering/CombatRenderer.cs: .PerlinNoise
 [member?] Scripts/Presentation/Rendering/CombatRenderer.cs: .PingPong
 [member?] Scripts/Presentation/Rendering/CombatRenderer.cs: .Tiled
 [member?] Scripts/Presentation/Rendering/CombatRenderer.cs: .a

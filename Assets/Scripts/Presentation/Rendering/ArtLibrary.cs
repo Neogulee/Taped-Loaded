@@ -21,6 +21,7 @@ namespace TapedLoaded.Presentation.Rendering
         private readonly Dictionary<string, List<string>> _looks = new Dictionary<string, List<string>>();
         private readonly Dictionary<string, ArtShadow> _shadows = new Dictionary<string, ArtShadow>();
         private readonly Dictionary<string, Sprite> _flashes = new Dictionary<string, Sprite>();
+        private readonly Dictionary<string, Sprite> _heats = new Dictionary<string, Sprite>();
 
         public ArtLibrary()
         {
@@ -84,40 +85,56 @@ namespace TapedLoaded.Presentation.Rendering
         /// 이 그림(Get·GetLook이 돌려준 것)과 같은 모양의 흰 실루엣. 맞은 순간 적을 하얗게 번쩍이게 할 때 쓴다.
         /// 곱하는 색으로는 그림을 하얗게 만들 수 없어서, 처음 쓸 때 그림마다 한 번 만든다. 읽을 수 없는 텍스처면 null.
         /// </summary>
-        public Sprite FlashOf(Sprite sprite)
+        public Sprite FlashOf(Sprite sprite) => Derive(sprite, _flashes, " (번쩍)", FlashPixel);
+
+        /// <summary>
+        /// 이 그림을 불빛으로 달군 것: 칠해진 픽셀마다 주황빛(R +128, G +64, B +15)을 더했다. 불타는 적 위에 반투명하게 얹으면
+        /// "원래 그림 + 주황빛 × 알파"가 되어, 반투명 주황을 얹을 때처럼 탁해지지 않고 은은하게 달아오른다(더하기 섞기를
+        /// 셰이더 없이 흉내 낸다). 처음 쓸 때 그림마다 한 번 만든다. 읽을 수 없는 텍스처면 null.
+        /// </summary>
+        public Sprite HeatOf(Sprite sprite) => Derive(sprite, _heats, " (달아오름)", HeatPixel);
+
+        private static Color32 FlashPixel(Color32 c) =>
+            c.a >= 128 ? new Color32(255, 255, 255, 255) : new Color32(255, 255, 255, 0);
+
+        private static Color32 HeatPixel(Color32 c)
+        {
+            if (c.a < 128) return new Color32(c.r, c.g, c.b, 0);
+            return new Color32((byte)Mathf.Min(255, c.r + 128), (byte)Mathf.Min(255, c.g + 64), (byte)Mathf.Min(255, c.b + 15), 255);
+        }
+
+        /// <summary>그림의 픽셀을 하나씩 바꾼 같은 크기·같은 기준점의 그림을 만들어 텍스처 이름으로 기억해 둔다.</summary>
+        private static Sprite Derive(Sprite sprite, Dictionary<string, Sprite> cache, string suffix, System.Func<Color32, Color32> pixel)
         {
             if (sprite == null || sprite.texture == null) return null;
             string key = sprite.texture.name;
-            if (_flashes.TryGetValue(key, out Sprite cached)) return cached;
+            if (cache.TryGetValue(key, out Sprite cached)) return cached;
 
-            Sprite flash = null;
+            Sprite derived = null;
             Texture2D source = sprite.texture;
             try
             {
                 Color32[] pixels = source.GetPixels32();
-                for (int i = 0; i < pixels.Length; i++)
-                {
-                    pixels[i] = pixels[i].a >= 128 ? new Color32(255, 255, 255, 255) : new Color32(255, 255, 255, 0);
-                }
+                for (int i = 0; i < pixels.Length; i++) pixels[i] = pixel(pixels[i]);
 
                 var texture = new Texture2D(source.width, source.height, TextureFormat.RGBA32, false)
                 {
-                    name = key + " (번쩍)",
+                    name = key + suffix,
                     filterMode = FilterMode.Point,
                     wrapMode = TextureWrapMode.Clamp,
                 };
                 texture.SetPixels32(pixels);
                 texture.Apply(false, true);
                 Vector2 pivot = new Vector2(sprite.pivot.x / sprite.rect.width, sprite.pivot.y / sprite.rect.height);
-                flash = Sprite.Create(texture, new Rect(0f, 0f, source.width, source.height), pivot, sprite.pixelsPerUnit);
+                derived = Sprite.Create(texture, new Rect(0f, 0f, source.width, source.height), pivot, sprite.pixelsPerUnit);
             }
             catch (UnityException)
             {
-                flash = null;
+                derived = null;
             }
 
-            _flashes[key] = flash;
-            return flash;
+            cache[key] = derived;
+            return derived;
         }
 
         /// <summary>바닥에 까는 그림(바닥·벽 타일, 바닥 장식)인지. 그림자를 재지 않는다.</summary>

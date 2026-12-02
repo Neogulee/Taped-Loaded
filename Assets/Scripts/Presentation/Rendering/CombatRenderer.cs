@@ -83,6 +83,15 @@ namespace TapedLoaded.Presentation.Rendering
         private static readonly Color ChainColor = new Color(0.55f, 0.9f, 1f, 1f);
         private static readonly Color KillColor = new Color(1f, 1f, 1f, 0.5f);
         private static readonly Color BurnTint = new Color(1f, 0.45f, 0.1f);
+
+        // 불타는 적(R-21 화상, R-40): 색을 곱해 그림을 통째로 물들이는 대신, 주황빛으로 달군 같은 그림(ArtLibrary.HeatOf)을
+        // 반투명하게 얹어 일렁이게 하고 불씨가 위로 피어오르게 한다. 그림의 명암과 디테일은 그대로 보인다(도형은 예전처럼 곱한다).
+        // 반투명 주황을 그냥 얹으면 파란 적이 탁한 갈색이 되어서, 빛을 더한 그림을 얹는다(알파 0.25~0.6 → 주황빛을 그만큼 더한 것과 같다).
+        private static readonly Color EmberColor = new Color(1f, 0.55f, 0.12f);
+        private static readonly Color EmberHotColor = new Color(1f, 0.85f, 0.3f);
+        private const float BurnGlowMinAlpha = 0.25f;
+        private const float BurnGlowMaxAlpha = 0.6f;
+        private const float EmbersPerSecondPerUnit = 7f;
         private static readonly Color CriticalColor = new Color(1f, 0.95f, 0.35f, 1f);
         private static readonly Color EnemyShotColor = new Color(0.86f, 0.72f, 1f);
         private static readonly Color TelegraphColor = new Color(1f, 0.3f, 0.25f, 0.85f);
@@ -132,6 +141,7 @@ namespace TapedLoaded.Presentation.Rendering
         private SpriteRenderer _player;
         private SpritePool _pickups;
         private SpritePool _enemies;
+        private SpritePool _burnGlows;
         private SpritePool _guns;
         private SpritePool _projectiles;
         private SpritePool _rings;
@@ -188,8 +198,9 @@ namespace TapedLoaded.Presentation.Rendering
             _shadows = new SpritePool(root, "Shadows", sprites.Circle, material, -10);
             _pickups = new SpritePool(root, "Pickups", sprites.Square, material, 0);
             _enemies = new SpritePool(root, "Enemies", sprites.Circle, material, 10);
-            _eliteRings = new SpritePool(root, "EliteRings", sprites.Ring, material, 11);
-            _eliteBars = new SpritePool(root, "EliteBars", sprites.Square, material, 12);
+            _burnGlows = new SpritePool(root, "BurnGlows", sprites.Square, material, 11);
+            _eliteRings = new SpritePool(root, "EliteRings", sprites.Ring, material, 12);
+            _eliteBars = new SpritePool(root, "EliteBars", sprites.Square, material, 13);
             _guns = new SpritePool(root, "Guns", sprites.Square, material, GunBackOrder);
             _player = CreateSingle(root, "Player", sprites.Circle, material, 20);
             _projectiles = new SpritePool(root, "Projectiles", sprites.Circle, material, 30);
@@ -357,7 +368,7 @@ namespace TapedLoaded.Presentation.Rendering
             _shadows.Begin();
             DrawPickups(deltaTime);
             DrawTelegraphs();
-            DrawEnemies();
+            DrawEnemies(deltaTime);
             DrawPlayer(deltaTime);
             _shadows.End();
             DrawGuns();
@@ -453,9 +464,10 @@ namespace TapedLoaded.Presentation.Rendering
             _pickups.End();
         }
 
-        private void DrawEnemies()
+        private void DrawEnemies(float deltaTime)
         {
             _enemies.Begin();
+            _burnGlows.Begin();
             _eliteRings.Begin();
             _eliteBars.Begin();
             IReadOnlyList<Enemy> enemies = _world.Enemies;
@@ -489,7 +501,7 @@ namespace TapedLoaded.Presentation.Rendering
                 }
 
                 if (enemy.SlowTimer > 0f) color = Color.Lerp(color, SlowTint, 0.4f);
-                if (enemy.IsBurning) color = Color.Lerp(color, BurnTint, 0.35f + 0.25f * Mathf.PingPong(Time.time * 6f, 1f));
+                if (enemy.IsBurning && art == null) color = Color.Lerp(color, BurnTint, 0.35f + 0.25f * Mathf.PingPong(Time.time * 6f, 1f));
 
                 Sprite drawn = art;
                 if (IsFlashing(enemy))
@@ -508,9 +520,10 @@ namespace TapedLoaded.Presentation.Rendering
                 bool flip = art != null && playerX < enemy.Position.X;
                 DrawShadow(art, enemy.Position, size, flip, flying ? FlyingLift * size : 0f, flying ? FlyingShadowAlpha : ShadowAlpha);
                 SpriteRenderer sprite = _enemies.Next();
+                var drawnAt = new Vector2(at.x, at.y + lift);
                 if (drawn != null)
                 {
-                    PlaceArt(sprite, drawn, new Vector2(at.x, at.y + lift), color, flip);
+                    PlaceArt(sprite, drawn, drawnAt, color, flip);
                 }
                 else
                 {
@@ -519,12 +532,40 @@ namespace TapedLoaded.Presentation.Rendering
                     Place(sprite, enemy.Position, size, color);
                 }
 
+                // 번쩍이는 동안에는 흰 실루엣이 덮으므로 불빛은 얹지 않는다(불씨는 계속 피어오른다).
+                if (enemy.IsBurning) DrawBurn(art, drawnAt, flip, phase, size, drawn == art, deltaTime);
                 if (enemy.IsElite) DrawEliteMarks(enemy);
             }
 
             _enemies.End();
+            _burnGlows.End();
             _eliteRings.End();
             _eliteBars.End();
+        }
+
+        /// <summary>
+        /// 불타는 적: 그림 위에 주황빛으로 달군 같은 그림을 반투명하게 얹어 일렁이게 하고(overlay), 몸 여기저기서 불씨가 위로 피어오른다.
+        /// 일렁임은 적마다 다른 자리의 펄린 잡음이라 다 같이 깜빡이지 않는다. 불씨는 큰 적일수록 많다.
+        /// </summary>
+        private void DrawBurn(Sprite art, Vector2 center, bool flipX, float phase, float size, bool overlay, float deltaTime)
+        {
+            float flicker = Mathf.Clamp01(Mathf.PerlinNoise(Time.time * 6f, phase * 37f));
+            if (overlay && art != null && _art != null)
+            {
+                Sprite glow = _art.HeatOf(art);
+                if (glow != null)
+                {
+                    PlaceArt(_burnGlows.Next(), glow, center, new Color(1f, 1f, 1f, Mathf.Lerp(BurnGlowMinAlpha, BurnGlowMaxAlpha, flicker)), flipX);
+                }
+            }
+
+            if (Random.value < deltaTime * EmbersPerSecondPerUnit * Mathf.Max(0.5f, size))
+            {
+                var from = new Vector2(center.x + Random.Range(-0.35f, 0.35f) * size, center.y + Random.Range(-0.15f, 0.25f) * size);
+                var velocity = new Vector2(Random.Range(-0.25f, 0.25f), Random.Range(0.8f, 1.6f));
+                Color ember = Color.Lerp(EmberColor, EmberHotColor, Random.value);
+                AddParticle(from, velocity, 0f, 0f, Random.Range(0.35f, 0.65f), ember, 1, false, 0.6f);
+            }
         }
 
         /// <summary>
@@ -827,7 +868,7 @@ namespace TapedLoaded.Presentation.Rendering
                 }
                 else
                 {
-                    p.Velocity *= Mathf.Exp(-6f * deltaTime);
+                    p.Velocity *= Mathf.Exp(-p.Drag * deltaTime);
                 }
 
                 _particles[i] = p;
@@ -904,7 +945,8 @@ namespace TapedLoaded.Presentation.Rendering
             }
         }
 
-        private void AddParticle(Vector2 position, Vector2 velocity, float z, float vz, float life, Color color, int sizePx, bool gravity)
+        /// <param name="drag">땅에 닿지 않는 입자가 느려지는 빠르기(초당). 불똥은 확 멈추고(6), 불씨는 천천히 떠오른다(0.6).</param>
+        private void AddParticle(Vector2 position, Vector2 velocity, float z, float vz, float life, Color color, int sizePx, bool gravity, float drag = 6f)
         {
             if (_particles.Count >= MaxParticles) _particles.RemoveAt(0);
             _particles.Add(new Particle
@@ -918,6 +960,7 @@ namespace TapedLoaded.Presentation.Rendering
                 Color = color,
                 SizePx = Mathf.Max(1, sizePx),
                 Gravity = gravity,
+                Drag = drag,
             });
         }
 
@@ -1125,6 +1168,7 @@ namespace TapedLoaded.Presentation.Rendering
             public Color Color;
             public int SizePx;
             public bool Gravity;
+            public float Drag;
         }
     }
 }
