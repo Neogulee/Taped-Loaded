@@ -1,4 +1,5 @@
 using TapedLoaded.Domain.Common;
+using TapedLoaded.Domain.Stats;
 
 namespace TapedLoaded.Domain.Guns
 {
@@ -25,8 +26,15 @@ namespace TapedLoaded.Domain.Guns
         /// </summary>
         public float HeatEstimateSeconds { get; set; } = 30f;
 
-        /// <summary>과열이 풀리는 열 비율.</summary>
-        public float OverheatRecoverRatio { get; set; } = 0.35f;
+        /// <summary>
+        /// 과열이 풀리는 열 비율의 기본값(R-05). ~~0.35~~ → 0: 다 식어야 다시 쏜다. 35%에서 풀리면 과열이 잠깐 쉬는 것뿐이라
+        /// 열기가 별 의미가 없고, 열이 늘 높게 남아서 뜨거울수록 세지는 부품(숯 덩어리)의 값이 너무 컸다. 일찍 풀리게 하는 것은
+        /// 부품(온도 조절기, R-41)의 몫이다.
+        /// </summary>
+        public float OverheatRecoverRatio { get; set; } = 0f;
+
+        /// <summary>부품으로 올려도 과열이 풀리는 열 비율은 이보다 높아지지 않는다.</summary>
+        public float MaxOverheatRecoverRatio { get; set; } = 0.9f;
 
         /// <summary>과열 중 냉각 속도 배율.</summary>
         public float OverheatCoolingMultiplier { get; set; } = 1.5f;
@@ -38,6 +46,10 @@ namespace TapedLoaded.Domain.Guns
         public float JamMinHeatFactor { get; set; } = 0.15f;
 
         public float MaxJamChance { get; set; } = 0.9f;
+
+        /// <summary>이 총의 과열이 풀리는 열 비율: 기본값 + 부품(<see cref="GunStat.OverheatRecover"/>), 최대 <see cref="MaxOverheatRecoverRatio"/>.</summary>
+        public float OverheatRecoverRatioFor(GunStats stats) =>
+            MathUtil.Clamp(OverheatRecoverRatio + (stats != null ? stats.OverheatRecover : 0f), 0f, MathUtil.Max(0f, MaxOverheatRecoverRatio));
 
         /// <summary>R-06: p = 고장 확률 × (최소 비율 + (1 − 최소 비율) × 열비율²)</summary>
         public float JamChance(float malfunctionChance, float heatRatio)

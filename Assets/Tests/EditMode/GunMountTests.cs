@@ -11,7 +11,7 @@ namespace TapedLoaded.Tests
         private readonly GunRules _rules = new GunRules();
 
         [Test]
-        public void Overheats_AtCapacity_AndRecoversBelowThreshold()
+        public void Overheats_AtCapacity_AndRecoversOnlyWhenCold()
         {
             var mount = Mount(TestData.Gun(fireRate: 30f, heatPerShot: 50f, heatCapacity: 100f, cooling: 10f));
 
@@ -23,10 +23,10 @@ namespace TapedLoaded.Tests
             Assert.IsTrue(mount.IsOverheated);
             Assert.IsFalse(mount.CanFire);
 
-            // 과열 중 냉각은 10 × 1.5 = 15/초. 100에서 35 이하가 되려면 4.33초가 넘게 걸린다.
-            mount.Tick(4f, _rules);
-            Assert.IsTrue(mount.IsOverheated);
-            mount.Tick(0.5f, _rules);
+            // 과열 중 냉각은 10 × 1.5 = 15/초. 100에서 0이 되려면 6.67초 걸린다(R-05: 다 식어야 풀린다).
+            mount.Tick(6.5f, _rules);
+            Assert.IsTrue(mount.IsOverheated, "열 2.5가 남아 있다");
+            mount.Tick(0.2f, _rules);
             Assert.IsFalse(mount.IsOverheated);
         }
 

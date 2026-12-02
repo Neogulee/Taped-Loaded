@@ -44,7 +44,7 @@ namespace TapedLoaded.Tests
             Assert.IsTrue(mount.IsOverheated);
             Assert.AreEqual(0, mount.BurstShotsLeft, "과열 중에는 아직 아니다");
 
-            mount.Tick(5f, _rules); // 100 → 35 이하(초당 15)
+            mount.Tick(7f, _rules); // 100 → 0(초당 15, 다 식어야 풀린다)
             Assert.IsFalse(mount.IsOverheated);
             Assert.AreEqual(_rules.OverheatBurstShots, mount.BurstShotsLeft);
 
@@ -55,6 +55,24 @@ namespace TapedLoaded.Tests
             for (int i = 0; i < _rules.OverheatBurstShots; i++) mount.RegisterShot(_rules, new FixedRandom(0.99f));
             Assert.AreEqual(0, mount.BurstShotsLeft);
             Assert.AreEqual(1f, mount.NextShotBoost(_rules).DamageMultiplier, 1e-4f);
+        }
+
+        [Test]
+        public void OverheatRecover_LetsTheGunFireBeforeItIsCold()
+        {
+            // R-41: 온도 조절기(과열이 풀리는 열 +40%)를 붙이면 40까지만 식어도 다시 쏜다.
+            GunMount mount = Mount(TestData.Gun(fireRate: 30f, heatPerShot: 50f, heatCapacity: 100f, cooling: 10f),
+                Flat(GunStat.OverheatRecover, 0.4f));
+
+            mount.RegisterShot(_rules, new FixedRandom(0.99f));
+            mount.RegisterShot(_rules, new FixedRandom(0.99f));
+            Assert.IsTrue(mount.IsOverheated);
+
+            mount.Tick(3.9f, _rules); // 100 − 15 × 3.9 = 41.5
+            Assert.IsTrue(mount.IsOverheated);
+            mount.Tick(0.2f, _rules); // 38.5 ≤ 40
+            Assert.IsFalse(mount.IsOverheated);
+            Assert.Greater(mount.Heat, 30f, "다 식기 전에 풀렸다");
         }
 
         [Test]
@@ -132,17 +150,19 @@ namespace TapedLoaded.Tests
             Assert.AreEqual(20f, gun.Build.EstimatedDps, 1e-3f);
         }
 
-        [TestCase(15f, 2.25f, 0.8f, 0f)]
-        [TestCase(12.5f, 1.8f, 0.8f, 0f)]
-        [TestCase(14f, 2.25f, 0f, 2f)]
-        [TestCase(20f, 3f, 0f, 1.5f)]
-        public void HeatBonusEstimate_MatchesFiringTheMountFor30Seconds(float heatPerShot, float fireRate, float heatBonus, float burstBonus)
+        [TestCase(15f, 2.25f, 0.8f, 0f, 0f)]
+        [TestCase(12.5f, 1.8f, 0.8f, 0f, 0f)]
+        [TestCase(14f, 2.25f, 0f, 2f, 0f)]
+        [TestCase(20f, 3f, 0f, 1.5f, 0f)]
+        [TestCase(15f, 2.25f, 0.8f, 0f, 0.45f)]
+        public void HeatBonusEstimate_MatchesFiringTheMountFor30Seconds(float heatPerShot, float fireRate, float heatBonus, float burstBonus, float recover)
         {
             var gun = new Gun(TestData.Gun(fireRate: fireRate, heatPerShot: heatPerShot, heatCapacity: 100f, cooling: 20f), _rules);
             gun.Attach(TestData.Instance(TestData.Part("hot", benefits: new IPartEffect[]
             {
                 new StatEffect(StatModifier.Flat(GunStat.HeatDamageBonus, heatBonus)),
                 new StatEffect(StatModifier.Flat(GunStat.OverheatBurstBonus, burstBonus)),
+                new StatEffect(StatModifier.Flat(GunStat.OverheatRecover, recover)),
             })));
             var mount = new GunMount(0, gun, Vec2.Zero);
 

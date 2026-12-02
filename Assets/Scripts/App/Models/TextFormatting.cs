@@ -74,6 +74,7 @@ namespace TapedLoaded.App.Models
                 case GunStat.OverheatBurstBonus: return "과열 뒤 탄 피해";
                 case GunStat.BigShotBonus: return "큰 탄 피해";
                 case GunStat.WallBounce: return "벽 튕김";
+                case GunStat.OverheatRecover: return "과열 풀리는 열";
                 default: return stat.ToString();
             }
         }
@@ -313,6 +314,8 @@ namespace TapedLoaded.App.Models
                         return $"과열이 풀리면 다음 {Rules.OverheatBurstShots}발이 크게: 피해 " + percent;
                     case GunStat.BigShotBonus:
                         return $"{Rules.BigShotInterval}발마다 큰 탄: 피해 " + percent;
+                    case GunStat.OverheatRecover:
+                        return "과열이 열 " + TextUtil.Num(modifier.Value * 100f, "0") + "%까지만 식으면 풀림";
                 }
             }
 
@@ -423,6 +426,7 @@ namespace TapedLoaded.App.Models
                 case GunStat.HeatDamageBonus:
                 case GunStat.OverheatBurstBonus:
                 case GunStat.BigShotBonus:
+                case GunStat.OverheatRecover:
                     return TextUtil.Num(value * 100f, "0");
                 case GunStat.PatternSpread:
                 case GunStat.Inaccuracy:
@@ -449,6 +453,7 @@ namespace TapedLoaded.App.Models
                 case GunStat.HeatDamageBonus:
                 case GunStat.OverheatBurstBonus:
                 case GunStat.BigShotBonus:
+                case GunStat.OverheatRecover:
                     return "%";
                 case GunStat.PatternSpread:
                 case GunStat.Inaccuracy:
@@ -778,6 +783,11 @@ namespace TapedLoaded.App.Models
             if (Changed(a.BigShotBonus, b.BigShotBonus, 0.0001f))
             {
                 notes.Add($"큰 탄 +{TextUtil.Percent(a.BigShotBonus)} → +{TextUtil.Percent(b.BigShotBonus)}");
+            }
+
+            if (Changed(a.OverheatRecover, b.OverheatRecover, 0.0001f))
+            {
+                notes.Add($"과열 풀리는 열 {TextUtil.Percent(_parts.Rules.OverheatRecoverRatioFor(a))} → {TextUtil.Percent(_parts.Rules.OverheatRecoverRatioFor(b))}");
             }
 
             if (b.WallBounce != a.WallBounce) notes.Add($"벽 튕김 {a.WallBounce} → {b.WallBounce}");

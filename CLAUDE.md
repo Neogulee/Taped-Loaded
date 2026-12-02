@@ -21,7 +21,7 @@
 ## 이 환경의 한계와 도구
 
 - 이 작업 환경에는 C# 컴파일러가 없다. 대신 **CI**(GitHub Actions, `.github/workflows/ci.yml`)가 푸시마다 Domain·Content·App을 진짜 컴파일러로 컴파일하고(C# 9, .NET Standard 2.1) EditMode 테스트를 돌린다(Unity가 필요한 `ArtAssetTests` 3개는 뺀다). C#을 고치면 `python3 tools/check_csharp.py`로 먼저 보고, 푸시한 뒤 `python3 tools/ci/status.py`로 결과를 기다려 실패(테스트 이름·메시지, 컴파일 오류 파일:줄)를 고친다. 프록시가 Actions API(로그)를 막아서 이 도구는 Checks API의 주석만 읽는다. 결과를 보려고 main에 시험 커밋을 쌓지 말고, 여러 번 고쳐야 할 것 같으면 브랜치에서 돌린 뒤 합쳐서 올린다.
-- CI의 "부품 밸런스 측정" 작업(`ci/TapedLoaded.Balance`)은 푸시마다 실제 전투로 부품 44종 × 장면 8개의 DPS를 잰다. 결과는 `python3 tools/ci/status.py --save "부품 밸런스 측정" <파일>`로 받고, 수치를 바꿨으면 `docs/balance-notes.md` 4절 표를 갈아 끼운다.
+- CI의 "부품 밸런스 측정" 작업(`ci/TapedLoaded.Balance`)은 푸시마다 실제 전투로 부품 45종 × 장면 8개의 DPS를 잰다. 결과는 `python3 tools/ci/status.py --save "부품 밸런스 측정" <파일>`로 받고, 수치를 바꿨으면 `docs/balance-notes.md` 4절 표를 갈아 끼운다.
 - CI가 못 보는 것: Presentation·Editor(UnityEngine을 쓰는 코드)는 CI에서 컴파일되지 않으니 `check_csharp.py`와 사용자의 Unity 확인에 기댄다. UnityEngine·UnityEditor를 쓰는 테스트 파일을 새로 만들면 `ci/TapedLoaded.Tests.EditMode/*.csproj`의 Remove에 더하고, asmdef 참조를 바꾸면 `ci/`의 프로젝트 참조도 같이 바꾼다.
 - 정적 점검기는 `static` 메서드 안에서 인스턴스 멤버를 부르는 실수(CS0120)를 못 잡는다. `static`을 붙이거나 뗄 때는 본문을 직접 본다.
 - 그림 생성은 Retro Diffusion API를 쓴다. 키는 환경변수 `RETRO_DIFFUSION_API_KEY`(Cursor Runtime Secret)로 들어온다. 주인공·보스의 방향별 그림이나 애니메이션처럼 PixelLab이 나은 것에는 `PIXELLAB_API_KEY`도 있다(API v2 `https://api.pixellab.ai/v2`, `Authorization: Bearer`). 생성은 돈이 드니 `check_cost`로 값을 먼저 사용자에게 보여 준다. 계획과 API 요약은 05-roadmap "남은 것" 5번. 뽑기는 `tools/art/generate.py`(`--yes` 없이 돌리면 값만 본다). Retro Diffusion API는 달러 잔액만 쓰고 웹의 무료 크레딧은 못 쓴다.

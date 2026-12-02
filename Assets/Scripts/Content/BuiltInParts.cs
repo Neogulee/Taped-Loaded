@@ -226,6 +226,14 @@ namespace TapedLoaded.Content
                 Effects(Flat(GunStat.HeatPerShot, 2f, 3f)),
                 rare);
 
+            // R-41: 과열은 다 식어야 풀리는데(R-05), 이걸 붙이면 열이 40~50%까지만 식어도 다시 쏜다.
+            // 과열이 짧아지는 대신 열 용량이 줄어 더 자주 과열된다. 숯 덩어리처럼 열이 높아야 좋은 부품과 맞는다.
+            Thermostat = Part("thermostat", "온도 조절기", "보일러에서 떼어 온 온도 조절기. 다 식기 전에 \"이 정도면 됐다\"며 다시 쏘게 해 준다.", 0.8f, 10,
+                Tags(PartTag.Heat),
+                Effects(Flat(GunStat.OverheatRecover, 0.4f, 0.5f)),
+                Effects(Percent(GunStat.HeatCapacity, -0.2f, -0.15f)),
+                uncommon);
+
             // ───────── 끈적 ─────────
 
             Glue = Part("glue", "접착제", "탄에 강력 접착제를 발랐다. 맞은 로봇이 바닥에 들러붙어 느려진다.", 0.7f, 9,
@@ -340,7 +348,7 @@ namespace TapedLoaded.Content
                 Battery, CopperWire, PowerStrip,
                 Spring, OilCan, RubberGrip, BikeRack, RubberGasket,
                 Firecracker, Balloon, ButaneCan, Lighter, ChiliFlakes,
-                Charcoal, PressureWeight,
+                Charcoal, PressureWeight, Thermostat,
                 Glue, ChewingGum,
                 Magnifier, HexNut, RazorBlade, Glasses, Dice, WindUpKey,
                 Plunger, HairDryer,
@@ -406,6 +414,8 @@ namespace TapedLoaded.Content
         public PartDefinition Charcoal { get; }
 
         public PartDefinition PressureWeight { get; }
+
+        public PartDefinition Thermostat { get; }
 
         public PartDefinition Glue { get; }
 

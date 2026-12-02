@@ -167,6 +167,18 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
+        public void OverheatRecover_SaysAtWhatHeatTheGunFiresAgain()
+        {
+            // R-41: 온도 조절기
+            Assert.AreEqual("과열이 열 45%까지만 식으면 풀림",
+                _formatter.Describe(new StatEffect(StatModifier.Flat(GunStat.OverheatRecover, 0.45f)), 1f));
+            var range = new EffectRange(
+                new StatEffect(StatModifier.Flat(GunStat.OverheatRecover, 0.4f)),
+                new StatEffect(StatModifier.Flat(GunStat.OverheatRecover, 0.5f)));
+            Assert.AreEqual("40~50%", _formatter.DescribeRange(range, 1f));
+        }
+
+        [Test]
         public void PartAwareEffects_HaveReadableText()
         {
             // R-33

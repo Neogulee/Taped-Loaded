@@ -33,7 +33,8 @@ FLAME_FLAT = dict(Pierce=3)
 HOT_HEAT = 24.0
 # 예상 DPS에 안 드는 고정값 스탯(메모 칸에 적는다)
 UNCOUNTED_STATS = [("Pierce", "관통"), ("Bounce", "적 튕김"), ("WallBounce", "벽 튕김"), ("Homing", "유도"),
-                   ("HeatDamageBonus", "뜨거울수록 피해"), ("OverheatBurstBonus", "과열 뒤 탄"), ("BigShotBonus", "4발마다 큰 탄")]
+                   ("HeatDamageBonus", "뜨거울수록 피해"), ("OverheatBurstBonus", "과열 뒤 탄"), ("BigShotBonus", "4발마다 큰 탄"),
+                   ("OverheatRecover", "과열 풀리는 열")]
 
 
 def split_args(text):

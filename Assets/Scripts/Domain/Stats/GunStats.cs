@@ -56,6 +56,8 @@ namespace TapedLoaded.Domain.Stats
 
         public int WallBounce => MathUtil.RoundToInt(this[GunStat.WallBounce]);
 
+        public float OverheatRecover => this[GunStat.OverheatRecover];
+
         /// <summary>치명타를 평균 낸 피해 배율. 1 + 확률 × (배율 − 1).</summary>
         public float ExpectedCritFactor => 1f + CritChance * (CritMultiplier - 1f);
 

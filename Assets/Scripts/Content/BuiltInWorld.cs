@@ -81,6 +81,7 @@ namespace TapedLoaded.Content
                     new LootEntry(parts.Glue, 0.3f),
                     new LootEntry(parts.Charcoal, 1f),
                     new LootEntry(parts.PressureWeight, 1f),
+                    new LootEntry(parts.Thermostat, 0.8f),
                     new LootEntry(parts.BlenderBlade, 0.5f),
                     new LootEntry(parts.GasTorch, 0.5f)),
                 Spawns(0.9f, 1, 3,

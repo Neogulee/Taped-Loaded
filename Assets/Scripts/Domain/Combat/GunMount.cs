@@ -111,7 +111,7 @@ namespace TapedLoaded.Domain.Combat
             float cooling = stats.CoolingRate * (IsOverheated ? rules.OverheatCoolingMultiplier : 1f);
             Heat = MathUtil.Max(0f, Heat - cooling * deltaTime);
 
-            if (IsOverheated && Heat <= stats.HeatCapacity * rules.OverheatRecoverRatio)
+            if (IsOverheated && Heat <= stats.HeatCapacity * rules.OverheatRecoverRatioFor(stats))
             {
                 IsOverheated = false;
                 if (stats.OverheatBurstBonus > 0f) BurstShotsLeft = MathUtil.Max(0, rules.OverheatBurstShots);

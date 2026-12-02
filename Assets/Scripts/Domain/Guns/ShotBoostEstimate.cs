@@ -95,7 +95,7 @@ namespace TapedLoaded.Domain.Guns
                 }
 
                 // 그 뒤로는 식는 동안(쏘지 못함) → 풀리고 쏘는 동안 → 다시 과열을 되풀이한다.
-                float recover = MathUtil.Clamp01(rules.OverheatRecoverRatio);
+                float recover = rules.OverheatRecoverRatioFor(stats);
                 float coolingWhileOverheated = stats.CoolingRate * MathUtil.Max(0.01f, rules.OverheatCoolingMultiplier);
                 float cycleShots = MathUtil.Max(1f, (capacity - heatPerShot - recover * capacity) / step + 1f + roundingShots);
                 float firing = (cycleShots - 1f) / rate;

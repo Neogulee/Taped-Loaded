@@ -71,12 +71,17 @@ namespace TapedLoaded.Domain.Stats
 
         /// <summary>벽에 닿은 탄이 튕겨 나오는 횟수(R-32). 적에게 튕기는 <see cref="Bounce"/>와 따로 센다.</summary>
         WallBounce,
+
+        /// <summary>
+        /// 과열이 풀리는 열 비율에 더하는 값(R-05, R-41). 기본은 0이라 다 식어야 다시 쏜다. 0.45면 열이 45%까지 식으면 풀린다.
+        /// </summary>
+        OverheatRecover,
     }
 
     public static class GunStatInfo
     {
         /// <summary>GunStat 항목 수. 열거형에 항목을 추가하면 같이 바꿔야 한다(테스트로 검증).</summary>
-        public const int Count = 22;
+        public const int Count = 23;
 
         /// <summary>치명타 기본 배율. 총 정의에 적지 않아도 이 값에서 시작한다.</summary>
         public const float DefaultCritMultiplier = 2f;

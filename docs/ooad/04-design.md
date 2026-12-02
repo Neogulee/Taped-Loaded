@@ -963,7 +963,8 @@ sequenceDiagram
 | UC-10 총 정보, R-27 | `GameFlow.ToggleGunInfo`, `GunInfoState`, `ScreenModelFactory.CreateGunInfo`, `GunInfoScreen`, `UnityInputSource.WasGunInfoPressed` | `GameFlowTests.GunInfo_*`, `PlayerDeath_ShowsDefeat` |
 | R-01 스탯 | `StatSheet`, `StatModifier`, `PartInstance` | `StatsTests`, `GunBuildTests` |
 | R-04 무게 | `QuadraticOverloadPenalty` | `GunBuildTests.Weight_*` |
-| R-05, R-06 열기·고장 | `GunMount`, `GunRules`, `GunBuild.SecondsToOverheat`, `GunTextFormatter`(과열까지 시간) | `GunMountTests`, `GunBuildTests.SecondsToOverheat_*`, `TextFormattingTests.Heat_*` |
+| R-05, R-06 열기·고장(과열은 다 식어야 풀린다) | `GunMount`, `GunRules`, `GunBuild.SecondsToOverheat`, `GunTextFormatter`(과열까지 시간) | `GunMountTests`, `GunBuildTests.SecondsToOverheat_*`, `TextFormattingTests.Heat_*` |
+| R-41 과열 풀리는 열(온도 조절기) | `GunStat.OverheatRecover`, `GunRules.OverheatRecoverRatioFor`, `GunMount.Tick`, `ShotBoostEstimate`, `BuiltInParts.Thermostat`(부엌), `PartTextFormatter`("과열이 열 45%까지만 식으면 풀림"), `GunTextFormatter`(미리보기 "과열 풀리는 열 0% → 45%") | `SpecialPartTests.OverheatRecover_LetsTheGunFireBeforeItIsCold`, `HeatBonusEstimate_MatchesFiringTheMountFor30Seconds`(풀리는 열 0.45 경우), `TextFormattingTests.OverheatRecover_SaysAtWhatHeatTheGunFiresAgain` |
 | R-25 보이는 부작용만 | `BuiltInParts`(고장·흔들림 0) | `ContentTests.Content_KeepsMalfunctionAndInaccuracyOff` |
 | R-13 건너뛰기 | `EconomyRules.SkipReward`, `RunSession.SkipReward` | `EconomyTests.SkipReward_*`, `RunSessionTests.SkipReward_PaysScrap` |
 | R-18 희귀도 드롭 | `RarityDefinition.DropWeightAt`, `OfferGenerator.WeightOf`, `RunSession.OpenShop` | `OfferGeneratorTests.RarityWeight_*`, `ContentTests.Rarities_AreFourTiers_*` |
@@ -990,4 +991,4 @@ sequenceDiagram
 | R-24 카드 분량, 붙이기 미리보기 | `PartTextFormatter.CreateCard`, `Gun.PreviewWith`, `GunTextFormatter.CreatePreview`, `RewardScreen`, `WorkbenchScreen`, `ShopScreen` | `ContentTests.EveryPart_HasAtMostThreeEffectLines`, `TextFormattingTests.RangedLine_*`, `GunPreview_*`, `GunBuildTests.PreviewWith_*` |
 | R-26 부품별 희귀도, R-14 가격 | `PartDefinition.Rarity`, `BuiltInRarities`, `EconomyRules.ValueOf/PriceOf/SellValueOf`, `EconomyRules.ShopPriceRatio` | `GunBuildTests.Rarity_DoesNotScaleEffects`, `EffectRangeTests.RolledValue_IsAppliedAsIs`, `EconomyTests.ShopPrice_*`(희귀도 배율 뒤 0.6, 분해 가치와 부품 값 사이), `EconomyTests.SellValue_*`, `ContentTests.EveryPart_HasACatalogRarity_*` |
 | NFR-02 결정성 | `SplitMix64Random`, `RunSession` | `RunSessionTests.SameSeed_ProducesSameRouteAndOffers` |
-| NFR-03 테스트 가능성 | 순수 C# 계층 전체, CI(`ci/`의 .NET 프로젝트, `.github/workflows/ci.yml`) | Unity 없이 도는 EditMode 테스트 전체. 푸시마다 CI가 `ArtAssetTests`를 뺀 161개를 돈다 |
+| NFR-03 테스트 가능성 | 순수 C# 계층 전체, CI(`ci/`의 .NET 프로젝트, `.github/workflows/ci.yml`) | Unity 없이 도는 EditMode 테스트 전체. 푸시마다 CI가 `ArtAssetTests`를 뺀 164개를 돈다 |
