@@ -17,12 +17,14 @@ ASSETS = [
     # 24px(다듬으면 22px)는 픽셀이 적다고 해서 32px로 다시 뽑았다. 그때 22px 그림을 --reference로 줘서 같은 생쥐로 그리게 했다.
     # 6차: "못생겼다, 망가 스타일로 귀엽게"라서 2등신 치비로 다시 뽑았다(rd_pro__default). 회청색 털은 어두운 바닥에 묻혀서 크림색으로.
     # 넣은 그림은 손에 든 스패너를 지우고(왼쪽 반을 거울로 옮김) 초록 입을 갈색으로 칠한 것이다.
-    # 7차: 쥐귀 메카닉 소녀. 후보 3장 가운데 손에 아무것도 안 든 것(총과 안 겹친다)을 넣었다.
-    ("player", "주인공(쥐귀 땜장이 소녀)", 32,
-     "cute chibi anime girl mechanic with big round mouse ears on top of her head, moe style, oversized head, huge "
-     "sparkling eyes with white highlights, pink blush cheeks, short fluffy cream-blonde bob hair, welding goggles pushed "
-     "up on her forehead, orange work overalls with a tool pouch, tiny body and small boots, cheerful open-mouth smile, "
-     "standing alone, full body, front view, on a plain white background"),
+    # 7차: 처음엔 크림금발 쥐귀 소녀(RD Pro)였는데 "카와이이한 일본 소녀로, 저런 피부색 말고"라서 검은 머리·흰 피부로 다시 뽑았다.
+    # 잔액이 모자라 rd_lite__default(장당 $0.05) 4장이었고, 얼굴에 흰 얼룩이 없는 한 장(후보 4)을 넣었다. 쥐귀는 양갈래 똥머리처럼 나왔다.
+    ("player", "주인공(땜장이 소녀)", 32,
+     "kawaii chibi Japanese anime schoolgirl mechanic, moe style, oversized head, very fair pale porcelain skin, glossy "
+     "black hair in two short twin tails with small round mouse ears on top, huge sparkling dark eyes with big white "
+     "highlights, rosy pink blush cheeks, tiny happy open-mouth smile, welding goggles on her forehead, sailor-collar top "
+     "under small orange work overalls, tiny body and small boots, standing alone, full body, front view, on a plain "
+     "white background"),
     ("mini_cleaner", "미니 청소봇", 26,
      "small cute round robot vacuum cleaner enemy in kawaii anime style, pastel blue-grey plastic shell, a small face "
      "screen with big shiny grumpy eyes and pink blush marks, two little ear-shaped bumps on top, tiny spinning side "
@@ -124,7 +126,7 @@ RETRO_DIFFUSION = {
     # rd_pro__simple이 색 6~20개의 깔끔한 덩어리를 그렸다. rd_pro__topdown은 여백을 많이 남겨서 프린터에만 썼다.
     # 6차부터 캐릭터는 rd_pro__default(주인공과 같은 화풍). 예전 적·보스는 rd_pro__simple·rd_pro__topdown이었다.
     "style": "rd_pro__default",
-    "styles": {"decal-1": "rd_tile__tile_object"},
+    "styles": {"decal-1": "rd_tile__tile_object", "player": "rd_lite__default"},
     "tile_style": "rd_tile__single_tile",
     # 256×256만 되고 장당 $0.18. 물건마다 크기가 제각각으로 나온다.
     "sheet_style": "rd_pro__inventory_items",
