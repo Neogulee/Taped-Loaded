@@ -27,7 +27,7 @@ namespace TapedLoaded.Domain.Effects
         {
             OnHitBurnEffect end = EffectRange.Expect<OnHitBurnEffect>(other);
             return new OnHitBurnEffect(
-                MathUtil.Lerp(DamageRatioPerSecond, end.DamageRatioPerSecond, t),
+                MathUtil.Snap(MathUtil.Lerp(DamageRatioPerSecond, end.DamageRatioPerSecond, t), 0.01f),
                 MathUtil.Lerp(Duration, end.Duration, t));
         }
     }

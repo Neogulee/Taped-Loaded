@@ -44,6 +44,9 @@ namespace TapedLoaded.Domain.Common
 
         public static int FloorToInt(float value) => (int)Math.Floor(value);
 
+        /// <summary>value를 step의 배수로 반올림한다. step이 0 이하면 그대로 둔다. 예) Snap(0.4537, 0.01) = 0.45</summary>
+        public static float Snap(float value, float step) => step > 0f ? RoundToInt(value / step) * step : value;
+
         /// <summary>current에서 target으로 가는 가장 짧은 각도 차이(-180 이상 180 미만).</summary>
         public static float DeltaAngle(float current, float target)
         {

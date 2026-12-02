@@ -31,8 +31,8 @@ namespace TapedLoaded.Content
                 { GunStat.Inaccuracy, 3f },
                 { GunStat.ProjectileSpeed, 18f },
                 { GunStat.Range, 10f },
-                { GunStat.ProjectileRadius, 0.13f },
-                { GunStat.HeatPerShot, 13.5f },
+                { GunStat.ProjectileRadius, 0.125f }, // 탄 크기 8(지름 8도트, R-42)
+                { GunStat.HeatPerShot, 14f },
                 { GunStat.HeatCapacity, 100f },
                 { GunStat.CoolingRate, 20f },
                 { GunStat.WeightCapacity, 5f },

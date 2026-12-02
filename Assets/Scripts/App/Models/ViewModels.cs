@@ -55,7 +55,7 @@ namespace TapedLoaded.App.Models
         public string DpsText { get; set; } = string.Empty;
 
         /// <summary>
-        /// 피해·연사, 사거리·관통·튕김(·벽 튕김), 탄속·탄 크기, 치명타, 강해지는 탄, 적중 효과, 부품 조건.
+        /// 피해·공속, 사거리·관통·튕김(·벽 튕김), 탄속·탄 크기, 치명타, 강해지는 탄, 적중 효과, 부품 조건.
         /// 열과 적재는 따로 둔다.
         /// </summary>
         public string[] StatLines { get; set; } = Array.Empty<string>();

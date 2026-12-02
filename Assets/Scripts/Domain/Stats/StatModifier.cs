@@ -45,12 +45,14 @@ namespace TapedLoaded.Domain.Stats
 
         /// <summary>
         /// 두 수정치 사잇값. 대상이 다르면 섞을 수 없다(호출하는 쪽이 <see cref="SameTarget"/>으로 먼저 확인한다).
-        /// 정수 스탯(관통·튕김·탄 수·벽 튕김)의 고정값은 반올림해서 "관통 +1.6"처럼 보이는 값과 실제 값이 어긋나지 않게 한다.
+        /// 굴린 값은 보이는 한 칸에 맞춰 반올림해서(R-42) "피해 +2.6"처럼 보이는 값과 실제 값이 어긋나지 않게 한다.
+        /// 고정값은 스탯의 칸(<see cref="GunStatInfo.DisplayStep"/>)에, 비율·배수는 1%(0.01)에 맞춘다.
         /// </summary>
         public StatModifier LerpTo(StatModifier end, float t)
         {
             float value = MathUtil.Lerp(Value, end.Value, t);
-            if (Op == ModifierOp.Flat && GunStatInfo.IsInteger(Stat)) value = MathUtil.RoundToInt(value);
+            float step = Op == ModifierOp.Flat ? GunStatInfo.DisplayStep(Stat) : 0.01f;
+            value = MathUtil.Snap(value, step);
             return new StatModifier(Stat, Op, value);
         }
 

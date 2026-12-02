@@ -86,6 +86,31 @@ namespace TapedLoaded.Domain.Stats
         /// <summary>치명타 기본 배율. 총 정의에 적지 않아도 이 값에서 시작한다.</summary>
         public const float DefaultCritMultiplier = 2f;
 
+        /// <summary>
+        /// 화면에 보이는 한 칸(R-42). 보이는 수치는 모두 정수라서, 스탯마다 "1"이 실제 얼마인지 정해 둔다.
+        /// 피해·사거리·탄속·열기 같은 것은 1, 공속은 초당 0.1발, 탄 크기는 지름 1도트(반지름 1/64유닛),
+        /// 확률·배율·비율은 1%다. 굴린 고정값은 이 칸에 맞춰 반올림하고(<see cref="StatModifier.LerpTo"/>), App은 값 ÷ 칸을 보여 준다.
+        /// 적재 한도는 무게와 함께 소수로 남겨 두었다(0 = 맞추지 않는다).
+        /// </summary>
+        public static float DisplayStep(GunStat stat)
+        {
+            switch (stat)
+            {
+                case GunStat.FireRate: return 0.1f;
+                case GunStat.ProjectileRadius: return 1f / 64f;
+                case GunStat.MalfunctionChance:
+                case GunStat.CritChance:
+                case GunStat.CritMultiplier:
+                case GunStat.HeatDamageBonus:
+                case GunStat.OverheatBurstBonus:
+                case GunStat.BigShotBonus:
+                case GunStat.OverheatRecover:
+                    return 0.01f;
+                case GunStat.WeightCapacity: return 0f;
+                default: return 1f;
+            }
+        }
+
         public static bool IsInteger(GunStat stat) =>
             stat == GunStat.ProjectileCount || stat == GunStat.Pierce || stat == GunStat.Bounce || stat == GunStat.WallBounce;
 

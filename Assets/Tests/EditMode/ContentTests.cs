@@ -191,6 +191,107 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
+        public void EveryShownNumber_IsAWholeNumber()
+        {
+            // R-42: 카드와 총 정보에 보이는 수치는 모두 정수다. 스탯은 보이는 칸(DisplayStep)의 정수 배, 배수는 ×정수나 ÷정수,
+            // 확률·비율은 1% 단위, 반경·시간·거리는 정수. 퍼센트 수정치는 쓰지 않는다.
+            foreach (PartDefinition part in _catalog.Parts)
+            {
+                foreach (EffectRange range in part.Benefits.Concat(part.Drawbacks))
+                {
+                    foreach (IPartEffect end in new[] { range.Min, range.Max })
+                    {
+                        foreach (StatModifier modifier in ShownModifiers(end)) AssertWhole(part.Id, modifier);
+                        switch (end)
+                        {
+                            case OnHitBurnEffect burn:
+                                AssertWhole(part.Id, burn.DamageRatioPerSecond * 100f, "화상 비율");
+                                AssertWhole(part.Id, burn.Duration, "화상 시간");
+                                break;
+                            case OnHitSlowEffect slow:
+                                AssertWhole(part.Id, slow.SlowFactor * 100f, "둔화");
+                                AssertWhole(part.Id, slow.Duration, "둔화 시간");
+                                break;
+                            case OnHitExplosionEffect explosion:
+                                AssertWhole(part.Id, explosion.DamageRatio * 100f, "폭발 비율");
+                                AssertWhole(part.Id, explosion.Radius, "폭발 반경");
+                                break;
+                            case OnHitChainEffect chain:
+                                AssertWhole(part.Id, chain.Chance * 100f, "연쇄 확률");
+                                AssertWhole(part.Id, chain.DamageRatio * 100f, "연쇄 비율");
+                                break;
+                            case OnHitKnockbackEffect knockback:
+                                AssertWhole(part.Id, knockback.Distance, "밀치기");
+                                break;
+                        }
+                    }
+                }
+            }
+
+            foreach (GunDefinition gun in _catalog.StartingGuns)
+            {
+                foreach (GunStat stat in (GunStat[])Enum.GetValues(typeof(GunStat)))
+                {
+                    float step = GunStatInfo.DisplayStep(stat);
+                    if (step > 0f) AssertWhole(gun.Id, gun.GetBase(stat) / step, stat.ToString());
+                }
+            }
+        }
+
+        [Test]
+        public void Rolls_LandOnWholeShownNumbers()
+        {
+            // R-42: 굴린 값도 보이는 칸에 맞는다. 공속 +1~4를 어디서 굴려도 0.1의 배수, 피해 −7~−5는 정수.
+            var fireRate = new EffectRange(new StatEffect(StatModifier.Flat(GunStat.FireRate, 0.1f)), new StatEffect(StatModifier.Flat(GunStat.FireRate, 0.4f)));
+            var damage = new EffectRange(new StatEffect(StatModifier.Flat(GunStat.Damage, -7f)), new StatEffect(StatModifier.Flat(GunStat.Damage, -5f)));
+            foreach (float t in new[] { 0f, 0.13f, 0.37f, 0.5f, 0.81f, 1f })
+            {
+                AssertWhole("공속", ((StatEffect)fireRate.Roll(t)).Modifier.Value / 0.1f, t.ToString());
+                AssertWhole("피해", ((StatEffect)damage.Roll(t)).Modifier.Value, t.ToString());
+            }
+
+            Assert.AreEqual(0.2f, ((StatEffect)fireRate.Roll(0.37f)).Modifier.Value, 1e-5f);
+        }
+
+        private static IEnumerable<StatModifier> ShownModifiers(IPartEffect effect)
+        {
+            switch (effect)
+            {
+                case StatEffect stat:
+                    yield return stat.Modifier;
+                    break;
+                case PerTagStatEffect perTag:
+                    yield return perTag.PerPart;
+                    break;
+                case LeanBuildEffect lean:
+                    yield return lean.Modifier;
+                    break;
+                case FireModeEffect mode:
+                    for (int i = 0; i < mode.ShownOnCard; i++) yield return mode.Modifiers[i];
+                    break;
+            }
+        }
+
+        private static void AssertWhole(string partId, StatModifier modifier)
+        {
+            Assert.AreNotEqual(ModifierOp.Percent, modifier.Op, $"{partId}: {modifier.Stat}는 퍼센트 대신 보이는 칸으로 적는다");
+            if (modifier.Op == ModifierOp.Multiply)
+            {
+                float shown = modifier.Value >= 1f ? modifier.Value : 1f / modifier.Value;
+                AssertWhole(partId, shown, modifier.Stat + " 배수");
+                return;
+            }
+
+            float step = GunStatInfo.DisplayStep(modifier.Stat);
+            if (step > 0f) AssertWhole(partId, modifier.Value / step, modifier.Stat.ToString());
+        }
+
+        private static void AssertWhole(string owner, float value, string what)
+        {
+            Assert.AreEqual(Math.Round(value), value, 1e-3, $"{owner}: {what} {value}는 정수가 아니다");
+        }
+
+        [Test]
         public void EveryRange_RollsAtBothEndsAndTheMiddle()
         {
             foreach (PartDefinition part in _catalog.Parts)

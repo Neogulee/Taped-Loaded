@@ -91,7 +91,7 @@ namespace TapedLoaded.Tests
             GunBuild a = plain.Build;
             GunBuild b = torch.Build;
             Assert.AreEqual(FireMode.Flame, b.FireMode);
-            Assert.AreEqual(a.BulletDps * 1.12f, b.BulletDps, a.BulletDps * 0.01f, "한 마리에게 가는 탄 피해는 거의 그대로");
+            Assert.AreEqual(a.BulletDps * 8f / 7f, b.BulletDps, a.BulletDps * 0.01f, "한 마리에게 가는 탄 피해는 거의 그대로(공속 ×8, 피해 ÷7)");
             Assert.AreEqual(a.HeatBalancePerSecond, b.HeatBalancePerSecond, 1e-3f, "초당 열도 그대로");
             Assert.AreEqual(a.Stats.Range * 0.4f, b.Stats.Range, 1e-3f);
             Assert.Greater(b.Stats.Pierce, a.Stats.Pierce);
@@ -129,7 +129,7 @@ namespace TapedLoaded.Tests
             PartInstance first = Torch(1);
 
             PartCardViewModel card = texts.CreateCard(first, 1);
-            Assert.AreEqual("공격 방식 → 화염 방사: 연사 ×8 · 피해 ×0.14 · 관통 +3", card.Lines[0].Text);
+            Assert.AreEqual("공격 방식 → 화염 방사: 공속 ×8 · 피해 ÷7 · 관통 +3", card.Lines[0].Text);
 
             GunPreviewViewModel preview = guns.CreatePreview(gun, 0, first);
             StringAssert.StartsWith("→ 화염 방사", preview.ExtraText);

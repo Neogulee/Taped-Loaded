@@ -22,15 +22,18 @@ PARTS = os.path.join(ROOT, "Assets", "Scripts", "Content", "BuiltInParts.cs")
 
 # BuiltInGuns.JunkGun
 BASE = dict(Damage=18, FireRate=1.2, ProjectileCount=1, PatternSpread=0, ProjectileSpeed=18, Range=10,
-            ProjectileRadius=0.13, HeatPerShot=13.5, HeatCapacity=100, CoolingRate=20, WeightCapacity=5,
+            ProjectileRadius=0.125, HeatPerShot=14, HeatCapacity=100, CoolingRate=20, WeightCapacity=5,
             CritChance=0, CritMultiplier=2)
 # BuiltInRarities: 이름, 값 배율
 RARITY = dict(common=("흔함", 1.0), uncommon=("드묾", 1.3), rare=("희귀", 1.8), legendary=("전설", 2.6))
 SHOP_RATIO, SELL_RATIO = 0.6, 1 / 3  # EconomyRules
 # BuiltInParts.Flamethrower()
-FLAME_MULTIPLY = dict(FireRate=8, Damage=0.14, ProjectileSpeed=0.5, ProjectileRadius=2.5, HeatPerShot=0.125)
+FLAME_MULTIPLY = dict(FireRate=8, Damage=1 / 7, ProjectileSpeed=0.5, ProjectileRadius=2.5, HeatPerShot=0.125)
 FLAME_FLAT = dict(Pierce=3)
 HOT_HEAT = 24.0
+# GunStatInfo.DisplayStep: 보이는 한 칸(R-42). Points(stat, n)은 n × 칸이다.
+STEP = dict(FireRate=0.1, ProjectileRadius=1 / 64, MalfunctionChance=0.01, CritChance=0.01, CritMultiplier=0.01,
+            HeatDamageBonus=0.01, OverheatBurstBonus=0.01, BigShotBonus=0.01, OverheatRecover=0.01)
 # 예상 DPS에 안 드는 고정값 스탯(메모 칸에 적는다)
 UNCOUNTED_STATS = [("Pierce", "관통"), ("Bounce", "적 튕김"), ("WallBounce", "벽 튕김"), ("Homing", "유도"),
                    ("HeatDamageBonus", "뜨거울수록 피해"), ("OverheatBurstBonus", "과열 뒤 탄"), ("BigShotBonus", "4발마다 큰 탄"),
@@ -94,6 +97,10 @@ class Part:
                 self.notes.append(f"{label} +{value:g}")
 
     def _read(self, text):
+        for stat, a, b in re.findall(r"Points\(GunStat\.(\w+), (-?\d+)(?:, (-?\d+))?\)", text):
+            step = STEP.get(stat, 1.0)
+            v = (int(a) + int(b or a)) / 2 * step
+            self.flat[stat] = self.flat.get(stat, 0) + v
         for op, stat, a, b in re.findall(r"(Percent|Flat|Times)\(GunStat\.(\w+), ([-\d.]+f)(?:, ([-\d.]+f))?\)", text):
             v = mid(a, b or None)
             if op == "Flat":
@@ -113,8 +120,8 @@ class Part:
             self.notes.append(f"연쇄 {mid(a, b) * 100:.0f}%·{jumps}번·{num(ratio) * 100:.0f}%")
         for a, b, d in re.findall(r"Slow\(([\d.]+f), ([\d.]+f), ([\d.]+f)\)", text):
             self.notes.append(f"둔화 {mid(a, b) * 100:.0f}%·{num(d):g}초")
-        for a, b in re.findall(r"Knockback\(([\d.]+f), ([\d.]+f)\)", text):
-            self.notes.append(f"밀치기 {mid(a, b):.2f}")
+        for a in re.findall(r"Knockback\(([\d.]+f)\)", text):
+            self.notes.append(f"밀치기 {num(a):g}칸")
         if "PerOtherTag" in text:
             self.notes.append("다른 같은 꼬리표마다(조건)")
         if "IfOthersAtMost" in text:
@@ -160,7 +167,8 @@ def main():
     if args.sort:
         rows.sort(key=lambda r: r[args.sort], reverse=True)
 
-    print(f"부품 {len(rows)}종, 시작 총(피해 18, 연사 1.2, 발당 열기 13.5 → 초당 16.2, 식힘 20) 기준.\n")
+    heat = BASE["HeatPerShot"] * BASE["FireRate"]
+    print(f"부품 {len(rows)}종, 시작 총(피해 {BASE['Damage']:g}, 공속 {BASE['FireRate'] * 10:g}, 발당 열기 {BASE['HeatPerShot']:g} → 초당 {heat:g}, 식힘 {BASE['CoolingRate']:g}) 기준.\n")
     print("| 부품 | 희귀도 | 꼬리표 | 무게 | 값(상점) | DPS 배율 | 초당 열 | 식힘 | 뜨거운 총 25초 → | 계산에 안 든 것 |")
     print("|---|---|---|---|---|---|---|---|---|---|")
     for r in rows:

@@ -26,7 +26,7 @@ namespace TapedLoaded.Domain.Effects
         {
             OnHitExplosionEffect end = EffectRange.Expect<OnHitExplosionEffect>(other);
             return new OnHitExplosionEffect(
-                MathUtil.Lerp(DamageRatio, end.DamageRatio, t),
+                MathUtil.Snap(MathUtil.Lerp(DamageRatio, end.DamageRatio, t), 0.01f),
                 MathUtil.Lerp(Radius, end.Radius, t));
         }
     }

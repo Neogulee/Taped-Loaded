@@ -135,15 +135,29 @@ namespace TapedLoaded.Tests
         [Test]
         public void CritStats_AreWrittenAsPercent()
         {
-            Assert.AreEqual("치명 확률 +12%p", PartTextFormatter.DescribeModifier(StatModifier.Flat(GunStat.CritChance, 0.12f)));
+            Assert.AreEqual("치명 확률 +12%", PartTextFormatter.DescribeModifier(StatModifier.Flat(GunStat.CritChance, 0.12f)));
             Assert.AreEqual("치명 피해 +80%", PartTextFormatter.DescribeModifier(StatModifier.Flat(GunStat.CritMultiplier, 0.8f)));
+        }
+
+        [Test]
+        public void Stats_AreShownAsWholeNumbers()
+        {
+            // R-42: 보이는 한 칸 단위. 공속 1 = 초당 0.1발, 탄 크기 1 = 지름 1도트.
+            Assert.AreEqual("공속 +12", PartTextFormatter.DescribeModifier(StatModifier.Flat(GunStat.FireRate, 1.2f)));
+            Assert.AreEqual("탄 크기 +8", PartTextFormatter.DescribeModifier(StatModifier.Flat(GunStat.ProjectileRadius, 0.125f)));
+            Assert.AreEqual("공속 +3", PartTextFormatter.DescribeModifier(StatModifier.Flat(GunStat.FireRate, 0.3f)));
+            Assert.AreEqual("탄 크기 -2", PartTextFormatter.DescribeModifier(StatModifier.Flat(GunStat.ProjectileRadius, -2f / 64f)));
+            Assert.AreEqual("피해 -6", PartTextFormatter.DescribeModifier(StatModifier.Flat(GunStat.Damage, -6f)));
+            Assert.AreEqual("피해 ÷7", PartTextFormatter.DescribeModifier(StatModifier.Multiply(GunStat.Damage, 1f / 7f)));
+            Assert.AreEqual("탄 수 ×3", PartTextFormatter.DescribeModifier(StatModifier.Multiply(GunStat.ProjectileCount, 3f)));
+            Assert.AreEqual("1~4", PartTextFormatter.DescribeModifierRange(StatModifier.Flat(GunStat.FireRate, 0.1f), StatModifier.Flat(GunStat.FireRate, 0.4f)));
         }
 
         [Test]
         public void NewOnHitEffects_HaveReadableText()
         {
             Assert.AreEqual("적중 시 화상: 초당 탄 피해의 30% (2초)", _formatter.Describe(new OnHitBurnEffect(0.3f, 2f), 1f));
-            Assert.AreEqual("적중 시 밀치기 0.8칸", _formatter.Describe(new OnHitKnockbackEffect(0.8f), 1f));
+            Assert.AreEqual("적중 시 밀치기 1칸", _formatter.Describe(new OnHitKnockbackEffect(1f), 1f));
         }
 
         [Test]
@@ -184,7 +198,7 @@ namespace TapedLoaded.Tests
             // R-33
             Assert.AreEqual("같은 총의 다른 전기 부품 하나마다 피해 +10%",
                 _formatter.Describe(new PerTagStatEffect(PartTag.Electric, StatModifier.Percent(GunStat.Damage, 0.1f)), 1f));
-            Assert.AreEqual("같은 총의 다른 부품이 2개 이하일 때 연사 +35%",
+            Assert.AreEqual("같은 총의 다른 부품이 2개 이하일 때 공속 +35%",
                 _formatter.Describe(new LeanBuildEffect(2, StatModifier.Percent(GunStat.FireRate, 0.35f)), 1f));
 
             var range = new EffectRange(

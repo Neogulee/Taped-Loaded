@@ -31,10 +31,10 @@ namespace TapedLoaded.Domain.Effects
         {
             OnHitChainEffect end = EffectRange.Expect<OnHitChainEffect>(other);
             return new OnHitChainEffect(
-                MathUtil.Lerp(Chance, end.Chance, t),
+                MathUtil.Snap(MathUtil.Lerp(Chance, end.Chance, t), 0.01f),
                 MathUtil.RoundToInt(MathUtil.Lerp(Jumps, end.Jumps, t)),
                 MathUtil.Lerp(Range, end.Range, t),
-                MathUtil.Lerp(DamageRatio, end.DamageRatio, t));
+                MathUtil.Snap(MathUtil.Lerp(DamageRatio, end.DamageRatio, t), 0.01f));
         }
     }
 

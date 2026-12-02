@@ -27,7 +27,7 @@ namespace TapedLoaded.Domain.Effects
         {
             OnHitSlowEffect end = EffectRange.Expect<OnHitSlowEffect>(other);
             return new OnHitSlowEffect(
-                MathUtil.Lerp(SlowFactor, end.SlowFactor, t),
+                MathUtil.Snap(MathUtil.Lerp(SlowFactor, end.SlowFactor, t), 0.01f),
                 MathUtil.Lerp(Duration, end.Duration, t));
         }
     }

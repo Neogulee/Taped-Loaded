@@ -7,12 +7,13 @@ using TapedLoaded.Domain.Stats;
 namespace TapedLoaded.Content
 {
     /// <summary>
-    /// 기본 부품 44종(흔함 15 · 드묾 16 · 희귀 8 · 전설 5). 수치는 1차 값이다.
+    /// 기본 부품 45종(흔함 15 · 드묾 17 · 희귀 8 · 전설 5). 수치는 1차 값이다.
     /// 희귀도는 부품 종류마다 정해져 있고 수치를 곱하지 않는다(R-26).
     /// 효과 한 줄은 고정값이거나 범위(최소~최대)다. 범위는 부품을 얻을 때 굴린다(R-20).
     /// 카드를 한눈에 읽을 수 있게 부품 하나의 효과·부작용은 합쳐서 3줄까지만 둔다(R-24).
-    /// 부작용은 미리보기에 숫자로 잡히는 것(무게·열기·피해·연사 등)으로만 만든다. 고장·흔들림은 엔진에만 남겨 둔다(R-25).
-    /// 정수 스탯(관통·튕김·탄 수·벽 튕김)의 범위는 굴린 뒤 반올림된다.
+    /// 부작용은 미리보기에 숫자로 잡히는 것(무게·열기·피해·공속 등)으로만 만든다. 고장·흔들림은 엔진에만 남겨 둔다(R-25).
+    /// 보이는 수치는 모두 정수다(R-42): 스탯 효과는 보이는 칸 수(<see cref="Points(GunStat, int)"/>)로 적고, 굴린 값은 그 칸에 맞춰 반올림된다.
+    /// 퍼센트·소수 배율(×0.88 같은)은 쓰지 않는다. 배율은 탄 수 ×3처럼 정수 배와, 공격 방식이 통째로 바꾸는 수치(화염 방사의 피해 ÷7 등)에만 남는다.
     /// 무게는 가장 가벼운 부품도 0.5다. 가벼운 부품을 잔뜩 붙여도 공짜면 한 총에 몰빵하는 게 정답이 되기 때문이다.
     /// 적재 5인 총에는 평균적인 부품(무게 1.3쯤)이 4개쯤 편하게 들어간다.
     /// 숫자만 올리는 부품 말고도 총의 리듬이나 조건을 바꾸는 부품이 있다: 뜨거울수록 세지거나(숯), 과열을 무기로 바꾸거나(압력솥 추),
@@ -40,26 +41,26 @@ namespace TapedLoaded.Content
 
             SewingNeedle = Part("sewing_needle", "바늘", "얇고 날카롭다. 뚫고 지나가고, 가끔 급소에 꽂힌다.", 0.5f, 10,
                 Tags(PartTag.Pierce, PartTag.Critical),
-                Effects(Flat(GunStat.Pierce, 1f), Flat(GunStat.CritChance, 0.04f, 0.08f)),
-                Effects(Times(GunStat.ProjectileRadius, 0.7f, 0.8f)),
+                Effects(Flat(GunStat.Pierce, 1f), Points(GunStat.CritChance, 4, 8)),
+                Effects(Points(GunStat.ProjectileRadius, -2)),
                 uncommon);
 
             FridgeMagnet = Part("fridge_magnet", "냉장고 자석", "탄이 쇠붙이처럼 적에게 끌려간다.", 1.3f, 10,
                 Tags(PartTag.Homing),
                 Effects(Flat(GunStat.Homing, 160f, 240f)),
-                Effects(Times(GunStat.ProjectileSpeed, 0.8f, 0.9f)),
+                Effects(Points(GunStat.ProjectileSpeed, -4, -2)),
                 uncommon);
 
             Compass = Part("compass", "나침반", "탄이 길을 잃지 않는다.", 0.8f, 11,
                 Tags(PartTag.Homing, PartTag.Precision),
-                Effects(Flat(GunStat.Homing, 100f, 160f), Percent(GunStat.Range, 0.1f, 0.2f)),
-                Effects(Times(GunStat.Damage, 0.88f, 0.94f)),
+                Effects(Flat(GunStat.Homing, 100f, 160f), Points(GunStat.Range, 1, 2)),
+                Effects(Points(GunStat.Damage, -2, -1)),
                 uncommon);
 
             Straw = Part("straw", "빨대", "총구를 길게 늘인다. 멀리, 빨리.", 0.7f, 7,
                 Tags(PartTag.Velocity),
-                Effects(Percent(GunStat.ProjectileSpeed, 0.3f, 0.5f), Percent(GunStat.Range, 0.2f, 0.4f)),
-                Effects(Times(GunStat.Damage, 0.86f, 0.94f)),
+                Effects(Points(GunStat.ProjectileSpeed, 6, 8), Points(GunStat.Range, 2, 4)),
+                Effects(Points(GunStat.Damage, -2, -1)),
                 common);
 
             // ───────── 분열 ─────────
@@ -67,19 +68,19 @@ namespace TapedLoaded.Content
             CrossPipe = Part("cross_pipe", "+자 배관", "물줄기가 셋으로 갈라지듯 탄도 갈라진다. 대신 약해진다.", 2.0f, 14,
                 Tags(PartTag.Split),
                 Effects(Times(GunStat.ProjectileCount, 3f), Flat(GunStat.PatternSpread, 30f)),
-                Effects(Times(GunStat.Damage, 0.75f, 0.85f)),
+                Effects(Points(GunStat.Damage, -4, -3)),
                 rare);
 
             ShowerHead = Part("shower_head", "샤워기 헤드", "넓게 뿌린다. 한 줄기 한 줄기는 약하다.", 1.6f, 11,
                 Tags(PartTag.Split),
                 Effects(Flat(GunStat.ProjectileCount, 3f), Flat(GunStat.PatternSpread, 40f)),
-                Effects(Times(GunStat.Damage, 0.6f, 0.7f)),
+                Effects(Points(GunStat.Damage, -7, -5)),
                 uncommon);
 
             Fork = Part("fork", "포크", "포크 날처럼 탄이 세 갈래로 나간다. 한 발 한 발은 약해진다.", 1.1f, 11,
                 Tags(PartTag.Split),
                 Effects(Flat(GunStat.ProjectileCount, 2f), Flat(GunStat.PatternSpread, 20f)),
-                Effects(Times(GunStat.Damage, 0.6f, 0.7f)),
+                Effects(Points(GunStat.Damage, -7, -5)),
                 common);
 
             // ───────── 튕김 ─────────
@@ -87,39 +88,39 @@ namespace TapedLoaded.Content
             RubberBand = Part("rubber_band", "고무줄", "맞으면 옆 로봇에게 튕긴다. 대신 한 발 한 발이 약해진다.", 0.7f, 9,
                 Tags(PartTag.Bounce),
                 Effects(Flat(GunStat.Bounce, 2f)),
-                Effects(Times(GunStat.Damage, 0.82f, 0.9f)),
+                Effects(Points(GunStat.Damage, -3, -2)),
                 common);
 
             PingPongBall = Part("ping_pong_ball", "탁구공", "가볍고 잘 튄다. 맞아도 별로 안 아프다.", 0.6f, 9,
                 Tags(PartTag.Bounce, PartTag.Velocity),
-                Effects(Flat(GunStat.Bounce, 1f), Percent(GunStat.ProjectileSpeed, 0.2f, 0.3f)),
-                Effects(Times(GunStat.Damage, 0.82f, 0.9f)),
+                Effects(Flat(GunStat.Bounce, 1f), Points(GunStat.ProjectileSpeed, 4, 5)),
+                Effects(Points(GunStat.Damage, -3, -2)),
                 common);
 
             // 벽에 닿은 탄이 튕겨 나와 지나온 적도 다시 맞힌다(R-32). 벽을 등지고 싸우거나 관통과 붙이면 좋다.
             TireScrap = Part("tire_scrap", "고무 타이어 조각", "자전거 타이어를 잘라 붙였다. 탄이 벽에 맞고 통통 튀어나온다.", 1.2f, 9,
                 Tags(PartTag.Bounce),
-                Effects(Flat(GunStat.WallBounce, 2f, 3f), Percent(GunStat.Range, 0.2f, 0.3f)),
-                Effects(Times(GunStat.ProjectileSpeed, 0.85f, 0.92f)),
+                Effects(Flat(GunStat.WallBounce, 2f, 3f), Points(GunStat.Range, 2, 3)),
+                Effects(Points(GunStat.ProjectileSpeed, -2)),
                 common);
 
             // ───────── 냉각 ─────────
 
             IcePack = Part("ice_pack", "아이스팩", "총열을 식혀 준다. 차가워서 손이 좀 굳는다.", 1.9f, 10,
                 Tags(PartTag.Cooling),
-                Effects(Percent(GunStat.CoolingRate, 0.5f, 0.7f), Percent(GunStat.HeatCapacity, 0.15f, 0.25f)),
-                Effects(Percent(GunStat.FireRate, -0.12f, -0.08f)),
+                Effects(Points(GunStat.CoolingRate, 10, 14), Points(GunStat.HeatCapacity, 15, 25)),
+                Effects(Points(GunStat.FireRate, -1)),
                 common);
 
             FrozenPeas = Part("frozen_peas", "냉동 완두콩", "냉동실 구석에서 꺼냈다. 총도 식고 맞은 로봇도 얼어붙는다.", 1.4f, 11,
                 Tags(PartTag.Cooling, PartTag.Sticky),
-                Effects(Percent(GunStat.CoolingRate, 0.3f, 0.45f), Slow(0.2f, 0.3f, 1.2f)),
-                Effects(Times(GunStat.Damage, 0.9f, 0.95f)),
+                Effects(Points(GunStat.CoolingRate, 6, 9), Slow(0.2f, 0.3f, 1f)),
+                Effects(Points(GunStat.Damage, -1)),
                 rare);
 
             PcFan = Part("pc_fan", "컴퓨터 쿨러", "버려진 컴퓨터에서 뜯어 총열에 테이프로 붙였다. 쉬지 않고 돈다.", 1.2f, 9,
                 Tags(PartTag.Cooling),
-                Effects(Percent(GunStat.CoolingRate, 0.25f, 0.4f), Percent(GunStat.HeatCapacity, 0.15f, 0.25f)),
+                Effects(Points(GunStat.CoolingRate, 5, 8), Points(GunStat.HeatCapacity, 15, 25)),
                 None(),
                 common);
 
@@ -128,7 +129,7 @@ namespace TapedLoaded.Content
             Battery = Part("battery", "건전지", "맞은 로봇 옆으로 전기가 튄다. 총이 뜨거워진다.", 1.1f, 13,
                 Tags(PartTag.Electric),
                 Effects(Chain(0.2f, 0.3f, 3, 3.5f, 0.6f)),
-                Effects(Flat(GunStat.HeatPerShot, 2.5f, 3.5f)),
+                Effects(Points(GunStat.HeatPerShot, 2, 4)),
                 uncommon);
 
             CopperWire = Part("copper_wire", "구리선", "벗겨진 구리선. 전기가 자주 튀지만 멀리 못 간다.", 1.4f, 13,
@@ -140,7 +141,7 @@ namespace TapedLoaded.Content
             // 같은 총의 다른 전기 부품마다 피해가 오른다(R-33). 혼자서는 아무것도 안 하니 전기 부품을 한 총에 모을 이유가 된다.
             PowerStrip = Part("power_strip", "멀티탭", "전기 부품을 꽂을수록 힘이 난다. 문어발은 위험하지만.", 1.1f, 12,
                 Tags(PartTag.Electric),
-                Effects(PerOtherTag(PartTag.Electric, GunStat.Damage, 0.12f, 0.16f)),
+                Effects(PerOtherTag(PartTag.Electric, GunStat.Damage, 2, 3)),
                 Effects(Flat(GunStat.HeatPerShot, 1f, 2f)),
                 uncommon);
 
@@ -148,14 +149,14 @@ namespace TapedLoaded.Content
 
             Spring = Part("spring", "스프링", "침대에서 뜯어낸 스프링. 방아쇠가 빨라진다.", 1.0f, 10,
                 Tags(PartTag.Rapid),
-                Effects(Percent(GunStat.FireRate, 0.2f, 0.3f)),
+                Effects(Points(GunStat.FireRate, 2, 4)),
                 Effects(Flat(GunStat.HeatPerShot, 2f, 3f)),
                 common);
 
             OilCan = Part("oil_can", "윤활유", "뻑뻑한 부품에 한 방울. 부드럽게 돌아서 덜 뜨거워진다. 탄도 미끄러진다.", 1.0f, 9,
                 Tags(PartTag.Reliability, PartTag.Rapid),
-                Effects(Percent(GunStat.FireRate, 0.1f, 0.2f), Flat(GunStat.HeatPerShot, -1f, -0.5f)),
-                Effects(Times(GunStat.Damage, 0.9f, 0.95f)),
+                Effects(Points(GunStat.FireRate, 1, 2), Points(GunStat.HeatPerShot, -1)),
+                Effects(Points(GunStat.Damage, -1)),
                 uncommon);
 
             RubberGrip = Part("rubber_grip", "고무 손잡이", "꽉 쥐어진다. 더 많이 붙여도 버틴다.", 0.9f, 8,
@@ -168,13 +169,13 @@ namespace TapedLoaded.Content
             BikeRack = Part("bike_rack", "자전거 짐받이", "짐을 잔뜩 싣는다. 대신 총이 묵직해서 방아쇠가 굼뜨다.", 1.0f, 8,
                 Tags(PartTag.Reliability),
                 Effects(Flat(GunStat.WeightCapacity, 2f, 2.5f)),
-                Effects(Percent(GunStat.FireRate, -0.12f, -0.08f)),
+                Effects(Points(GunStat.FireRate, -1)),
                 common);
 
             // 부품을 적게 붙인 총에서만 켜진다(R-33). 다른 부품이 2개까지면 켜져 있고, 세 번째를 붙이면 꺼진다.
             RubberGasket = Part("rubber_gasket", "고무 패킹", "틈을 꽉 막아 준다. 단출하게 붙여야 제 성능이 난다.", 0.5f, 11,
                 Tags(PartTag.Rapid),
-                Effects(IfOthersAtMost(2, GunStat.FireRate, 0.3f, 0.4f)),
+                Effects(IfOthersAtMost(2, GunStat.FireRate, 4, 5)),
                 None(),
                 uncommon);
 
@@ -182,31 +183,31 @@ namespace TapedLoaded.Content
 
             Firecracker = Part("firecracker", "폭죽", "맞은 자리에서 터진다. 피해는 탄 피해에 비례한다.", 1.2f, 15,
                 Tags(PartTag.Explosive),
-                Effects(Explode(0.4f, 0.6f, 1.3f)),
-                Effects(Flat(GunStat.HeatPerShot, 3.5f, 5.5f)),
+                Effects(Explode(0.4f, 0.6f, 1f)),
+                Effects(Points(GunStat.HeatPerShot, 4, 5)),
                 uncommon);
 
             Balloon = Part("balloon", "풍선", "펑! 넓게 터지지만 약하다. 탄이 둥실둥실 느려진다.", 0.6f, 12,
                 Tags(PartTag.Explosive),
-                Effects(Explode(0.25f, 0.4f, 1.9f)),
-                Effects(Times(GunStat.ProjectileSpeed, 0.7f, 0.8f)),
+                Effects(Explode(0.25f, 0.4f, 2f)),
+                Effects(Points(GunStat.ProjectileSpeed, -5, -4)),
                 common);
 
             ButaneCan = Part("butane_can", "부탄가스", "위험하다. 아주 위험하다. 그래서 세다.", 2.2f, 20,
                 Tags(PartTag.Explosive, PartTag.Fire),
-                Effects(Explode(0.55f, 0.75f, 1.5f), Burn(0.15f, 0.25f, 2f)),
+                Effects(Explode(0.55f, 0.75f, 1f), Burn(0.15f, 0.25f, 2f)),
                 Effects(Flat(GunStat.HeatPerShot, 5f, 7f)),
                 rare);
 
             Lighter = Part("lighter", "라이터", "딸깍. 맞은 로봇에 불이 붙는다. 총도 같이 뜨거워진다.", 0.7f, 12,
                 Tags(PartTag.Fire),
                 Effects(Burn(0.3f, 0.45f, 2f)),
-                Effects(Flat(GunStat.HeatPerShot, 1.5f, 2.5f)),
+                Effects(Points(GunStat.HeatPerShot, 2)),
                 uncommon);
 
             ChiliFlakes = Part("chili_flakes", "고춧가루", "맵다. 가루가 센서에 끼어 맞은 로봇이 버벅댄다. 총도 화끈해진다.", 0.7f, 10,
                 Tags(PartTag.Fire, PartTag.Sticky),
-                Effects(Burn(0.2f, 0.3f, 2.5f), Slow(0.2f, 0.3f, 1f)),
+                Effects(Burn(0.15f, 0.25f, 3f), Slow(0.2f, 0.3f, 1f)),
                 Effects(Flat(GunStat.HeatPerShot, 1f, 2f)),
                 rare);
 
@@ -231,74 +232,74 @@ namespace TapedLoaded.Content
             Thermostat = Part("thermostat", "온도 조절기", "보일러에서 떼어 온 온도 조절기. 다 식기 전에 \"이 정도면 됐다\"며 다시 쏘게 해 준다.", 0.8f, 10,
                 Tags(PartTag.Heat),
                 Effects(Flat(GunStat.OverheatRecover, 0.4f, 0.5f)),
-                Effects(Percent(GunStat.HeatCapacity, -0.2f, -0.15f)),
+                Effects(Points(GunStat.HeatCapacity, -20, -15)),
                 uncommon);
 
             // ───────── 끈적 ─────────
 
             Glue = Part("glue", "접착제", "탄에 강력 접착제를 발랐다. 맞은 로봇이 바닥에 들러붙어 느려진다.", 0.7f, 9,
                 Tags(PartTag.Sticky),
-                Effects(Slow(0.3f, 0.5f, 1.5f)),
-                Effects(Times(GunStat.ProjectileSpeed, 0.75f, 0.85f)),
+                Effects(Slow(0.3f, 0.5f, 2f)),
+                Effects(Points(GunStat.ProjectileSpeed, -4, -3)),
                 common);
 
             ChewingGum = Part("chewing_gum", "껌", "씹던 껌. 맞은 로봇이 거의 멈춘다. 방아쇠도 끈적하다.", 0.6f, 9,
                 Tags(PartTag.Sticky),
-                Effects(Slow(0.55f, 0.7f, 0.8f)),
-                Effects(Percent(GunStat.FireRate, -0.12f, -0.08f)),
+                Effects(Slow(0.55f, 0.7f, 1f)),
+                Effects(Points(GunStat.FireRate, -1)),
                 common);
 
             // ───────── 묵직·정밀·치명 ─────────
 
             Magnifier = Part("magnifier", "돋보기", "멀리까지 잘 보고 쏜다. 대신 천천히.", 1.2f, 12,
                 Tags(PartTag.Precision, PartTag.Heavy),
-                Effects(Percent(GunStat.Damage, 0.15f, 0.25f), Percent(GunStat.Range, 0.15f, 0.25f)),
-                Effects(Percent(GunStat.FireRate, -0.18f, -0.12f)),
+                Effects(Points(GunStat.Damage, 3, 4), Points(GunStat.Range, 2)),
+                Effects(Points(GunStat.FireRate, -2)),
                 uncommon);
 
             HexNut = Part("hex_nut", "육각 너트", "탄에 너트를 끼운다. 무겁고 아프다.", 2.3f, 10,
                 Tags(PartTag.Heavy),
-                Effects(Percent(GunStat.Damage, 0.28f, 0.42f), Percent(GunStat.ProjectileRadius, 0.2f, 0.3f)),
-                Effects(Times(GunStat.ProjectileSpeed, 0.86f, 0.94f)),
+                Effects(Points(GunStat.Damage, 5, 7), Points(GunStat.ProjectileRadius, 2)),
+                Effects(Points(GunStat.ProjectileSpeed, -2, -1)),
                 uncommon);
 
             RazorBlade = Part("razor_blade", "면도날", "날이 바짝 서 있다. 급소에 들어가면 아프다.", 0.6f, 13,
                 Tags(PartTag.Critical),
                 Effects(Flat(GunStat.CritMultiplier, 0.6f, 1.0f), Flat(GunStat.CritChance, 0.05f)),
-                Effects(Times(GunStat.ProjectileRadius, 0.8f, 0.9f)),
+                Effects(Points(GunStat.ProjectileRadius, -1)),
                 rare);
 
             Glasses = Part("glasses", "안경", "할아버지 돋보기안경. 가까운 건 잘 보인다.", 0.7f, 12,
                 Tags(PartTag.Critical, PartTag.Precision),
                 Effects(Flat(GunStat.CritChance, 0.1f, 0.16f)),
-                Effects(Times(GunStat.Range, 0.85f, 0.92f)),
+                Effects(Points(GunStat.Range, -1)),
                 uncommon);
 
             Dice = Part("dice", "주사위", "열쇠고리처럼 매단 행운의 주사위. 운이 좋으면 급소에 꽂힌다. 대신 평소엔 덜 아프다.", 0.6f, 11,
                 Tags(PartTag.Critical),
                 Effects(Flat(GunStat.CritChance, 0.2f, 0.3f)),
                 // 치명 피해 기본 2배 기준 혼자서도 DPS +2~20%(가운데 +11%). 면도날 같은 치명 피해 부품과 붙이면 더 커진다.
-                Effects(Times(GunStat.Damage, 0.85f, 0.92f)),
+                Effects(Points(GunStat.Damage, -2)),
                 common);
 
             // 몇 발(규칙: 4발)마다 한 발이 크고 세다(R-31). 평균으로는 피해 +30~40%, 연사를 조금 내준다.
             WindUpKey = Part("wind_up_key", "태엽 장치", "드르륵 감았다가 네 번째에 탁 풀린다. 그 한 발이 크고 아프다.", 1.0f, 12,
                 Tags(PartTag.Heavy),
                 Effects(Flat(GunStat.BigShotBonus, 1.2f, 1.6f)),
-                Effects(Percent(GunStat.FireRate, -0.12f, -0.08f)),
+                Effects(Points(GunStat.FireRate, -1)),
                 uncommon);
 
             // ───────── 밀치기 ─────────
 
             Plunger = Part("plunger", "뚫어뻥", "탄 끝에 뚫어뻥을 끼웠다. 맞은 로봇이 뻥 하고 밀려난다. 무겁다.", 1.9f, 14,
                 Tags(PartTag.Knockback, PartTag.Heavy),
-                Effects(Knockback(0.7f, 1.1f), Percent(GunStat.Damage, 0.1f, 0.2f)),
-                Effects(Percent(GunStat.FireRate, -0.18f, -0.12f)),
+                Effects(Knockback(1f), Points(GunStat.Damage, 2, 3)),
+                Effects(Points(GunStat.FireRate, -2)),
                 rare);
 
             HairDryer = Part("hair_dryer", "헤어드라이어", "뜨거운 바람이 탄을 데우고 밀어 준다. 무겁고 뜨겁다.", 2.0f, 15,
                 Tags(PartTag.Fire, PartTag.Velocity),
-                Effects(Burn(0.2f, 0.3f, 1.5f), Percent(GunStat.ProjectileSpeed, 0.25f, 0.4f)),
+                Effects(Burn(0.15f, 0.25f, 2f), Points(GunStat.ProjectileSpeed, 5, 7)),
                 Effects(Flat(GunStat.HeatPerShot, 3f, 4f)),
                 uncommon);
 
@@ -306,7 +307,7 @@ namespace TapedLoaded.Content
 
             PowerDrill = Part("power_drill", "전동 드릴", "총구에 드릴 날을 물렸다. 뭐든 뚫는다. 대신 엄청 뜨거워진다.", 2.5f, 22,
                 Tags(PartTag.Pierce, PartTag.Velocity),
-                Effects(Flat(GunStat.Pierce, 4f, 6f), Percent(GunStat.ProjectileSpeed, 0.3f, 0.5f)),
+                Effects(Flat(GunStat.Pierce, 4f, 6f), Points(GunStat.ProjectileSpeed, 6, 8)),
                 Effects(Flat(GunStat.HeatPerShot, 4f, 6f)),
                 legendary);
 
@@ -318,14 +319,14 @@ namespace TapedLoaded.Content
 
             FireExtinguisher = Part("fire_extinguisher", "소화기", "분말을 뿜으며 적을 밀어낸다. 분말을 뒤집어쓴 로봇은 굼떠지고, 총도 차갑게 식는다. 들기가 버겁다.", 2.6f, 22,
                 Tags(PartTag.Knockback, PartTag.Cooling),
-                Effects(Knockback(0.8f, 1.2f), Slow(0.25f, 0.35f, 1.2f), Percent(GunStat.CoolingRate, 0.6f, 1.0f)),
+                Effects(Knockback(1f), Slow(0.25f, 0.35f, 1f), Points(GunStat.CoolingRate, 12, 20)),
                 None(),
                 legendary);
 
             BlenderBlade = Part("blender_blade", "믹서기 칼날", "돌아가는 믹서기 칼날이 탄을 사방으로 흩뿌린다.", 1.7f, 24,
                 Tags(PartTag.Split),
                 Effects(Flat(GunStat.ProjectileCount, 5f), Flat(GunStat.PatternSpread, 300f)),
-                Effects(Times(GunStat.Damage, 0.9f, 1.0f)),
+                Effects(Points(GunStat.Damage, -1)),
                 legendary);
 
             // ───────── 공격 방식: 탄의 꼴을 통째로 바꾼다(R-39). 한 총에 하나만 켜진다 ─────────
@@ -335,8 +336,8 @@ namespace TapedLoaded.Content
             // 발당 열기 ×0.125라 초당 열도 그대로다. 값은 사거리(10 → 4)로 치른다.
             GasTorch = Part("gas_torch", "가스 토치", "요리용 가스 토치를 총구에 물렸다. 탄 대신 불길이 쉼 없이 뿜어진다. 대신 코앞까지만 닿는다.", 2.4f, 24,
                 Tags(PartTag.Fire),
-                Effects(Flamethrower(), Burn(1.2f, 1.6f, 1.5f)),
-                Effects(Times(GunStat.Range, 0.4f)),
+                Effects(Flamethrower(), Burn(1.2f, 1.6f, 2f)),
+                Effects(Points(GunStat.Range, -6)),
                 legendary);
 
             All = new[]
@@ -475,13 +476,17 @@ namespace TapedLoaded.Content
         private static EffectRange Flat(GunStat stat, float min, float max) =>
             Between(new StatEffect(StatModifier.Flat(stat, min)), new StatEffect(StatModifier.Flat(stat, max)));
 
-        private static EffectRange Percent(GunStat stat, float min, float max) =>
-            Between(new StatEffect(StatModifier.Percent(stat, min)), new StatEffect(StatModifier.Percent(stat, max)));
+        /// <summary>
+        /// 보이는 칸 수로 적는 고정값(R-42). 카드에 보이는 숫자 그대로 적는다: 공속 +3은 초당 0.3발,
+        /// 탄 크기 −2는 지름 2도트, 치명 확률 +5는 5%(칸은 <see cref="GunStatInfo.DisplayStep"/>).
+        /// </summary>
+        private static EffectRange Points(GunStat stat, int value) => Flat(stat, value * GunStatInfo.DisplayStep(stat));
 
+        private static EffectRange Points(GunStat stat, int min, int max) =>
+            Flat(stat, min * GunStatInfo.DisplayStep(stat), max * GunStatInfo.DisplayStep(stat));
+
+        /// <summary>배수. 보이는 수치가 정수여야 해서(R-42) 탄 수 ×3처럼 정수 배만 쓴다.</summary>
         private static EffectRange Times(GunStat stat, float value) => Fixed(new StatEffect(StatModifier.Multiply(stat, value)));
-
-        private static EffectRange Times(GunStat stat, float min, float max) =>
-            Between(new StatEffect(StatModifier.Multiply(stat, min)), new StatEffect(StatModifier.Multiply(stat, max)));
 
         // ───────── 적중 효과: 주된 수치 하나만 범위로 둔다(카드에 대괄호로 보인다) ─────────
 
@@ -497,8 +502,7 @@ namespace TapedLoaded.Content
         private static EffectRange Burn(float ratioMin, float ratioMax, float duration) =>
             Between(new OnHitBurnEffect(ratioMin, duration), new OnHitBurnEffect(ratioMax, duration));
 
-        private static EffectRange Knockback(float min, float max) =>
-            Between(new OnHitKnockbackEffect(min), new OnHitKnockbackEffect(max));
+        private static EffectRange Knockback(float distance) => Fixed(new OnHitKnockbackEffect(distance));
 
         // ───────── 공격 방식(R-39) ─────────
 
@@ -509,7 +513,7 @@ namespace TapedLoaded.Content
         private static EffectRange Flamethrower() => Fixed(new FireModeEffect(FireMode.Flame, new[]
         {
             StatModifier.Multiply(GunStat.FireRate, 8f),
-            StatModifier.Multiply(GunStat.Damage, 0.14f),
+            StatModifier.Multiply(GunStat.Damage, 1f / 7f),
             StatModifier.Flat(GunStat.Pierce, 3f),
             StatModifier.Multiply(GunStat.ProjectileSpeed, 0.5f),
             StatModifier.Multiply(GunStat.ProjectileRadius, 2.5f),
@@ -518,13 +522,15 @@ namespace TapedLoaded.Content
 
         // ───────── 같은 총의 부품을 보는 효과(R-33) ─────────
 
-        /// <summary>같은 총의 다른 꼬리표 부품 하나마다 퍼센트만큼.</summary>
-        private static EffectRange PerOtherTag(PartTag tag, GunStat stat, float min, float max) =>
-            Between(new PerTagStatEffect(tag, StatModifier.Percent(stat, min)), new PerTagStatEffect(tag, StatModifier.Percent(stat, max)));
+        /// <summary>같은 총의 다른 꼬리표 부품 하나마다 보이는 칸 수만큼(R-42).</summary>
+        private static EffectRange PerOtherTag(PartTag tag, GunStat stat, int min, int max) =>
+            Between(new PerTagStatEffect(tag, PointsOf(stat, min)), new PerTagStatEffect(tag, PointsOf(stat, max)));
 
-        /// <summary>같은 총의 다른 부품이 maxOthers개 이하일 때만 퍼센트만큼.</summary>
-        private static EffectRange IfOthersAtMost(int maxOthers, GunStat stat, float min, float max) =>
-            Between(new LeanBuildEffect(maxOthers, StatModifier.Percent(stat, min)), new LeanBuildEffect(maxOthers, StatModifier.Percent(stat, max)));
+        /// <summary>같은 총의 다른 부품이 maxOthers개 이하일 때만 보이는 칸 수만큼(R-42).</summary>
+        private static EffectRange IfOthersAtMost(int maxOthers, GunStat stat, int min, int max) =>
+            Between(new LeanBuildEffect(maxOthers, PointsOf(stat, min)), new LeanBuildEffect(maxOthers, PointsOf(stat, max)));
+
+        private static StatModifier PointsOf(GunStat stat, int points) => StatModifier.Flat(stat, points * GunStatInfo.DisplayStep(stat));
 
         private static EffectRange Fixed(IPartEffect effect) => EffectRange.Fixed(effect);
 

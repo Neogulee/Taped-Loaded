@@ -17,7 +17,7 @@ namespace TapedLoaded.Domain.Stats
         {
             switch (stat)
             {
-                case GunStat.Damage: return MathUtil.Clamp(value, 0.1f, 100000f);
+                case GunStat.Damage: return MathUtil.Clamp(value, 1f, 100000f);
                 case GunStat.FireRate: return MathUtil.Clamp(value, 0.1f, 30f);
                 case GunStat.ProjectileCount: return MathUtil.Clamp(value, 1f, 40f);
                 case GunStat.PatternSpread: return MathUtil.Clamp(value, 0f, 340f);

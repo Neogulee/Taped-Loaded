@@ -20,6 +20,32 @@ namespace TapedLoaded.App.Models
             (value >= 0f ? "+" : "-") + Num(Math.Abs(value), format);
 
         public static string Percent(float ratio) => Num(ratio * 100f, "0") + "%";
+
+        /// <summary>
+        /// 스탯 값을 화면에 보이는 정수로(R-42). 값 ÷ 보이는 한 칸(<see cref="GunStatInfo.DisplayStep"/>).
+        /// 공속 1.2 → "12", 탄 반지름 0.125 → "8"(지름 도트), 치명 확률 0.15 → "15". 칸이 없는 스탯(적재)은 소수 한 자리.
+        /// </summary>
+        public static string Stat(GunStat stat, float value)
+        {
+            float step = GunStatInfo.DisplayStep(stat);
+            return step > 0f ? Num(value / step, "0") : Num(value, "0.#");
+        }
+
+        /// <summary>
+        /// 배수를 정수로: 정수 배면 "×8", 정수로 나누는 배면 "÷7"(R-42). 콘텐츠는 이 둘만 쓴다.
+        /// 어느 쪽도 아니면(시험용 ×0.6 같은 값) 소수로 둔다.
+        /// </summary>
+        public static string Times(float multiplier)
+        {
+            if (multiplier >= 1f && Math.Abs(multiplier - Math.Round(multiplier)) < 0.02f) return "×" + Num(multiplier, "0");
+            if (multiplier > 0f && multiplier < 1f)
+            {
+                float divisor = 1f / multiplier;
+                if (Math.Abs(divisor - Math.Round(divisor)) < 0.02f) return "÷" + Num(divisor, "0");
+            }
+
+            return "×" + Num(multiplier, "0.##");
+        }
     }
 
     /// <summary>화면에 보이는 고정 문구.</summary>
@@ -53,7 +79,7 @@ namespace TapedLoaded.App.Models
             switch (stat)
             {
                 case GunStat.Damage: return "피해";
-                case GunStat.FireRate: return "연사";
+                case GunStat.FireRate: return "공속";
                 case GunStat.ProjectileCount: return "탄 수";
                 case GunStat.PatternSpread: return "퍼짐 각도";
                 case GunStat.Inaccuracy: return "흔들림";
@@ -210,7 +236,7 @@ namespace TapedLoaded.App.Models
                 (effect, scale) =>
                 {
                     ExplosionTrigger trigger = effect.CreateTrigger(scale);
-                    return $"적중 시 폭발: 탄 피해의 {TextUtil.Percent(trigger.DamageRatio)} (반경 {TextUtil.Num(trigger.Radius, "0.0")})";
+                    return $"적중 시 폭발: 탄 피해의 {TextUtil.Percent(trigger.DamageRatio)} (반경 {TextUtil.Num(trigger.Radius, "0")}칸)";
                 },
                 (min, max, scale) => PercentRange(min.CreateTrigger(scale).DamageRatio, max.CreateTrigger(scale).DamageRatio));
 
@@ -226,7 +252,7 @@ namespace TapedLoaded.App.Models
                 (effect, scale) =>
                 {
                     SlowTrigger trigger = effect.CreateTrigger(scale);
-                    return $"적중 시 {TextUtil.Percent(trigger.SlowFactor)} 둔화 ({TextUtil.Num(trigger.Duration, "0.#")}초)";
+                    return $"적중 시 {TextUtil.Percent(trigger.SlowFactor)} 둔화 ({TextUtil.Num(trigger.Duration, "0")}초)";
                 },
                 (min, max, scale) => PercentRange(min.CreateTrigger(scale).SlowFactor, max.CreateTrigger(scale).SlowFactor));
 
@@ -234,15 +260,15 @@ namespace TapedLoaded.App.Models
                 (effect, scale) =>
                 {
                     BurnTrigger trigger = effect.CreateTrigger(scale);
-                    return $"적중 시 화상: 초당 탄 피해의 {TextUtil.Percent(trigger.DamageRatioPerSecond)} ({TextUtil.Num(trigger.Duration, "0.#")}초)";
+                    return $"적중 시 화상: 초당 탄 피해의 {TextUtil.Percent(trigger.DamageRatioPerSecond)} ({TextUtil.Num(trigger.Duration, "0")}초)";
                 },
                 (min, max, scale) => PercentRange(
                     min.CreateTrigger(scale).DamageRatioPerSecond,
                     max.CreateTrigger(scale).DamageRatioPerSecond));
 
             Register<OnHitKnockbackEffect>(
-                (effect, scale) => $"적중 시 밀치기 {TextUtil.Num(effect.CreateTrigger(scale).Distance, "0.0#")}칸",
-                (min, max, scale) => NumberRange(min.CreateTrigger(scale).Distance, max.CreateTrigger(scale).Distance, "0.0#", "칸"));
+                (effect, scale) => $"적중 시 밀치기 {TextUtil.Num(effect.CreateTrigger(scale).Distance, "0")}칸",
+                (min, max, scale) => NumberRange(min.CreateTrigger(scale).Distance, max.CreateTrigger(scale).Distance, "0", "칸"));
         }
 
         /// <summary>문구에 쓰는 총 규칙(과열 뒤 탄 수, 큰 탄 간격).</summary>
@@ -322,7 +348,7 @@ namespace TapedLoaded.App.Models
             return DescribeModifier(modifier);
         }
 
-        /// <summary>"공격 방식 → 화염 방사: 연사 ×8 · 피해 ×0.14 · 관통 +3"</summary>
+        /// <summary>"공격 방식 → 화염 방사: 공속 ×8 · 피해 ÷7 · 관통 +3"</summary>
         public static string DescribeFireMode(FireModeEffect effect)
         {
             string text = "공격 방식 → " + UiText.FireModeName(effect.Mode);
@@ -343,7 +369,7 @@ namespace TapedLoaded.App.Models
                 case ModifierOp.Percent:
                     return $"{name} {TextUtil.Signed(modifier.Value * 100f, "0")}%";
                 case ModifierOp.Multiply:
-                    return $"{name} ×{TextUtil.Num(modifier.Value, "0.##")}";
+                    return $"{name} {TextUtil.Times(modifier.Value)}";
                 default:
                     return name;
             }
@@ -361,7 +387,12 @@ namespace TapedLoaded.App.Models
                 case ModifierOp.Percent:
                     return $"{TextUtil.Num(low * 100f, "0")}~{TextUtil.Num(high * 100f, "0")}%";
                 case ModifierOp.Multiply:
-                    return $"×{TextUtil.Num(low, "0.##")}~{TextUtil.Num(high, "0.##")}";
+                {
+                    // 같은 기호면 한 번만 쓴다: "×0.55~0.65", "÷8~6"
+                    string from = TextUtil.Times(low);
+                    string to = TextUtil.Times(high);
+                    return from[0] == to[0] ? $"{from}~{to.Substring(1)}" : $"{from}~{to}";
+                }
                 default:
                     return string.Empty;
             }
@@ -414,33 +445,8 @@ namespace TapedLoaded.App.Models
         private static string FormatFlat(GunStat stat, float value) =>
             (value >= 0f ? "+" : "-") + FlatNumber(stat, Math.Abs(value)) + FlatUnit(stat);
 
-        /// <summary>고정값 수정치의 숫자 부분. 단위는 <see cref="FlatUnit"/>.</summary>
-        private static string FlatNumber(GunStat stat, float value)
-        {
-            switch (stat)
-            {
-                case GunStat.MalfunctionChance:
-                case GunStat.CritChance:
-                    return TextUtil.Num(value * 100f, "0.#");
-                case GunStat.CritMultiplier:
-                case GunStat.HeatDamageBonus:
-                case GunStat.OverheatBurstBonus:
-                case GunStat.BigShotBonus:
-                case GunStat.OverheatRecover:
-                    return TextUtil.Num(value * 100f, "0");
-                case GunStat.PatternSpread:
-                case GunStat.Inaccuracy:
-                    return TextUtil.Num(value, "0.#");
-                case GunStat.Homing:
-                case GunStat.ProjectileCount:
-                case GunStat.Pierce:
-                case GunStat.Bounce:
-                case GunStat.WallBounce:
-                    return TextUtil.Num(value, "0");
-                default:
-                    return TextUtil.Num(value, "0.##");
-            }
-        }
+        /// <summary>고정값 수정치의 숫자 부분: 보이는 칸 수(R-42). 단위는 <see cref="FlatUnit"/>.</summary>
+        private static string FlatNumber(GunStat stat, float value) => TextUtil.Stat(stat, value);
 
         private static string FlatUnit(GunStat stat)
         {
@@ -448,7 +454,6 @@ namespace TapedLoaded.App.Models
             {
                 case GunStat.MalfunctionChance:
                 case GunStat.CritChance:
-                    return "%p";
                 case GunStat.CritMultiplier:
                 case GunStat.HeatDamageBonus:
                 case GunStat.OverheatBurstBonus:
@@ -517,7 +522,7 @@ namespace TapedLoaded.App.Models
 
             var lines = new List<string>
             {
-                $"피해 {TextUtil.Num(stats.Damage, "0.#")} × {stats.ProjectileCount}발 · 연사 {TextUtil.Num(stats.FireRate, "0.##")}/초",
+                $"피해 {TextUtil.Stat(GunStat.Damage, stats.Damage)} × {stats.ProjectileCount}발 · 공속 {TextUtil.Stat(GunStat.FireRate, stats.FireRate)}",
                 RangeLine(stats),
                 ProjectileLine(stats),
             };
@@ -538,7 +543,7 @@ namespace TapedLoaded.App.Models
 
             if (stats.MalfunctionChance > 0f)
             {
-                lines.Add($"고장 확률 최대 {TextUtil.Num(stats.MalfunctionChance * 100f, "0.#")}% (열이 오를수록 높아짐)");
+                lines.Add($"고장 확률 최대 {TextUtil.Num(stats.MalfunctionChance * 100f, "0")}% (열이 오를수록 높아짐)");
             }
 
             var parts = new PartCardViewModel[gun.Parts.Count];
@@ -591,7 +596,7 @@ namespace TapedLoaded.App.Models
             }
 
             string load = $"적재 {TextUtil.Num(before.TotalWeight, "0.0")} → {TextUtil.Num(after.TotalWeight, "0.0")} / {TextUtil.Num(after.WeightCapacity, "0.0")}";
-            if (after.IsOverloaded) load += $" · 과적! 연사 ×{TextUtil.Num(after.OverloadMultiplier, "0.00")}";
+            if (after.IsOverloaded) load += " · 과적! " + OverloadText(after);
 
             string heat = HeatChange(before, after, out int heatTrend);
             string name = GunNamer.NameOf(gun);
@@ -616,7 +621,7 @@ namespace TapedLoaded.App.Models
         /// <summary>"사거리 10 · 관통 1 · 튕김 0", 벽 튕김이 있으면 "· 벽 튕김 2"까지(R-32).</summary>
         private static string RangeLine(GunStats stats)
         {
-            string line = $"사거리 {TextUtil.Num(stats.Range, "0.#")} · 관통 {stats.Pierce} · 튕김 {stats.Bounce}";
+            string line = $"사거리 {TextUtil.Stat(GunStat.Range, stats.Range)} · 관통 {stats.Pierce} · 튕김 {stats.Bounce}";
             if (stats.WallBounce > 0) line += $" · 벽 튕김 {stats.WallBounce}";
             return line;
         }
@@ -705,7 +710,7 @@ namespace TapedLoaded.App.Models
         /// <summary>"탄속 24 · 탄 크기 0.16", 유도가 있으면 "· 유도 90°/초"까지.</summary>
         private static string ProjectileLine(GunStats stats)
         {
-            string line = $"탄속 {TextUtil.Num(stats.ProjectileSpeed, "0.#")} · 탄 크기 {TextUtil.Num(stats.ProjectileRadius, "0.##")}";
+            string line = $"탄속 {TextUtil.Stat(GunStat.ProjectileSpeed, stats.ProjectileSpeed)} · 탄 크기 {TextUtil.Stat(GunStat.ProjectileRadius, stats.ProjectileRadius)}";
             if (stats.Homing >= 0.5f) line += $" · 유도 {TextUtil.Num(stats.Homing, "0")}°/초";
             return line;
         }
@@ -800,15 +805,15 @@ namespace TapedLoaded.App.Models
             if (b.Pierce != a.Pierce) notes.Add($"관통 {a.Pierce} → {b.Pierce}");
             if (b.Bounce != a.Bounce) notes.Add($"튕김 {a.Bounce} → {b.Bounce}");
             if (Changed(a.Homing, b.Homing, 0.5f)) notes.Add($"유도 {TextUtil.Num(a.Homing, "0")} → {TextUtil.Num(b.Homing, "0")}");
-            if (Changed(a.Range, b.Range, 0.05f)) notes.Add($"사거리 {TextUtil.Num(a.Range, "0.#")} → {TextUtil.Num(b.Range, "0.#")}");
+            if (Changed(a.Range, b.Range, 0.05f)) notes.Add($"사거리 {TextUtil.Stat(GunStat.Range, a.Range)} → {TextUtil.Stat(GunStat.Range, b.Range)}");
             if (Changed(a.ProjectileSpeed, b.ProjectileSpeed, 0.05f))
             {
-                notes.Add($"탄속 {TextUtil.Num(a.ProjectileSpeed, "0.#")} → {TextUtil.Num(b.ProjectileSpeed, "0.#")}");
+                notes.Add($"탄속 {TextUtil.Stat(GunStat.ProjectileSpeed, a.ProjectileSpeed)} → {TextUtil.Stat(GunStat.ProjectileSpeed, b.ProjectileSpeed)}");
             }
 
             if (Changed(a.ProjectileRadius, b.ProjectileRadius, 0.005f))
             {
-                notes.Add($"탄 크기 {TextUtil.Num(a.ProjectileRadius, "0.##")} → {TextUtil.Num(b.ProjectileRadius, "0.##")}");
+                notes.Add($"탄 크기 {TextUtil.Stat(GunStat.ProjectileRadius, a.ProjectileRadius)} → {TextUtil.Stat(GunStat.ProjectileRadius, b.ProjectileRadius)}");
             }
 
             if (notes.Count > 3) notes.RemoveRange(3, notes.Count - 3);
@@ -869,7 +874,7 @@ namespace TapedLoaded.App.Models
         private static string HeatLine(GunBuild build) =>
             Overheats(build)
                 ? "열: " + OverheatText(build)
-                : $"열: 과열 없음 (여유 {TextUtil.Num(Headroom(build), "0.#")}/초)";
+                : $"열: 과열 없음 (여유 {TextUtil.Num(Headroom(build), "0")}/초)";
 
         /// <summary>
         /// 미리보기의 열 줄. trend는 나아지면 1, 나빠지면 -1, 그대로면 0.
@@ -884,14 +889,14 @@ namespace TapedLoaded.App.Models
             {
                 float a = Headroom(before);
                 float b = Headroom(after);
-                if (Math.Abs(b - a) < 0.05f)
+                if (Math.Round(b) == Math.Round(a))
                 {
                     trend = 0;
-                    return $"열: 과열 없음 (여유 {TextUtil.Num(b, "0.#")}/초)";
+                    return $"열: 과열 없음 (여유 {TextUtil.Num(b, "0")}/초)";
                 }
 
                 trend = b > a ? 1 : -1;
-                return $"열: 과열 없음 (여유 {TextUtil.Num(a, "0.#")} → {TextUtil.Num(b, "0.#")}/초)";
+                return $"열: 과열 없음 (여유 {TextUtil.Num(a, "0")} → {TextUtil.Num(b, "0")}/초)";
             }
 
             if (hotBefore && hotAfter && Math.Abs(after.SecondsToOverheat - before.SecondsToOverheat) < 0.5f)
@@ -904,10 +909,14 @@ namespace TapedLoaded.App.Models
             return $"열: {OverheatText(before)} → {OverheatText(after)}";
         }
 
+        /// <summary>과적 벌점(R-04)을 공속이 몇 % 깎이는지로. 예) "공속 −11%"</summary>
+        private static string OverloadText(GunBuild build) =>
+            "공속 " + TextUtil.Signed((build.OverloadMultiplier - 1f) * 100f, "0") + "%";
+
         private static string LoadLine(GunBuild build)
         {
             string text = $"적재 {TextUtil.Num(build.TotalWeight, "0.0")} / {TextUtil.Num(build.WeightCapacity, "0.0")}";
-            return build.IsOverloaded ? text + $" · 과적! 연사 ×{TextUtil.Num(build.OverloadMultiplier, "0.00")}" : text;
+            return build.IsOverloaded ? text + " · 과적! " + OverloadText(build) : text;
         }
     }
 }
