@@ -29,7 +29,7 @@ namespace TapedLoaded.Playtest
 
             string summaryPath = args.Length > 0 ? args[0] : "playtest.md";
             string transcriptPath = args.Length > 1 ? args[1] : "playtest-screens.md";
-            int seeds = args.Length > 2 ? int.Parse(args[2], CultureInfo.InvariantCulture) : 24;
+            int seeds = args.Length > 2 ? int.Parse(args[2], CultureInfo.InvariantCulture) : 40;
             double budget = args.Length > 3 ? double.Parse(args[3], CultureInfo.InvariantCulture) : 900.0;
 
             var brains = new List<Brain>
@@ -37,6 +37,8 @@ namespace TapedLoaded.Playtest
                 new NewbieBrain(),
                 new CasualBrain(),
                 new ExpertBrain(),
+                new SkilledReaderBrain(),
+                new ExpertBrain("보통 손·속 계산", "대조군: 손은 보통 사람, 고르기는 고수(속 계산)", Skills.Casual()),
                 new StackerBrain(),
                 new MasherBrain(),
                 new StandStillBrain(),
@@ -49,7 +51,7 @@ namespace TapedLoaded.Playtest
                 {
                     // 가만히 서 있는 사람은 기준만 보면 되니 절반만.
                     if (b is StandStillBrain && s > Math.Max(4, seeds / 2)) continue;
-                    jobs.Add((b, (ulong)s, b is CasualBrain && !(b is StackerBrain) && !(b is StandStillBrain) && s == 1));
+                    jobs.Add((b, (ulong)s, b.GetType() == typeof(CasualBrain) && s == 1));
                 }
             }
 

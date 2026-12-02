@@ -85,7 +85,7 @@ jobs:
           dotnet-version: "8.0.x"
 
       - name: 한 판씩 끝까지 플레이
-        run: dotnet run --project ci/TapedLoaded.Playtest/TapedLoaded.Playtest.csproj -c Release -- ci/out/playtest.md ci/out/playtest-screens.md 24 1200
+        run: dotnet run --project ci/TapedLoaded.Playtest/TapedLoaded.Playtest.csproj -c Release -- ci/out/playtest.md ci/out/playtest-screens.md 40 1200
 
       - name: 요약을 주석으로
         if: ${{ !cancelled() && hashFiles('ci/out/playtest.md') != '' }}

@@ -527,8 +527,12 @@ namespace TapedLoaded.Playtest
         private static readonly FieldInfo ShopField = typeof(ShopState).GetField("_shop", BindingFlags.NonPublic | BindingFlags.Instance);
 
         public ExpertBrain()
-            : base("고수", "빠른 손, 예고를 다 읽음, 속 계산으로 고름, 리롤·분해·보강·고물상을 따져 씀",
-                new MoveSkill { DecideEverySteps = 4, Lookahead = 0.9f, Noise = 0.04f, ReadsTelegraphs = 1f, SeesShots = 1f, Greed = 0.9f, WallFear = 1.2f })
+            : this("고수", "빠른 손, 예고를 다 읽음, 속 계산으로 고름, 리롤·분해·보강·고물상을 따져 씀", Skills.Expert())
+        {
+        }
+
+        public ExpertBrain(string name, string description, MoveSkill skill)
+            : base(name, description, skill)
         {
         }
 
@@ -804,8 +808,22 @@ namespace TapedLoaded.Playtest
         }
     }
 
+    /// <summary>대조군: 고수의 손으로 움직이되 고르기는 보통 사람처럼 화면만 읽는다. 고수와의 차이 = 화면만 보고 고를 때 잃는 것.</summary>
+    public sealed class SkilledReaderBrain : CasualBrain
+    {
+        public SkilledReaderBrain()
+            : base("고수 손·화면 읽기", "대조군: 손은 고수, 고르기는 보통 사람(화면 미리보기만)", Skills.Expert())
+        {
+        }
+    }
+
     public static class Skills
     {
+        public static MoveSkill Expert() => new MoveSkill
+        {
+            DecideEverySteps = 4, Lookahead = 0.9f, Noise = 0.04f, ReadsTelegraphs = 1f, SeesShots = 1f, Greed = 0.9f, WallFear = 1.2f,
+        };
+
         public static MoveSkill Casual() => new MoveSkill
         {
             DecideEverySteps = 8, Lookahead = 0.6f, Noise = 0.15f, ReadsTelegraphs = 0.8f, SeesShots = 0.85f, Greed = 1f, WallFear = 1f,

@@ -113,7 +113,7 @@ namespace TapedLoaded.Playtest
         private static string Card(PartCardViewModel c)
         {
             string lines = string.Join(", ", c.Lines.Select(l => l.Text + (l.HasRange ? $" [{l.Range}]" : "")));
-            return $"{c.Title}〈{c.RarityName}·무게 {c.WeightText}·{string.Join("/", c.Tags)}〉 {lines}" + (c.Flavor.Length > 0 ? $" “{c.Flavor}”" : "");
+            return $"{c.Title}〈{c.RarityName}·{c.WeightText}·{string.Join("/", c.Tags)}〉 {lines}" + (c.Flavor.Length > 0 ? $" “{c.Flavor}”" : "");
         }
 
         private static string Preview(GunPreviewViewModel p)

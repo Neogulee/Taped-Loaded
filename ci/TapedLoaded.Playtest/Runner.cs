@@ -130,7 +130,9 @@ namespace TapedLoaded.Playtest
                         recorder.BeforeStep(w);
                         double t0 = clock.Elapsed.TotalMilliseconds;
                         flow.Tick(step);
-                        log.MaxTickMs = Math.Max(log.MaxTickMs, clock.Elapsed.TotalMilliseconds - t0);
+                        double tick = clock.Elapsed.TotalMilliseconds - t0;
+                        log.MaxTickMs = Math.Max(log.MaxTickMs, tick);
+                        if (log.CombatSteps > 600) log.MaxTickMsWarm = Math.Max(log.MaxTickMsWarm, tick);
                         log.CombatSteps++;
 
                         if (w.Goal.Kind == StageGoalKind.Survive && w.Elapsed > w.Goal.SurviveSeconds + 2f)

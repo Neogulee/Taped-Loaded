@@ -75,6 +75,7 @@ namespace TapedLoaded.Playtest
         public int FinalOverloadedGuns;
         public double WallSeconds;
         public double MaxTickMs;
+        public double MaxTickMsWarm; // 판 처음 10초(JIT 데우기)를 뺀 것
         public long CombatSteps;
         public StringBuilder Transcript;
         public readonly Dictionary<string, int> Offered = new Dictionary<string, int>();

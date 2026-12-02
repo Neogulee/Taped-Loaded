@@ -166,10 +166,15 @@ namespace TapedLoaded.Playtest
             sb.AppendLine("## 7. 보상 화면이 전투를 끊는 빈도 (버티기 방, 움직이는 사람 봇)");
             var gaps = new List<float>();
             var firsts = new List<float>();
+            var breaks = new List<int>();
             foreach (StageLog s in moverStages.Where(s => !s.IsBoss))
             {
-                if (s.RewardTimes.Count > 0) firsts.Add(s.RewardTimes[0]);
-                for (int i = 1; i < s.RewardTimes.Count; i++) gaps.Add(s.RewardTimes[i] - s.RewardTimes[i - 1]);
+                // 이어서 뜬 보상(같은 순간)은 한 번 끊긴 것으로 센다.
+                List<float> times = new List<float>();
+                foreach (float t in s.RewardTimes) if (times.Count == 0 || t - times[times.Count - 1] > 0.05f) times.Add(t);
+                breaks.Add(times.Count);
+                if (times.Count > 0) firsts.Add(times[0]);
+                for (int i = 1; i < times.Count; i++) gaps.Add(times[i] - times[i - 1]);
             }
 
             sb.Append("스테이지별 보상 수 평균: ");
@@ -183,7 +188,7 @@ namespace TapedLoaded.Playtest
             if (gaps.Count > 0)
             {
                 gaps.Sort();
-                sb.AppendLine($"보상 사이 간격: 중앙값 {gaps[gaps.Count / 2]:0.0}초, 10% {gaps[gaps.Count / 10]:0.0}초, 가장 짧음 {gaps[0]:0.00}초({gaps.Count(x => x < 2f)}번이 2초 안). 첫 보상까지 평균 {(firsts.Count > 0 ? firsts.Average() : 0):0}초.");
+                sb.AppendLine($"전투가 끊긴 횟수(이어 뜬 보상은 한 번): 스테이지당 평균 {breaks.Average():0.0}번. 끊김 사이 간격: 중앙값 {gaps[gaps.Count / 2]:0.0}초, 하위 10% {gaps[gaps.Count / 10]:0.0}초, {gaps.Count(x => x < 3f)}번이 3초 안. 첫 보상까지 평균 {(firsts.Count > 0 ? firsts.Average() : 0):0}초.");
             }
 
             sb.AppendLine();
@@ -265,11 +270,17 @@ namespace TapedLoaded.Playtest
             if (all.Count > 0)
             {
                 sb.AppendLine($"한 판 평균 {logs.Average(l => l.WallSeconds):0.0}초(가장 김 {logs.Max(l => l.WallSeconds):0.0}초), 전투 스텝 평균 {logs.Average(l => l.CombatSteps):0}개. "
-                    + $"한 프레임(Tick) 가장 오래 {logs.Max(l => l.MaxTickMs):0.0}ms. 동시에 최대 적 {all.Max(s => s.MaxEnemies)}, 내 탄 {all.Max(s => s.MaxProjectiles)}, 적 탄 {all.Max(s => s.MaxEnemyShots)}, "
+                    + $"한 프레임(Tick) 가장 오래 {logs.Max(l => l.MaxTickMs):0.0}ms(처음 10초 빼면 {logs.Max(l => l.MaxTickMsWarm):0.0}ms, 판별 최댓값의 중앙값 {Median(logs.Select(l => l.MaxTickMsWarm)):0.0}ms; 여러 판을 동시에 돌린 값이라 실제보다 크다). 동시에 최대 적 {all.Max(s => s.MaxEnemies)}, 내 탄 {all.Max(s => s.MaxProjectiles)}, 적 탄 {all.Max(s => s.MaxEnemyShots)}, "
                     + $"바닥 자국 {all.Max(s => s.MaxHazards)}, 잡동사니 {all.Max(s => s.MaxPickups)}.");
             }
 
             return sb.ToString();
+        }
+
+        private static double Median(IEnumerable<double> values)
+        {
+            List<double> list = values.OrderBy(v => v).ToList();
+            return list.Count == 0 ? 0 : list[list.Count / 2];
         }
 
         private static float Avg(IEnumerable<StageLog> stages, Func<StageLog, float> f)
