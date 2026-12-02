@@ -49,6 +49,19 @@ ASSETS = [
     ("sprinkler", "스프링클러(숨었다 솟음)", 30,
      "cute angry pop-up lawn sprinkler robot enemy in anime manga style rising out of a hole in the floor, blue "
      "nozzle head with angry eyes, metal riser pipe, water droplets spraying out, front view, full body"),
+    # 둘째 묶음(R-46~48). 이것도 지금은 placeholders.py의 임시판이다.
+    ("microwave", "전자레인지(코앞에서 터짐)", 32,
+     "cute angry cream-colored microwave oven robot enemy in anime manga style, glowing orange light behind the dark "
+     "door window with angry eyes inside, control panel with buttons on the right, tiny feet, front view, full body"),
+    ("wireless_charger", "무선 충전기(둘레를 고침)", 32,
+     "cute round flat wireless charging pad robot enemy in anime manga style, dark navy disc with a glowing green ring "
+     "and a green lightning bolt in the middle, small eyes, short cable tail, front three-quarter view, full body"),
+    ("iron", "다리미(뜨거운 자국)", 34,
+     "cute angry red clothes iron robot enemy in anime manga style, silver soleplate pointing right, black handle on "
+     "top, puffs of white steam, angry eyes on its side, side view, full body"),
+    ("washer", "세탁기(나선 탄)", 48,
+     "cute angry white front-loading washing machine robot enemy in anime manga style, round glass door with swirling "
+     "blue water and angry eyes inside, control panel with a dial on top, short feet, front view, full body"),
     # 104px로 뽑으면 개를 작게(45px) 그리고 흰 판 위에 얹었다. "filling the whole frame"을 넣자 꽉 차게 그렸다.
     # 바탕 지우기가 흰 판을 못 지워서 generate.remove_white로 지웠다.
     ("robot_dog", "보스: 로봇 경비견", 104,

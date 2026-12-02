@@ -22,6 +22,7 @@ namespace TapedLoaded.Tests
             {
                 enemies.MiniCleaner, enemies.Drone, enemies.SecurityBot, enemies.BallBot, enemies.DustBunny,
                 enemies.Toaster, enemies.Toast, enemies.ServingBot, enemies.Sprinkler,
+                enemies.Microwave, enemies.WirelessCharger, enemies.Iron, enemies.Washer,
                 enemies.RobotDog, enemies.RobotVacuum, enemies.Printer,
             };
             foreach (EnemyDefinition enemy in all) ids.Add(enemy.Id);

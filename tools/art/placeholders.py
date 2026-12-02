@@ -40,6 +40,10 @@ BLUE = (0x12, 0x4E, 0x89, 255)
 GREEN = (0x3E, 0x89, 0x48, 255)
 GREEN_DARK = (0x26, 0x5C, 0x42, 255)
 GREEN_LIGHT = (0x63, 0xC7, 0x4D, 255)
+ORANGE = (0xF7, 0x76, 0x22, 255)
+YELLOW = (0xFE, 0xAE, 0x34, 255)
+CREAM = (0xEA, 0xD4, 0xAA, 255)
+TAN = (0xE4, 0xA6, 0x72, 255)
 
 
 def canvas(size):
@@ -174,11 +178,124 @@ def sprinkler():
     return outline(image, NAVY)
 
 
+def microwave():
+    """전자레인지(32px): 크림색 상자, 왼쪽 문 창 안에 노랗게 달아오른 눈, 오른쪽 버튼판, 짧은 발."""
+    image, d = canvas(30)
+    d.rounded_rectangle([1, 5, 28, 25], radius=3, fill=CREAM)
+    d.rectangle([2, 22, 27, 25], fill=TAN)
+    d.line([3, 6, 9, 6], fill=WHITE)
+    # 문 창(어둡고 안이 노랗게 빛난다).
+    d.rounded_rectangle([3, 8, 19, 21], radius=2, fill=NAVY)
+    d.rectangle([5, 10, 17, 19], fill=SLATE)
+    d.rectangle([6, 15, 16, 19], fill=YELLOW)
+    d.rectangle([7, 16, 15, 19], fill=ORANGE)
+    angry_eyes(d, 7, 12, 11, 2)
+    # 버튼판.
+    d.rectangle([21, 8, 26, 21], fill=SILVER)
+    d.rectangle([22, 9, 25, 11], fill=GREEN_LIGHT)  # 시간 표시
+    for y in (13, 16, 19):
+        d.rectangle([22, y, 23, y + 1], fill=STEEL_DARK)
+        d.rectangle([24, y, 25, y + 1], fill=STEEL_DARK)
+    # 발.
+    d.rectangle([4, 26, 7, 27], fill=SLATE)
+    d.rectangle([22, 26, 25, 27], fill=SLATE)
+    return outline(image)
+
+
+def wireless_charger():
+    """무선 충전기(32px): 비스듬히 본 납작한 원판, 초록으로 빛나는 테, 가운데 번개, 작은 눈, 꼬리 같은 선."""
+    image, d = canvas(30)
+    d.ellipse([1, 10, 28, 27], fill=NAVY)       # 옆면
+    d.ellipse([1, 7, 28, 23], fill=SLATE)       # 윗면
+    d.ellipse([3, 9, 26, 21], fill=GREEN)       # 빛나는 테
+    d.ellipse([5, 10, 24, 20], fill=SLATE)
+    # 번개.
+    d.polygon([(15, 10), (11, 16), (14, 16), (12, 21), (18, 14), (15, 14), (17, 10)], fill=GREEN_LIGHT)
+    d.point((15, 11), fill=WHITE)
+    # 눈(번개 양옆).
+    d.rectangle([7, 14, 8, 16], fill=WHITE)
+    d.point((8, 15), fill=INK)
+    d.rectangle([21, 14, 22, 16], fill=WHITE)
+    d.point((21, 15), fill=INK)
+    # 선.
+    d.line([28, 18, 29, 18], fill=STEEL_DARK)
+    d.line([29, 18, 29, 24], fill=STEEL_DARK)
+    # 빛 알갱이.
+    for x, y in ((4, 3), (25, 2), (14, 1)):
+        d.point((x, y), fill=GREEN_LIGHT)
+    return outline(image)
+
+
+def iron():
+    """다리미(34px): 오른쪽을 향한 다리미, 빨간 몸통과 은색 바닥판, 위 손잡이, 앞에서 피어오르는 김, 화난 눈."""
+    image, d = canvas(32)
+    # 바닥판(앞이 뾰족하다).
+    d.polygon([(3, 23), (30, 23), (25, 27), (3, 27)], fill=SILVER)
+    d.line([3, 27, 25, 27], fill=STEEL_DARK)
+    d.line([5, 24, 26, 24], fill=WHITE)
+    # 몸통.
+    d.polygon([(3, 22), (3, 14), (8, 11), (20, 11), (29, 22)], fill=RED)
+    d.polygon([(4, 15), (8, 12), (19, 12), (21, 14), (5, 16)], fill=RED_LIGHT)
+    d.line([4, 22, 28, 22], fill=RED_DARK)
+    # 손잡이.
+    d.rectangle([6, 5, 19, 7], fill=NAVY)
+    d.rectangle([6, 7, 8, 11], fill=NAVY)
+    d.rectangle([17, 7, 19, 11], fill=NAVY)
+    d.point((9, 5), fill=STEEL)
+    # 눈과 다이얼.
+    angry_eyes(d, 16, 21, 16, 2)
+    d.ellipse([7, 16, 11, 20], fill=SILVER)
+    d.point((9, 17), fill=RED_DARK)
+    # 김.
+    for x, y in ((27, 14), (29, 11), (26, 9), (30, 7)):
+        d.rectangle([x, y, x + 1, y + 1], fill=WHITE)
+    return outline(image)
+
+
+def washer():
+    """세탁기(48px): 흰 상자, 위 조작판과 다이얼, 가운데 둥근 문에 빙글 도는 물, 문 위 찌푸린 눈썹, 짧은 발."""
+    image, d = canvas(46)
+    d.rounded_rectangle([3, 2, 42, 42], radius=4, fill=WHITE)
+    d.rectangle([4, 37, 41, 42], fill=SILVER)
+    d.rectangle([40, 4, 41, 40], fill=SILVER)
+    # 조작판.
+    d.rectangle([5, 4, 40, 10], fill=SILVER)
+    d.ellipse([33, 4, 39, 10], fill=STEEL)
+    d.point((36, 5), fill=WHITE)
+    d.rectangle([7, 6, 16, 8], fill=NAVY)
+    d.rectangle([8, 7, 10, 7], fill=CYAN)
+    d.rectangle([19, 6, 21, 8], fill=RED_LIGHT)
+    d.rectangle([24, 6, 26, 8], fill=GREEN_LIGHT)
+    # 문.
+    d.ellipse([8, 13, 37, 41], fill=STEEL)
+    d.ellipse([10, 15, 35, 39], fill=SLATE)
+    d.ellipse([12, 17, 33, 37], fill=SKY)
+    d.pieslice([12, 17, 33, 37], 200, 340, fill=BLUE)
+    d.arc([15, 20, 30, 34], 20, 250, fill=CYAN)
+    d.arc([18, 23, 27, 31], 200, 70, fill=WHITE)
+    d.rectangle([15, 21, 16, 22], fill=WHITE)  # 유리 반짝임
+    # 눈(문 안)과 눈썹(문 위).
+    d.rectangle([16, 26, 18, 28], fill=WHITE)
+    d.point((18, 27), fill=INK)
+    d.rectangle([27, 26, 29, 28], fill=WHITE)
+    d.point((27, 27), fill=INK)
+    d.line([14, 12, 20, 14], fill=INK)
+    d.line([25, 14, 31, 12], fill=INK)
+    # 발.
+    d.rectangle([6, 43, 10, 44], fill=SLATE)
+    d.rectangle([35, 43, 39, 44], fill=SLATE)
+    return outline(image)
+
+
 DRAWINGS = {
     "toaster": toaster,
     "toast": toast,
     "serving_bot": serving_bot,
     "sprinkler": sprinkler,
+    "microwave": microwave,
+    "wireless_charger": wireless_charger,
+    "iron": iron,
+    "washer": washer,
 }
 
 

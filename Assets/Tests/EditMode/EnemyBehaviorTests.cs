@@ -267,6 +267,94 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
+        public void Kamikaze_TicksThenBlows_HurtingThePlayerAndNeighbors_WithoutJunk()
+        {
+            // R-46: 코앞에서 멈춰 고리로 예고한 뒤 터진다. 플레이어와 휘말린 적이 다치고, 터진 것은 잡동사니 없이 사라진다.
+            CombatWorld world = World();
+            var behavior = new KamikazeBehavior(triggerDistance: 1.6f, fuseSeconds: 0.5f, blastRadius: 2.2f, playerDamage: 22f, enemyDamage: 40f);
+            Enemy bomb = world.SpawnEnemy(Def(behavior, speed: 3f), new Vec2(4f, 0f));
+            Enemy neighbor = world.SpawnEnemy(TestData.Enemy(health: 100f), new Vec2(2.6f, 0.8f));
+
+            bool ticked = false;
+            bool exploded = false;
+            Assert.IsTrue(TestData.StepUntil(world, () =>
+            {
+                ticked |= bomb.IsAlive && bomb.TelegraphKind == TelegraphKind.Ring;
+                exploded |= HasEvent(world, CombatEventType.EnemyExploded);
+                return !bomb.IsAlive;
+            }, 240));
+
+            Assert.IsTrue(ticked, "터지기 전에 고리로 예고한다");
+            Assert.IsTrue(exploded);
+            Assert.AreEqual(world.Player.MaxHealth - 22f, world.Player.Health, 1e-3f);
+            Assert.AreEqual(60f, neighbor.Health, 1e-3f, "고리 안의 적도 휘말린다");
+            Assert.AreEqual(0, world.Pickups.Count, "스스로 터진 것은 잡동사니를 떨구지 않는다");
+        }
+
+        [Test]
+        public void Healer_PulseMendsNearbyAllies_ButNotBossesOrFarOnes()
+        {
+            // R-47: 반경 안의 다른 적을 최대 체력의 25%만큼 고친다. 보스와 반경 밖은 그대로다.
+            CombatWorld world = World();
+            var behavior = new HealerBehavior(preferredDistance: 6f, intervalSeconds: 0.3f, windUpSeconds: 0.2f, radius: 4f, healFraction: 0.25f);
+            world.SpawnEnemy(Def(behavior, speed: 0f), new Vec2(6f, 0f));
+            Enemy near = world.SpawnEnemy(TestData.Enemy(health: 100f), new Vec2(7f, 0f));
+            Enemy far = world.SpawnEnemy(TestData.Enemy(health: 100f), new Vec2(6f, 6f));
+            Enemy boss = world.SpawnEnemy(new EnemyDefinition("boss", "보스", "#FFFFFF", 1000f, 0f, 1f, 0f, 1, isBoss: true), new Vec2(6f, -2.5f));
+            near.Health = 50f;
+            far.Health = 50f;
+            boss.Health = 500f;
+
+            Assert.IsTrue(TestData.StepUntil(world, () => HasEvent(world, CombatEventType.EnemyHealed), 240));
+
+            Assert.AreEqual(75f, near.Health, 1e-3f);
+            Assert.AreEqual(50f, far.Health, 1e-3f, "반경 밖");
+            Assert.AreEqual(500f, boss.Health, 1e-3f, "보스는 고치지 않는다");
+        }
+
+        [Test]
+        public void Trail_LeavesHotPatches_ThatHurtThePlayer_AndCoolDown()
+        {
+            // R-48: 지나간 자리에 자국이 남고, 밟으면 아프다. 자국은 정해진 시간 뒤 사라진다.
+            CombatWorld world = World();
+            var behavior = new TrailBehavior(spacing: 0.5f, hazardRadius: 0.45f, hazardSeconds: 0.6f, hazardDamage: 6f, triggerDistance: 0f);
+            Enemy iron = world.SpawnEnemy(Def(behavior, speed: 3f), new Vec2(5f, 0f));
+
+            Assert.IsTrue(TestData.StepUntil(world, () => world.Hazards.Count > 0, 120), "움직이면 자국이 남는다");
+            Assert.IsTrue(TestData.StepUntil(world, () => world.Player.Health < world.Player.MaxHealth, 600), "몸통 피해가 없어도 자국에 다친다");
+            Assert.AreEqual(world.Player.MaxHealth - 6f, world.Player.Health, 1e-3f);
+
+            iron.Health = 0f;
+            TestData.StepFor(world, 1f);
+            Assert.AreEqual(0, world.Hazards.Count, "자국은 식어서 사라진다");
+        }
+
+        [Test]
+        public void Spinner_SpraysAWideSpiral()
+        {
+            // 세탁기: 예고 뒤 몸을 돌리며 탄을 뿜어서 탄 방향이 고루 퍼진다.
+            CombatWorld world = World();
+            var behavior = new SpinnerBehavior(preferredDistance: 5f, intervalSeconds: 0.2f, windUpSeconds: 0.2f, spinSeconds: 1f,
+                shotEverySeconds: 0.1f, turnDegreesPerShot: 30f, arms: 2);
+            Enemy washer = world.SpawnEnemy(Def(behavior, speed: 0f, radius: 0.6f), new Vec2(5f, 0f));
+
+            bool sawTelegraph = false;
+            var directions = new HashSet<int>();
+            Assert.IsTrue(TestData.StepUntil(world, () =>
+            {
+                sawTelegraph |= washer.TelegraphKind == TelegraphKind.Ring;
+                foreach (EnemyShot shot in world.EnemyShots)
+                {
+                    float angle = shot.Velocity.AngleDegrees;
+                    directions.Add((int)System.Math.Round((angle + 360f) % 360f / 10f));
+                }
+
+                return directions.Count >= 10;
+            }, 300), "방향이 열 가지 넘게 퍼진다");
+            Assert.IsTrue(sawTelegraph, "뿜기 전에 예고한다");
+        }
+
+        [Test]
         public void Elites_ComeAtTheirTimes_BiggerTougherAndRicher()
         {
             // R-36: 10초 버티기 → 3.5초, 7초에 하나씩. 체력 ×6, 크기 ×1.4, 몸통 피해 ×1.5, 잡동사니 ×6.

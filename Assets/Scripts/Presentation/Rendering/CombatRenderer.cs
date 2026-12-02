@@ -123,6 +123,14 @@ namespace TapedLoaded.Presentation.Rendering
         private static readonly Color DirtColor = new Color32(0x73, 0x3e, 0x39, 255);
         private const float DirtPerSecond = 6f;
 
+        // 적의 폭발(R-46)은 붉게, 고침(R-47)은 초록으로. 다리미 자국(R-48)은 달아오른 주황이 식으며 옅어진다.
+        private static readonly Color EnemyBlastColor = new Color(1f, 0.35f, 0.2f, 0.95f);
+        private static readonly Color HealColor = new Color(0.45f, 0.95f, 0.5f, 0.85f);
+        private static readonly Color HazardColor = new Color(1f, 0.45f, 0.15f);
+        private static readonly Color HazardCoreColor = new Color(1f, 0.8f, 0.35f);
+        private const float HazardMaxAlpha = 0.55f;
+        private static readonly Color SteamColor = new Color(1f, 1f, 1f, 0.7f);
+
         // 화염 방사(R-39) 불길 색: 갓 나온 속불 → 주황 → 사라지는 붉은 끝.
         private static readonly Color FlameCoreColor = new Color(1f, 0.93f, 0.55f);
         private static readonly Color FlameMidColor = new Color(1f, 0.55f, 0.15f);
@@ -163,6 +171,7 @@ namespace TapedLoaded.Presentation.Rendering
         private SpritePool _eliteRings;
         private SpritePool _eliteBars;
         private SpritePool _shields;
+        private SpritePool _hazards;
         private Sprite _wallTile;
         private float _hurtFlash;
         private SpriteFactory _shapes;
@@ -195,6 +204,7 @@ namespace TapedLoaded.Presentation.Rendering
             _floor.drawMode = SpriteDrawMode.Tiled;
             _floor.size = new Vector2(80f, 80f);
             _decals = new SpritePool(root, "Decals", sprites.Square, material, -98);
+            _hazards = new SpritePool(root, "Hazards", sprites.Circle, material, -90);
             _wallShadow = CreateSingle(root, "WallShadow", sprites.Square, material, -97);
             for (int i = 0; i < 4; i++)
             {
@@ -368,6 +378,16 @@ namespace TapedLoaded.Presentation.Rendering
                         AddRing(e.Position, 0.7f, ShieldBlockColor, 0.1f);
                         SpawnSparks(e.Position, ShieldBlockColor, 3, 5f, 0.14f, 1);
                         break;
+                    case CombatEventType.EnemyExploded:
+                        AddRing(e.Position, e.Value * 2f, EnemyBlastColor, 0.3f);
+                        SpawnSparks(e.Position, EnemyBlastColor, 14, 7f, 0.35f, 2);
+                        SpawnDebris(e.Position, 10, 5f);
+                        Shake(BigExplosionShake * 1.5f);
+                        break;
+                    case CombatEventType.EnemyHealed:
+                        AddRing(e.Position, e.Value * 2f, HealColor, 0.4f);
+                        SpawnSparks(e.Position, HealColor, 6, 2.5f, 0.45f, 1);
+                        break;
                     case CombatEventType.EnemySurfaced:
                     case CombatEventType.EnemyBurrowed:
                         SpawnDirt(e.Position, 8);
@@ -386,6 +406,7 @@ namespace TapedLoaded.Presentation.Rendering
             float deltaTime = Time.deltaTime;
             FollowPlayer(deltaTime);
             _shadows.Begin();
+            DrawHazards(deltaTime);
             DrawPickups(deltaTime);
             DrawTelegraphs();
             DrawEnemies(deltaTime);
@@ -447,6 +468,37 @@ namespace TapedLoaded.Presentation.Rendering
         {
             float limit = worldHalf - viewHalf;
             return limit <= 0f ? 0f : Mathf.Clamp(value, -limit, limit);
+        }
+
+        /// <summary>R-48: 바닥 위험 지대. 깔린 지 얼마 안 됐으면 노란 속이 보이고, 식을수록 옅어진다. 가끔 김이 오른다.</summary>
+        private void DrawHazards(float deltaTime)
+        {
+            _hazards.Begin();
+            IReadOnlyList<FloorHazard> hazards = _world.Hazards;
+            for (int i = 0; i < hazards.Count; i++)
+            {
+                FloorHazard hazard = hazards[i];
+                if (!hazard.IsAlive) continue;
+
+                float heat = Mathf.Clamp01(hazard.Lifetime / hazard.Duration);
+                Color outer = HazardColor;
+                outer.a = HazardMaxAlpha * Mathf.Sqrt(heat);
+                Place(_hazards.Next(), hazard.Position, hazard.Radius * 2f, outer);
+                if (heat > 0.5f)
+                {
+                    Color core = HazardCoreColor;
+                    core.a = HazardMaxAlpha * (heat - 0.5f) * 2f;
+                    Place(_hazards.Next(), hazard.Position, hazard.Radius, core);
+                }
+
+                if (Random.value < deltaTime * 1.5f * heat)
+                {
+                    var from = new Vector2(hazard.Position.X + Random.Range(-0.3f, 0.3f) * hazard.Radius, hazard.Position.Y);
+                    AddParticle(from, new Vector2(Random.Range(-0.1f, 0.1f), Random.Range(0.5f, 1f)), 0f, 0f, 0.5f, SteamColor, 1, false, 0.6f);
+                }
+            }
+
+            _hazards.End();
         }
 
         private void DrawPickups(float deltaTime)

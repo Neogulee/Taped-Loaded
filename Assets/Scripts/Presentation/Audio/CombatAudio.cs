@@ -122,6 +122,14 @@ namespace TapedLoaded.Presentation.Audio
                 case CombatEventType.EliteSpawned:
                     PlayAt(Sfx.Alarm, e.Position, 1f, 0f);
                     break;
+                case CombatEventType.EnemyExploded:
+                    // R-46: 적이 스스로 터지는 소리. 부품 폭발보다 크고 낮게.
+                    PlayAt(Sfx.Boom, e.Position, 1f, 0.05f, 0.8f);
+                    break;
+                case CombatEventType.EnemyHealed:
+                    // R-47: 고치는 소리. 작업대 보강 소리를 작게 빌려 쓴다.
+                    PlayAt(Sfx.Reinforce, e.Position, 0.45f, 0.05f, 1.2f);
+                    break;
                 case CombatEventType.ShieldBlocked:
                     // R-44: 쟁반에 막힌 탄은 튕김 소리를 높게 낸다. 맞은 소리(Hit)도 같이 난다.
                     PlayAt(Sfx.Bounce, e.Position, 0.8f, 0.05f, 1.35f);

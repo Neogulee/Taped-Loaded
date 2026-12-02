@@ -302,6 +302,38 @@ namespace TapedLoaded.Domain.Combat
         }
     }
 
+    /// <summary>바닥에 잠깐 남는 위험 지대(R-48, 다리미 자국). 플레이어가 밟으면 피해를 받는다. 적과 탄에는 아무 일도 안 한다.</summary>
+    public sealed class FloorHazard
+    {
+        internal FloorHazard()
+        {
+        }
+
+        public Vec2 Position { get; private set; }
+
+        public float Radius { get; private set; }
+
+        public float Damage { get; private set; }
+
+        /// <summary>남은 시간(초).</summary>
+        public float Lifetime { get; internal set; }
+
+        /// <summary>처음 깔렸을 때의 시간(초). 화면이 식어 가는 정도를 그릴 때 쓴다.</summary>
+        public float Duration { get; private set; }
+
+        public bool IsAlive { get; internal set; }
+
+        internal void Reset(Vec2 position, float radius, float seconds, float damage)
+        {
+            Position = position;
+            Radius = radius;
+            Damage = damage;
+            Lifetime = seconds;
+            Duration = seconds > 0f ? seconds : 0.01f;
+            IsAlive = true;
+        }
+    }
+
     /// <summary>적이 떨어뜨린 잡동사니. 주우면 보상 게이지가 찬다.</summary>
     public sealed class Pickup
     {

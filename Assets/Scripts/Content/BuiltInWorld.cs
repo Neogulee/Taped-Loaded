@@ -6,7 +6,7 @@ using TapedLoaded.Domain.Rewards;
 
 namespace TapedLoaded.Content
 {
-    /// <summary>고장 나서 폭주한 집 안 기계들(일반 적 9종)과 보스 셋(로봇 경비견, 로봇청소기, 3D 프린터). 부수면 잡동사니가 떨어진다.</summary>
+    /// <summary>고장 나서 폭주한 집 안 기계들(일반 적 13종)과 보스 셋(로봇 경비견, 로봇청소기, 3D 프린터). 부수면 잡동사니가 떨어진다.</summary>
     public sealed class BuiltInEnemies
     {
         public BuiltInEnemies()
@@ -48,6 +48,22 @@ namespace TapedLoaded.Content
                 maxHealth: 22f, moveSpeed: 2.6f, radius: 0.36f, contactDamage: 7f, junkValue: 2,
                 behavior: new AmbushBehavior());
 
+            // 둘째 묶음(R-46~48). 전자레인지는 코앞에서 "띵" 하고 터지고(자폭, 휘말린 적도 부서진다),
+            // 무선 충전기는 거리를 두고 둘레의 적을 고치고(먼저 노릴 적), 다리미는 지나간 자리에 뜨거운 자국을 남기고(바닥 위험),
+            // 세탁기는 질기고 느리며 탈수하듯 탄을 나선으로 뿜는다.
+            Microwave = new EnemyDefinition("microwave", "전자레인지", "#D8D2C4",
+                maxHealth: 18f, moveSpeed: 2.4f, radius: 0.4f, contactDamage: 6f, junkValue: 2,
+                behavior: new KamikazeBehavior());
+            WirelessCharger = new EnemyDefinition("wireless_charger", "무선 충전기", "#6FCF97",
+                maxHealth: 28f, moveSpeed: 1.6f, radius: 0.4f, contactDamage: 5f, junkValue: 3,
+                behavior: new HealerBehavior());
+            Iron = new EnemyDefinition("iron", "다리미", "#E07A5F",
+                maxHealth: 34f, moveSpeed: 2.0f, radius: 0.42f, contactDamage: 9f, junkValue: 3,
+                behavior: new TrailBehavior());
+            Washer = new EnemyDefinition("washer", "세탁기", "#9DB4C0",
+                maxHealth: 80f, moveSpeed: 1.0f, radius: 0.6f, contactDamage: 12f, junkValue: 5,
+                behavior: new SpinnerBehavior());
+
             // 보스 셋. 마지막 스테이지에서 하나가 무작위로 나온다.
             RobotDog = new EnemyDefinition("robot_dog", "로봇 경비견", "#E08A3C",
                 maxHealth: 1500f, moveSpeed: 2.0f, radius: 1.3f, contactDamage: 25f, junkValue: 40,
@@ -87,6 +103,18 @@ namespace TapedLoaded.Content
         /// <summary>바닥 밑에 숨었다가 솟아오른다(R-45).</summary>
         public EnemyDefinition Sprinkler { get; }
 
+        /// <summary>코앞에서 멈춰 예고한 뒤 터진다(R-46).</summary>
+        public EnemyDefinition Microwave { get; }
+
+        /// <summary>둘레의 다른 적을 고친다(R-47).</summary>
+        public EnemyDefinition WirelessCharger { get; }
+
+        /// <summary>지나간 자리에 뜨거운 자국을 남긴다(R-48).</summary>
+        public EnemyDefinition Iron { get; }
+
+        /// <summary>질기고, 탄을 나선으로 뿜는다.</summary>
+        public EnemyDefinition Washer { get; }
+
         public EnemyDefinition RobotDog { get; }
 
         public EnemyDefinition RobotVacuum { get; }
@@ -119,7 +147,7 @@ namespace TapedLoaded.Content
                     new SpawnEntry(enemies.MiniCleaner, 4f),
                     new SpawnEntry(enemies.Toaster, 2.5f),
                     new SpawnEntry(enemies.Drone, 2f),
-                    new SpawnEntry(enemies.SecurityBot, 1f),
+                    new SpawnEntry(enemies.Microwave, 1.5f),
                     new SpawnEntry(enemies.ServingBot, 0.8f)),
                 floorColorHex: "#3D2B22"),
 
@@ -139,6 +167,7 @@ namespace TapedLoaded.Content
                     new SpawnEntry(enemies.Drone, 4f),
                     new SpawnEntry(enemies.MiniCleaner, 2.5f),
                     new SpawnEntry(enemies.Sprinkler, 2f),
+                    new SpawnEntry(enemies.Washer, 1f),
                     new SpawnEntry(enemies.SecurityBot, 1f)),
                 floorColorHex: "#203238"),
 
@@ -161,7 +190,7 @@ namespace TapedLoaded.Content
                     new SpawnEntry(enemies.SecurityBot, 3f),
                     new SpawnEntry(enemies.MiniCleaner, 2f),
                     new SpawnEntry(enemies.BallBot, 1.5f),
-                    new SpawnEntry(enemies.ServingBot, 1.2f),
+                    new SpawnEntry(enemies.WirelessCharger, 1f),
                     new SpawnEntry(enemies.Sprinkler, 1f)),
                 floorColorHex: "#2C2D2F"),
 
@@ -183,10 +212,10 @@ namespace TapedLoaded.Content
                     new LootEntry(parts.BikeRack, 0.5f)),
                 Spawns(1.0f, 1, 3,
                     new SpawnEntry(enemies.SecurityBot, 2f),
-                    new SpawnEntry(enemies.BallBot, 2f),
                     new SpawnEntry(enemies.MiniCleaner, 2f),
+                    new SpawnEntry(enemies.BallBot, 1.5f),
                     new SpawnEntry(enemies.ServingBot, 1.5f),
-                    new SpawnEntry(enemies.Toaster, 1.5f)),
+                    new SpawnEntry(enemies.Iron, 1.5f)),
                 floorColorHex: "#302C1E"),
         };
 
@@ -199,7 +228,8 @@ namespace TapedLoaded.Content
                     new SpawnEntry(enemies.MiniCleaner, 3f),
                     new SpawnEntry(enemies.Drone, 2f),
                     new SpawnEntry(enemies.SecurityBot, 1f),
-                    new SpawnEntry(enemies.ServingBot, 1f)),
+                    new SpawnEntry(enemies.ServingBot, 1f),
+                    new SpawnEntry(enemies.Microwave, 1f)),
                 enemies.RobotDog,
                 "#35222F"),
 
@@ -209,7 +239,8 @@ namespace TapedLoaded.Content
                     new SpawnEntry(enemies.Drone, 2f),
                     new SpawnEntry(enemies.MiniCleaner, 2f),
                     new SpawnEntry(enemies.DustBunny, 2f),
-                    new SpawnEntry(enemies.Sprinkler, 1f)),
+                    new SpawnEntry(enemies.Sprinkler, 1f),
+                    new SpawnEntry(enemies.Iron, 1f)),
                 enemies.RobotVacuum,
                 "#2B2F38"),
 
@@ -218,7 +249,8 @@ namespace TapedLoaded.Content
                 Spawns(2.4f, 1, 2,
                     new SpawnEntry(enemies.MiniCleaner, 2f),
                     new SpawnEntry(enemies.SecurityBot, 1f),
-                    new SpawnEntry(enemies.Toaster, 1f)),
+                    new SpawnEntry(enemies.Toaster, 1f),
+                    new SpawnEntry(enemies.WirelessCharger, 0.8f)),
                 enemies.Printer,
                 "#2F2A1F"),
         };

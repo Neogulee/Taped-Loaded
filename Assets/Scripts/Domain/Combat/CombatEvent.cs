@@ -34,6 +34,12 @@ namespace TapedLoaded.Domain.Combat
         /// <summary>적이 바닥 밑으로 숨었다(R-45).</summary>
         EnemyBurrowed,
 
+        /// <summary>적이 그 자리에서 터졌다(R-46). 값은 폭발 반경.</summary>
+        EnemyExploded,
+
+        /// <summary>적이 둘레의 적을 고쳤다(R-47). 값은 고치는 반경. 고친 적이 없어도 알린다.</summary>
+        EnemyHealed,
+
         /// <summary>총이 한 번 쐈다. 여러 발이 한꺼번에 나가도 한 번이다. 값은 그 한 번의 피해 합(한 발 × 발 수 × 강화 배율). 효과음용.</summary>
         GunFired,
     }

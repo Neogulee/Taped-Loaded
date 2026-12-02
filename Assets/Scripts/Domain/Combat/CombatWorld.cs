@@ -38,6 +38,8 @@ namespace TapedLoaded.Domain.Combat
         private readonly List<EnemyShot> _enemyShots = new List<EnemyShot>(128);
         private readonly Stack<EnemyShot> _enemyShotPool = new Stack<EnemyShot>(128);
         private readonly List<PendingSpawn> _pendingSpawns = new List<PendingSpawn>(16);
+        private readonly List<FloorHazard> _hazards = new List<FloorHazard>(64);
+        private readonly Stack<FloorHazard> _hazardPool = new Stack<FloorHazard>(64);
         private readonly List<Pickup> _pickups = new List<Pickup>(256);
         private readonly Stack<Pickup> _pickupPool = new Stack<Pickup>(256);
         private readonly GunMount[] _guns = new GunMount[Loadout.GunCount];
@@ -48,6 +50,7 @@ namespace TapedLoaded.Domain.Combat
         private readonly List<Enemy> _searchBuffer = new List<Enemy>(64);
         private readonly List<Enemy> _triggerBuffer = new List<Enemy>(64);
         private readonly List<Enemy> _separationBuffer = new List<Enemy>(16);
+        private readonly List<Enemy> _blastBuffer = new List<Enemy>(32);
         private readonly List<EnemyDefinition> _spawnBuffer = new List<EnemyDefinition>(8);
 
         private int _nextEnemyId = 1;
@@ -102,6 +105,9 @@ namespace TapedLoaded.Domain.Combat
         public IReadOnlyList<EnemyShot> EnemyShots => _enemyShots;
 
         public IReadOnlyList<Pickup> Pickups => _pickups;
+
+        /// <summary>바닥에 깔린 위험 지대(R-48).</summary>
+        public IReadOnlyList<FloorHazard> Hazards => _hazards;
 
         public IReadOnlyList<GunMount> Guns => _guns;
 
@@ -176,6 +182,7 @@ namespace TapedLoaded.Domain.Combat
             UpdateProjectiles(deltaTime);
             UpdateEnemies(deltaTime);
             UpdateEnemyShots(deltaTime);
+            UpdateHazards(deltaTime);
             UpdatePickups(deltaTime);
             RemoveDead();
             EvaluateOutcome();
@@ -600,6 +607,7 @@ namespace TapedLoaded.Domain.Combat
                 // R-30: 행동이 가고 싶은 속도를 정하고(공격도 이때 한다), 둔화·밀어내기·밀치기·벽은 여기서 적용한다.
                 bool wasBurrowed = enemy.IsBurrowed;
                 Vec2 velocity = enemy.Definition.Behavior.Update(enemy, this, deltaTime);
+                if (!enemy.IsAlive) continue; // 스스로 터졌다(R-46)
                 Vec2 moved = enemy.Position
                     + velocity * ((1f - enemy.SlowFactor) * deltaTime)
                     + (wasBurrowed ? Vec2.Zero : ComputeSeparation(enemy))
@@ -660,6 +668,26 @@ namespace TapedLoaded.Domain.Combat
                     HurtPlayer(shot.Damage);
                     shot.IsAlive = false;
                 }
+            }
+        }
+
+        /// <summary>R-48: 위험 지대가 식어 가고, 밟고 있는 플레이어에게 피해를 준다(맞은 뒤 무적 시간이 지나야 다시 아프다).</summary>
+        private void UpdateHazards(float deltaTime)
+        {
+            for (int i = 0; i < _hazards.Count; i++)
+            {
+                FloorHazard hazard = _hazards[i];
+                if (!hazard.IsAlive) continue;
+
+                hazard.Lifetime -= deltaTime;
+                if (hazard.Lifetime <= 0f)
+                {
+                    hazard.IsAlive = false;
+                    continue;
+                }
+
+                float reach = Player.Radius + hazard.Radius;
+                if (Vec2.DistanceSquared(Player.Position, hazard.Position) <= reach * reach) HurtPlayer(hazard.Damage);
             }
         }
 
@@ -811,6 +839,13 @@ namespace TapedLoaded.Domain.Combat
                 _enemyShotPool.Push(_enemyShots[i]);
                 RemoveAtSwapBack(_enemyShots, i);
             }
+
+            for (int i = _hazards.Count - 1; i >= 0; i--)
+            {
+                if (_hazards[i].IsAlive) continue;
+                _hazardPool.Push(_hazards[i]);
+                RemoveAtSwapBack(_hazards, i);
+            }
         }
 
         private void EvaluateOutcome()
@@ -912,6 +947,50 @@ namespace TapedLoaded.Domain.Combat
 
         void IEnemyContext.PullPlayer(Vec2 displacement) =>
             Player.Position = Arena.Clamp(Player.Position + displacement, Player.Radius);
+
+        void IEnemyContext.SelfDestruct(Enemy self, float radius, float playerDamage, float enemyDamage)
+        {
+            if (self == null || !self.IsAlive) return;
+
+            // 부서진 것이 아니므로 Kill을 부르지 않는다: 잡동사니·분열·처치 수가 없다.
+            Vec2 center = self.Position;
+            self.Health = 0f;
+            _events.Add(CombatEvent.At(CombatEventType.EnemyExploded, center, radius));
+
+            float reach = radius + Player.Radius;
+            if (Vec2.DistanceSquared(Player.Position, center) <= reach * reach) HurtPlayer(playerDamage);
+            if (enemyDamage <= 0f) return;
+
+            // 휘말린 적은 진짜로 부서진다(잡동사니를 떨군다). 그래서 무리 쪽으로 끌고 가는 수가 생긴다.
+            _blastBuffer.Clear();
+            _grid.Query(center, radius, _blastBuffer);
+            for (int i = 0; i < _blastBuffer.Count; i++)
+            {
+                if (_blastBuffer[i] != self) ApplyDamage(_blastBuffer[i], enemyDamage);
+            }
+        }
+
+        void IEnemyContext.HealAllies(Enemy source, float radius, float fraction)
+        {
+            if (source == null || fraction <= 0f) return;
+            _events.Add(CombatEvent.At(CombatEventType.EnemyHealed, source.Position, radius));
+            for (int i = 0; i < _enemies.Count; i++)
+            {
+                Enemy other = _enemies[i];
+                if (other == source || !other.IsAlive || other.IsBoss) continue;
+                float reach = radius + other.Radius;
+                if (Vec2.DistanceSquared(other.Position, source.Position) > reach * reach) continue;
+                other.Health = MathUtil.Min(other.MaxHealth, other.Health + other.MaxHealth * fraction);
+            }
+        }
+
+        void IEnemyContext.LeaveHazard(Vec2 position, float radius, float seconds, float damage)
+        {
+            if (seconds <= 0f || radius <= 0f || _hazards.Count >= _rules.MaxHazards) return;
+            FloorHazard hazard = _hazardPool.Count > 0 ? _hazardPool.Pop() : new FloorHazard();
+            hazard.Reset(position, radius, seconds, damage);
+            _hazards.Add(hazard);
+        }
 
         private readonly struct PendingSpawn
         {

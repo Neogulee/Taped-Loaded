@@ -281,6 +281,9 @@ classDiagram
         +FireEnemyShot(from, dir, speed, damage, radius)
         +SpawnMinion(EnemyDefinition, Vec2)
         +PullPlayer(Vec2)
+        +SelfDestruct(Enemy, radius, playerDamage, enemyDamage)
+        +HealAllies(Enemy, radius, fraction)
+        +LeaveHazard(Vec2, radius, seconds, damage)
     }
     class ChaseBehavior
     class ScurryBehavior
@@ -291,6 +294,15 @@ classDiagram
     class SummonerBehavior
     class ShieldBearerBehavior
     class AmbushBehavior
+    class KamikazeBehavior
+    class HealerBehavior
+    class TrailBehavior
+    class SpinnerBehavior
+    class FloorHazard {
+        +float Radius
+        +float Lifetime
+        +float Damage
+    }
     class EnemyShield {
         +float ArcDegrees
         +float DamageTaken
@@ -340,6 +352,11 @@ classDiagram
     IEnemyBehavior <|.. SummonerBehavior
     IEnemyBehavior <|.. ShieldBearerBehavior
     IEnemyBehavior <|.. AmbushBehavior
+    IEnemyBehavior <|.. KamikazeBehavior
+    IEnemyBehavior <|.. HealerBehavior
+    IEnemyBehavior <|.. TrailBehavior
+    IEnemyBehavior <|.. SpinnerBehavior
+    CombatWorld o-- "*" FloorHazard
     EnemyDefinition --> EnemyShield : 방패(있으면)
     EnemyDefinition --> EnemyDefinition : 분열 조각(있으면)
     GunMount --> Gun
@@ -375,6 +392,9 @@ classDiagram
 - **방패는 탄 하나에만 묻는다(R-44).** `CombatWorld.Hit`이 `EnemyShield.Covers(Heading, 탄 방향)`으로 막혔는지 보고 들어갈 피해만 줄인다. 적중 효과에는 줄지 않은 피해를 넘겨서, 폭발·화상·전기 부품이 방패를 뚫는 수단이 된다(부품 쪽은 고칠 것이 없다). 폭발·연쇄 피해(`DealTriggerDamage`)는 방패를 보지 않는다. 막는 쪽은 `Heading`이고, 행동이 그것을 천천히 돌려서 "둘레를 돌면 뚫린다"는 수가 생긴다.
 - **숨은 적은 칸에 넣지 않는다(R-45).** 공간 해시를 다시 짤 때 `IsTargetable`(살아 있고 숨지 않음)만 넣는다. 그래서 탄 충돌·폭발·연쇄·유도·튕김·밀어내기가 한 군데 고침으로 모두 숨은 적을 지나간다. 총 조준(`FindNearestEnemy`)만 목록을 직접 돌아서 따로 거른다. 숨고 솟는 순간은 세계가 행동 전후의 `IsBurrowed`를 견줘 `EnemyBurrowed`·`EnemySurfaced` 이벤트로 알린다(행동 통로 `IEnemyContext`는 그대로).
 - **분열 조각도 스텝 끝에 나온다(R-43).** 부하와 같은 대기열(`PendingSpawn`)에 "나오자마자 밀려 나갈 거리"를 더해 넣는다. 부서짐은 탄 처리·화상 중에 일어나지만 적 목록은 적 행동이 끝난 뒤에만 늘어난다.
+- **새 공격은 통로 하나씩 늘린다(R-46~48).** 자폭·고침·자국은 세계의 상태(다른 적의 체력, 바닥 위험 지대 목록)를 바꿔야 해서 `IEnemyContext`에 `SelfDestruct`·`HealAllies`·`LeaveHazard`를 더했다. 행동은 여전히 세계 내부를 모른다. 나선 탄막(`SpinnerBehavior`)은 있던 `FireEnemyShot`만으로 된다.
+- **자폭은 부서짐이 아니다(R-46).** `SelfDestruct`는 체력을 0으로 만들 뿐 `Kill`을 부르지 않아 잡동사니·분열·처치 수가 없다. 그래서 "터지기 전에 부수면 보상"이 된다. 행동이 스스로 사라진 스텝에는 세계가 이동·접촉을 건너뛴다. 휘말린 다른 적은 보통 피해(`ApplyDamage`)라 부서지면 보상이 있다.
+- **바닥 위험 지대는 적 탄과 같은 풀 개체다(R-48).** `FloorHazard`는 적 탄처럼 풀에서 꺼내 쓰고 `RemoveDead`에서 돌려놓는다. 피해는 `HurtPlayer`를 거쳐서 무적 시간이 저절로 박자를 정한다(따로 쿨다운이 없다). 개수 상한(`CombatRules.MaxHazards`)으로 오래 버틴 판에서도 목록이 끝없이 늘지 않는다.
 
 ## 3. 런(집합 루트)과 경제
 
@@ -992,7 +1012,7 @@ sequenceDiagram
 | R-22 밀치기 | `OnHitKnockbackEffect`, `KnockbackTrigger`, `CombatWorld.TakeKnockbackStep` | `CombatWorldTests.Knockback_PushesEnemyAlongTheShot` |
 | R-23 치명타 | `GunStat.CritChance/CritMultiplier`, `Projectile.MakeCritical`, `GunStats.ExpectedCritFactor` | `CombatWorldTests.CriticalHit_MultipliesDamage`, `GunBuildTests.Crit_*` |
 | R-29 방의 벽 | `ArenaBounds`, `CombatWorld`(이동·등장·탄), `CombatRenderer`(바닥·벽·카메라) | `EnemyBehaviorTests.Arena_*`, `Player_StaysInsideTheArena`, `Spawns_*`, `Projectile_VanishesAtTheWall`, `ContentTests.EveryRoom_HasItsOwnFloorColor` |
-| R-30 적 행동, 적 탄, 예고 | `IEnemyBehavior`, `IEnemyContext`, `*Behavior`, `EnemyShot`, `CombatWorld.UpdateEnemies/UpdateEnemyShots` | `EnemyBehaviorTests.Shooter_*`, `Charger_*`, `Bouncer_*`, `Summoner_*`, `EveryBuiltInEnemy_*` |
+| R-30 적 행동, 적 탄, 예고 | `IEnemyBehavior`, `IEnemyContext`, `*Behavior`, `EnemyShot`, `CombatWorld.UpdateEnemies/UpdateEnemyShots` | `EnemyBehaviorTests.Shooter_*`, `Charger_*`, `Bouncer_*`, `Summoner_*`, `Spinner_*`, `EveryBuiltInEnemy_*` |
 | R-28 예상 DPS | `GunBuild.EstimatedDps`, `DamageEstimate`, `IDamageEstimating`(`ExplosionTrigger`, `BurnTrigger`), `ShotBoostEstimate` | `GunBuildTests.EstimatedDps_*`, `SpecialPartTests.EstimatedDps_*`, `TextFormattingTests.GunCard_ShowsDps_*` |
 | R-31 강해지는 탄 | `GunStat.HeatDamageBonus/OverheatBurstBonus/BigShotBonus`, `GunMount.NextShotBoost`, `ShotBoost`, `Projectile.Boost`, `ShotBoostEstimate`, `ScreenModelFactory`(HUD), `CombatRenderer` | `SpecialPartTests.HeatDamage_*`, `OverheatBurst_*`, `BigShot_*`, `EmpoweredShots_*`, `HeatBonuses_*`, `HeatBonusEstimate_*`, `TextFormattingTests.SpecialShotStats_*`, `GunCard_ExplainsSpecialShots_*` |
 | R-32 벽 튕김 | `GunStat.WallBounce`, `Projectile.WallBounceLeft`, `CombatWorld.BounceOffWall` | `SpecialPartTests.WallBounce_*`, `StatsTests.GunStats_ClampsToLimits_*` |
@@ -1003,6 +1023,9 @@ sequenceDiagram
 | R-43 분열 | `EnemyDefinition.SplitInto/SplitCount`, `CombatWorld.QueueSplit`, `PendingSpawn.Push`, `CombatRules.SplitPopDistance`, `BuiltInEnemies.Toaster/Toast` | `EnemyBehaviorTests.Splitter_BreaksIntoPieces_ThatPopApart` |
 | R-44 방패 | `EnemyShield`, `EnemyDefinition.Shield`, `ShieldBearerBehavior`, `CombatWorld.Hit`, `CombatEventType.ShieldBlocked`, `CombatRenderer.DrawShield`, `CombatAudio`(높은 튕김 소리), `BuiltInEnemies.ServingBot` | `EnemyBehaviorTests.Shield_BlocksShotsFromTheFront_AndStopsThem`, `Shield_DoesNotCoverItsBack` |
 | R-45 숨기 | `Enemy.IsBurrowed/IsTargetable`, `AmbushBehavior`, `CombatWorld`(칸·조준·접촉·밀어내기), `CombatEventType.EnemySurfaced/EnemyBurrowed`, `CombatRenderer.DrawBurrow`, `BuiltInEnemies.Sprinkler` | `EnemyBehaviorTests.Ambusher_HidesUntouchable_ThenSurfacesAndSpraysARing` |
+| R-46 자폭 | `KamikazeBehavior`, `IEnemyContext.SelfDestruct`, `CombatEventType.EnemyExploded`, `CombatRenderer`(붉은 고리·파편·흔들림), `CombatAudio`(낮은 폭발), `BuiltInEnemies.Microwave` | `EnemyBehaviorTests.Kamikaze_TicksThenBlows_HurtingThePlayerAndNeighbors_WithoutJunk` |
+| R-47 고침 | `HealerBehavior`, `IEnemyContext.HealAllies`, `CombatEventType.EnemyHealed`, `CombatRenderer`(초록 고리), `BuiltInEnemies.WirelessCharger` | `EnemyBehaviorTests.Healer_PulseMendsNearbyAllies_ButNotBossesOrFarOnes` |
+| R-48 바닥 위험 지대 | `FloorHazard`, `TrailBehavior`, `IEnemyContext.LeaveHazard`, `CombatWorld.UpdateHazards`, `CombatRules.MaxHazards`, `CombatRenderer.DrawHazards`, `BuiltInEnemies.Iron` | `EnemyBehaviorTests.Trail_LeavesHotPatches_ThatHurtThePlayer_AndCoolDown` |
 | 효과음(요구사항 규칙 21, NFR-07) | `SoundCue`, `ISoundEffects`, `SilentSoundEffects`, `GameStateBase.PlayResult`, 상태 객체들, `CombatViewGroup`, `CombatEventType.GunFired`, `SoundSynth`, `SoundBank`, `SfxPlayer`, `SoftClipper`, `CombatAudio`, `FlowSounds` | `GameFlowTests.Sounds_FollowWhatHappened_FromRouteToReward`, 흐름 테스트마다 마지막 신호 확인(거절·클리어·보강·패배·사기·승리), `GameFlowTests.CombatViewGroup_PassesEveryCallToEachView`, `CombatWorldTests.GunFired_ComesOncePerVolley_WithTheVolleyDamage`. 소리 자체는 같은 계산을 파이썬으로 돌려 들어 보고 확인했다(유니티 테스트 없음) |
 | R-37 AI 그림 | `ArtLibrary`(`Get`, 모습 여럿 `GetLook`, `GetTile`, 그림자 `ShadowOf`), `ArtShadow`(그림을 재서 만든 픽셀 그림자), `GunSkins`(테이프만 칠한 총 그림), `GunMount.Aim`(겨눈 방향), `CombatRenderer`(그림·도형 고르기, 총·바닥 색 곱하기, 좌우 뒤집기, 잡동사니 모습 고르기, `DrawShadow`), `GameBootstrapper`, `tools/art/` | `ArtAssetTests.EveryEnemy_AndThePlayerSide_HaveArt`(id마다 그림 파일이 있다), `Junk_HasSeveralLooks`(잡동사니 모습이 둘 이상이다), `ArtTextures_ImportWithTheirOwnPixels`(2의 거듭제곱 맞추기·밉맵·압축 없이 점 필터로 들인다). 보이는 모양·크기·그리는 순서와 그림자의 크기·자리·진하기는 플레이로 확인 |
 | R-40 도트 규칙과 손맛 연출 | `CombatRenderer`(`WorldPixelsPerUnit`, `ArtSize`, `Snap`, `ApplyCamera`·`Shake`, 걸음·들썩임, `FlashOf`·`IsFlashing`으로 번쩍임, `DrawBurn`·`HeatOf`로 불타는 적, 파티클, `ScatterDecals`, 벽 타일, 비네트), `ArtLibrary.FlashOf`·`HeatOf`, `SpriteFactory`(`Disc`, 도트 원·고리, `Pixel`, `Vignette`), `tools/art/recipes.py`(32px 기준) | `CombatWorldTests.Burn_DoesNotKeepTheEnemyFlashing`(화상으로는 번쩍이지 않는다). 나머지는 Unity 화면 코드라 테스트 없음. `ArtAssetTests`가 새 그림(`wall`, `decal-*`)의 들이는 설정도 본다. 도트 크기·떨림·연출 세기는 플레이로 확인 |

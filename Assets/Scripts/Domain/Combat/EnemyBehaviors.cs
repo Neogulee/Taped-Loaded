@@ -46,6 +46,18 @@ namespace TapedLoaded.Domain.Combat
 
         /// <summary>플레이어를 이만큼 옮긴다(흡입). 벽 밖으로는 안 나간다.</summary>
         void PullPlayer(Vec2 displacement);
+
+        /// <summary>
+        /// R-46: self가 그 자리에서 터진다. 반경 안의 플레이어에게 playerDamage, 반경 안의 다른 적에게 enemyDamage를 준다.
+        /// self는 잡동사니를 떨구지 않고 사라진다(부서진 것이 아니다).
+        /// </summary>
+        void SelfDestruct(Enemy self, float radius, float playerDamage, float enemyDamage);
+
+        /// <summary>R-47: source 둘레 반경 안의 다른 적(보스 제외)을 최대 체력의 fraction만큼 고친다.</summary>
+        void HealAllies(Enemy source, float radius, float fraction);
+
+        /// <summary>R-48: 바닥에 seconds초 동안 남는 위험 지대를 깐다. 플레이어가 밟으면 damage를 받는다.</summary>
+        void LeaveHazard(Vec2 position, float radius, float seconds, float damage);
     }
 
     internal static class EnemySteering
@@ -833,6 +845,349 @@ namespace TapedLoaded.Domain.Combat
             enemy.PhaseTimer = random.Range(_minBurrowed, _maxBurrowed);
             enemy.Wobble = random.NextFloat() < 0.5f ? 1f : -1f;
             enemy.ClearTelegraph();
+        }
+    }
+
+    /// <summary>
+    /// 전자레인지(R-46): 곧장 다가와 코앞에서 멈추고, 고리로 예고("띵" 하기 전)한 뒤 그 자리에서 터진다.
+    /// 예고 동안 멈춰 있으므로 고리 밖으로 달아나거나 그 전에 부수면 된다. 다른 적이 고리 안에 있으면 같이 부서진다.
+    /// </summary>
+    public sealed class KamikazeBehavior : IEnemyBehavior
+    {
+        private const int Approach = 0;
+        private const int Ticking = 1;
+
+        private readonly float _triggerDistance;
+        private readonly float _fuseSeconds;
+        private readonly float _blastRadius;
+        private readonly float _playerDamage;
+        private readonly float _enemyDamage;
+
+        public KamikazeBehavior(
+            float triggerDistance = 1.6f,
+            float fuseSeconds = 1f,
+            float blastRadius = 2.2f,
+            float playerDamage = 22f,
+            float enemyDamage = 40f)
+        {
+            _triggerDistance = triggerDistance;
+            _fuseSeconds = Math.Max(0.01f, fuseSeconds);
+            _blastRadius = blastRadius;
+            _playerDamage = playerDamage;
+            _enemyDamage = enemyDamage;
+        }
+
+        public void Begin(Enemy enemy, IEnemyContext context)
+        {
+        }
+
+        public Vec2 Update(Enemy enemy, IEnemyContext context, float deltaTime)
+        {
+            Vec2 toward = EnemySteering.Toward(enemy, context, out float distance);
+            if (enemy.Phase == Ticking)
+            {
+                enemy.PhaseTimer -= deltaTime;
+                enemy.SetTelegraph(TelegraphKind.Ring, 1f - enemy.PhaseTimer / _fuseSeconds, _blastRadius);
+                if (enemy.PhaseTimer <= 0f)
+                {
+                    enemy.ClearTelegraph();
+                    context.SelfDestruct(enemy, _blastRadius, _playerDamage, _enemyDamage);
+                }
+
+                return Vec2.Zero;
+            }
+
+            if (distance <= _triggerDistance)
+            {
+                enemy.Phase = Ticking;
+                enemy.PhaseTimer = _fuseSeconds;
+                enemy.SetTelegraph(TelegraphKind.Ring, 0f, _blastRadius);
+                return Vec2.Zero;
+            }
+
+            return toward * enemy.Definition.MoveSpeed;
+        }
+    }
+
+    /// <summary>
+    /// 무선 충전기(R-47): 거리를 두고 옆걸음질하다가, 멈춰서 고리로 예고한 뒤 둘레의 다른 적을 고친다(보스는 빼고).
+    /// 무리 가운데 숨어 있으면 무리가 잘 안 줄어서 먼저 노릴 까닭이 생긴다.
+    /// </summary>
+    public sealed class HealerBehavior : IEnemyBehavior
+    {
+        private readonly float _preferredDistance;
+        private readonly float _interval;
+        private readonly float _windUp;
+        private readonly float _radius;
+        private readonly float _fraction;
+
+        public HealerBehavior(
+            float preferredDistance = 6.5f,
+            float intervalSeconds = 3.5f,
+            float windUpSeconds = 0.6f,
+            float radius = 4f,
+            float healFraction = 0.25f)
+        {
+            _preferredDistance = preferredDistance;
+            _interval = intervalSeconds;
+            _windUp = Math.Max(0.01f, windUpSeconds);
+            _radius = radius;
+            _fraction = healFraction;
+        }
+
+        public void Begin(Enemy enemy, IEnemyContext context)
+        {
+            enemy.AttackTimer = context.Random.Range(0.5f, Math.Max(0.5f, _interval));
+            enemy.Wobble = enemy.Id % 2 == 0 ? 1f : -1f;
+        }
+
+        public Vec2 Update(Enemy enemy, IEnemyContext context, float deltaTime)
+        {
+            if (enemy.Phase == 1)
+            {
+                enemy.PhaseTimer -= deltaTime;
+                enemy.SetTelegraph(TelegraphKind.Ring, 1f - enemy.PhaseTimer / _windUp, _radius);
+                if (enemy.PhaseTimer <= 0f)
+                {
+                    context.HealAllies(enemy, _radius, _fraction);
+                    enemy.Phase = 0;
+                    enemy.AttackTimer = _interval;
+                    enemy.ClearTelegraph();
+                }
+
+                return Vec2.Zero;
+            }
+
+            enemy.AttackTimer -= deltaTime;
+            if (enemy.AttackTimer <= 0f)
+            {
+                enemy.Phase = 1;
+                enemy.PhaseTimer = _windUp;
+                return Vec2.Zero;
+            }
+
+            Vec2 toward = EnemySteering.Toward(enemy, context, out float distance);
+            return EnemySteering.KeepDistance(toward, distance, _preferredDistance, 1.5f, enemy.Definition.MoveSpeed, enemy.Wobble);
+        }
+    }
+
+    /// <summary>
+    /// 다리미(R-48): 다가오면서 지나간 자리에 뜨거운 자국(바닥 위험 지대)을 남긴다. 가까워지면 멈춰서 김을 뿜으며(선 예고)
+    /// 한 방향으로 미끄러지듯 내달린다. 내달리는 동안에는 자국을 촘촘히 남긴다. 자국은 몇 초 뒤 식는다.
+    /// </summary>
+    public sealed class TrailBehavior : IEnemyBehavior
+    {
+        private const int Approach = 0;
+        private const int WindUp = 1;
+        private const int Glide = 2;
+        private const int Rest = 3;
+
+        private readonly float _spacing;
+        private readonly float _hazardRadius;
+        private readonly float _hazardSeconds;
+        private readonly float _hazardDamage;
+        private readonly float _triggerDistance;
+        private readonly float _windUp;
+        private readonly float _glideSpeedMultiplier;
+        private readonly float _glideSeconds;
+        private readonly float _restSeconds;
+        private readonly float _cooldown;
+
+        public TrailBehavior(
+            float spacing = 0.6f,
+            float hazardRadius = 0.45f,
+            float hazardSeconds = 3f,
+            float hazardDamage = 6f,
+            float triggerDistance = 5f,
+            float windUpSeconds = 0.6f,
+            float glideSpeedMultiplier = 3.5f,
+            float glideSeconds = 0.7f,
+            float restSeconds = 0.6f,
+            float cooldownSeconds = 3f)
+        {
+            _spacing = Math.Max(0.05f, spacing);
+            _hazardRadius = hazardRadius;
+            _hazardSeconds = hazardSeconds;
+            _hazardDamage = hazardDamage;
+            _triggerDistance = triggerDistance;
+            _windUp = Math.Max(0.01f, windUpSeconds);
+            _glideSpeedMultiplier = glideSpeedMultiplier;
+            _glideSeconds = glideSeconds;
+            _restSeconds = restSeconds;
+            _cooldown = cooldownSeconds;
+        }
+
+        public void Begin(Enemy enemy, IEnemyContext context) => enemy.AttackTimer = context.Random.Range(1f, Math.Max(1f, _cooldown));
+
+        public Vec2 Update(Enemy enemy, IEnemyContext context, float deltaTime)
+        {
+            Vec2 toward = EnemySteering.Toward(enemy, context, out float distance);
+            float speed = enemy.Definition.MoveSpeed;
+            Vec2 velocity;
+
+            switch (enemy.Phase)
+            {
+                case WindUp:
+                    enemy.PhaseTimer -= deltaTime;
+                    if (enemy.PhaseTimer > _windUp * 0.3f) enemy.Heading = toward;
+                    enemy.SetTelegraph(TelegraphKind.Line, 1f - enemy.PhaseTimer / _windUp, speed * _glideSpeedMultiplier * _glideSeconds);
+                    if (enemy.PhaseTimer <= 0f)
+                    {
+                        enemy.Phase = Glide;
+                        enemy.PhaseTimer = _glideSeconds;
+                        enemy.ClearTelegraph();
+                    }
+
+                    return Vec2.Zero;
+
+                case Glide:
+                    enemy.PhaseTimer -= deltaTime;
+                    if (enemy.PhaseTimer <= 0f)
+                    {
+                        enemy.Phase = Rest;
+                        enemy.PhaseTimer = _restSeconds;
+                    }
+
+                    velocity = enemy.Heading * (speed * _glideSpeedMultiplier);
+                    break;
+
+                case Rest:
+                    enemy.PhaseTimer -= deltaTime;
+                    if (enemy.PhaseTimer <= 0f)
+                    {
+                        enemy.Phase = Approach;
+                        enemy.AttackTimer = _cooldown;
+                    }
+
+                    return Vec2.Zero;
+
+                default:
+                    enemy.AttackTimer -= deltaTime;
+                    if (enemy.AttackTimer <= 0f && distance <= _triggerDistance)
+                    {
+                        enemy.Phase = WindUp;
+                        enemy.PhaseTimer = _windUp;
+                        enemy.Heading = toward;
+                        return Vec2.Zero;
+                    }
+
+                    velocity = toward * speed;
+                    break;
+            }
+
+            // 움직인 거리를 모아 간격마다 자국 하나. 둔화·벽은 세지 않는 어림이라 조금 촘촘해질 수 있다.
+            enemy.SecondaryTimer += velocity.Magnitude * deltaTime;
+            if (enemy.SecondaryTimer >= _spacing)
+            {
+                enemy.SecondaryTimer -= _spacing;
+                context.LeaveHazard(enemy.Position, _hazardRadius, _hazardSeconds, _hazardDamage);
+            }
+
+            return velocity;
+        }
+    }
+
+    /// <summary>
+    /// 세탁기: 느리게 거리를 맞추다가 고리로 예고하고 몸을 돌리며 탈수하듯 탄을 나선으로 뿜는다(팔 여럿이 함께 돈다).
+    /// 탄이 느려서 사이로 빠져나갈 수 있다. 뿜는 동안에는 움직이지 않는다.
+    /// </summary>
+    public sealed class SpinnerBehavior : IEnemyBehavior
+    {
+        private const int Move = 0;
+        private const int WindUp = 1;
+        private const int Spin = 2;
+
+        private readonly float _preferredDistance;
+        private readonly float _interval;
+        private readonly float _windUp;
+        private readonly float _spinSeconds;
+        private readonly float _shotEvery;
+        private readonly float _turnPerShot;
+        private readonly int _arms;
+        private readonly float _shotSpeed;
+        private readonly float _shotDamage;
+        private readonly float _shotRadius;
+
+        public SpinnerBehavior(
+            float preferredDistance = 5f,
+            float intervalSeconds = 5f,
+            float windUpSeconds = 0.8f,
+            float spinSeconds = 2.4f,
+            float shotEverySeconds = 0.12f,
+            float turnDegreesPerShot = 23f,
+            int arms = 2,
+            float shotSpeed = 3.8f,
+            float shotDamage = 6f,
+            float shotRadius = 0.2f)
+        {
+            _preferredDistance = preferredDistance;
+            _interval = intervalSeconds;
+            _windUp = Math.Max(0.01f, windUpSeconds);
+            _spinSeconds = spinSeconds;
+            _shotEvery = Math.Max(0.02f, shotEverySeconds);
+            _turnPerShot = turnDegreesPerShot;
+            _arms = Math.Max(1, arms);
+            _shotSpeed = shotSpeed;
+            _shotDamage = shotDamage;
+            _shotRadius = shotRadius;
+        }
+
+        public void Begin(Enemy enemy, IEnemyContext context)
+        {
+            enemy.AttackTimer = context.Random.Range(1f, Math.Max(1f, _interval));
+            enemy.Wobble = context.Random.Range(0f, 360f);
+        }
+
+        public Vec2 Update(Enemy enemy, IEnemyContext context, float deltaTime)
+        {
+            Vec2 toward = EnemySteering.Toward(enemy, context, out float distance);
+
+            switch (enemy.Phase)
+            {
+                case WindUp:
+                    enemy.PhaseTimer -= deltaTime;
+                    enemy.SetTelegraph(TelegraphKind.Ring, 1f - enemy.PhaseTimer / _windUp, enemy.Radius + 1f);
+                    if (enemy.PhaseTimer <= 0f)
+                    {
+                        enemy.ClearTelegraph();
+                        enemy.Phase = Spin;
+                        enemy.PhaseTimer = _spinSeconds;
+                        enemy.SecondaryTimer = 0f;
+                        enemy.Wobble = toward.AngleDegrees;
+                    }
+
+                    return Vec2.Zero;
+
+                case Spin:
+                    enemy.PhaseTimer -= deltaTime;
+                    enemy.SecondaryTimer -= deltaTime;
+                    while (enemy.SecondaryTimer <= 0f)
+                    {
+                        enemy.SecondaryTimer += _shotEvery;
+                        EnemySteering.FireRing(enemy, context, _arms, enemy.Wobble, _shotSpeed, _shotDamage, _shotRadius);
+                        enemy.Wobble += _turnPerShot;
+                        if (enemy.Wobble >= 360f) enemy.Wobble -= 360f;
+                    }
+
+                    if (enemy.PhaseTimer <= 0f)
+                    {
+                        enemy.Phase = Move;
+                        enemy.AttackTimer = _interval;
+                    }
+
+                    return Vec2.Zero;
+
+                default:
+                    enemy.AttackTimer -= deltaTime;
+                    if (enemy.AttackTimer <= 0f && distance <= _preferredDistance + 4f)
+                    {
+                        enemy.Phase = WindUp;
+                        enemy.PhaseTimer = _windUp;
+                        return Vec2.Zero;
+                    }
+
+                    return EnemySteering.KeepDistance(toward, distance, _preferredDistance, 1f, enemy.Definition.MoveSpeed, 1f);
+            }
         }
     }
 }
