@@ -7,7 +7,7 @@ using TapedLoaded.Domain.Parts;
 
 namespace TapedLoaded.Tests
 {
-    /// <summary>R-35 총 이름: 가장 많이 붙은 꼬리표를 따라 바뀐다.</summary>
+    /// <summary>R-35 총 이름: 가장 많이 붙은 태그를 따라 바뀐다.</summary>
     public sealed class GunNamingTests
     {
         private readonly GunRules _rules = new GunRules();
@@ -19,13 +19,13 @@ namespace TapedLoaded.Tests
             Assert.AreEqual("노란 고물총", GunNamer.NameOf(gun));
 
             gun.Attach(Instance("fire", 1, PartTag.Fire));
-            Assert.AreEqual("노란 화염총", GunNamer.NameOf(gun), "부품 하나면 그 꼬리표");
+            Assert.AreEqual("노란 화염총", GunNamer.NameOf(gun), "부품 하나면 그 태그");
 
             gun.Attach(Instance("pierce_a", 2, PartTag.Pierce));
             Assert.AreEqual("노란 화염총", GunNamer.NameOf(gun), "같은 수면 먼저 붙인 쪽");
 
             gun.Attach(Instance("pierce_b", 3, PartTag.Pierce, PartTag.Velocity));
-            Assert.AreEqual("노란 관통총", GunNamer.NameOf(gun), "더 많이 붙은 꼬리표가 이긴다");
+            Assert.AreEqual("노란 관통총", GunNamer.NameOf(gun), "더 많이 붙은 태그가 이긴다");
         }
 
         [Test]

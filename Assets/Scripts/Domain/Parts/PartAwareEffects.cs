@@ -5,7 +5,7 @@ using TapedLoaded.Domain.Stats;
 namespace TapedLoaded.Domain.Parts
 {
     /// <summary>
-    /// 같은 총에 붙은 다른 부품을 볼 수 있는 빌드 통로(R-33). 부품 수나 꼬리표를 세는 효과가 쓴다.
+    /// 같은 총에 붙은 다른 부품을 볼 수 있는 빌드 통로(R-33). 부품 수나 태그를 세는 효과가 쓴다.
     /// "다른"은 지금 효과를 적용하는 부품 자신을 뺀다는 뜻이다.
     /// 효과 패키지(Effects)는 부품을 모르므로 이 확장은 부품 패키지에 둔다. 의존은 그대로 Parts → Effects 한 방향이다.
     /// </summary>
@@ -14,7 +14,7 @@ namespace TapedLoaded.Domain.Parts
         /// <summary>이 총에 붙은 다른 부품 수.</summary>
         int OtherPartCount { get; }
 
-        /// <summary>이 총에 붙은 다른 부품 가운데 꼬리표가 있는 부품 수.</summary>
+        /// <summary>이 총에 붙은 다른 부품 가운데 태그가 있는 부품 수.</summary>
         int CountOtherTag(PartTag tag);
 
         /// <summary>
@@ -25,7 +25,7 @@ namespace TapedLoaded.Domain.Parts
     }
 
     /// <summary>
-    /// 이 총에 붙은 다른 부품 가운데 특정 꼬리표 부품 하나마다 스탯을 바꾼다(R-33). 자기 자신은 세지 않는다.
+    /// 이 총에 붙은 다른 부품 가운데 특정 태그 부품 하나마다 스탯을 바꾼다(R-33). 자기 자신은 세지 않는다.
     /// 예) 멀티탭: 다른 전기 부품 하나마다 피해 +14%. 건전지·구리선과 붙이면 +28%.
     /// 부품을 모르는 통로에 적용하면 아무것도 하지 않는다.
     /// </summary>
@@ -42,7 +42,7 @@ namespace TapedLoaded.Domain.Parts
         /// <summary>부품 하나당 수정치.</summary>
         public StatModifier PerPart { get; }
 
-        /// <summary>꼬리표 부품이 n개일 때의 수정치.</summary>
+        /// <summary>태그 부품이 n개일 때의 수정치.</summary>
         public StatModifier For(int count, float scale = 1f) => PerPart.Scaled(scale * count);
 
         public void ApplyTo(IBuildSink sink, float scale)
@@ -56,7 +56,7 @@ namespace TapedLoaded.Domain.Parts
             PerTagStatEffect end = EffectRange.Expect<PerTagStatEffect>(other);
             if (end.Tag != Tag || !PerPart.SameTarget(end.PerPart))
             {
-                throw new ArgumentException($"꼬리표나 스탯이 다르면 범위를 만들 수 없습니다: {Tag} {PerPart}, {end.Tag} {end.PerPart}", nameof(other));
+                throw new ArgumentException($"태그나 스탯이 다르면 범위를 만들 수 없습니다: {Tag} {PerPart}, {end.Tag} {end.PerPart}", nameof(other));
             }
 
             return new PerTagStatEffect(Tag, PerPart.LerpTo(end.PerPart, t));

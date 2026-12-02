@@ -17,7 +17,7 @@ namespace TapedLoaded.Content
     /// 무게는 가장 가벼운 부품도 0.5다. 가벼운 부품을 잔뜩 붙여도 공짜면 한 총에 몰빵하는 게 정답이 되기 때문이다.
     /// 적재 5인 총에는 평균적인 부품(무게 1.3쯤)이 4개쯤 편하게 들어간다.
     /// 숫자만 올리는 부품 말고도 총의 리듬이나 조건을 바꾸는 부품이 있다: 뜨거울수록 세지거나(숯), 과열을 무기로 바꾸거나(압력솥 추),
-    /// 몇 발마다 큰 탄을 쏘거나(태엽), 벽에 튕기거나(타이어), 부품이 적을 때만 켜지거나(고무 패킹), 같은 꼬리표를 모을수록 세진다(멀티탭).
+    /// 몇 발마다 큰 탄을 쏘거나(태엽), 벽에 튕기거나(타이어), 부품이 적을 때만 켜지거나(고무 패킹), 같은 태그를 모을수록 세진다(멀티탭).
     /// 공격 방식을 통째로 바꾸는 부품도 있다(가스 토치: 화염 방사, R-39).
     /// 방 루트 테이블이 부품을 이름으로 참조할 수 있게 속성으로 꺼내 둔다.
     /// </summary>
@@ -522,7 +522,7 @@ namespace TapedLoaded.Content
 
         // ───────── 같은 총의 부품을 보는 효과(R-33) ─────────
 
-        /// <summary>같은 총의 다른 꼬리표 부품 하나마다 보이는 칸 수만큼(R-42).</summary>
+        /// <summary>같은 총의 다른 태그 부품 하나마다 보이는 칸 수만큼(R-42).</summary>
         private static EffectRange PerOtherTag(PartTag tag, GunStat stat, int min, int max) =>
             Between(new PerTagStatEffect(tag, PointsOf(stat, min)), new PerTagStatEffect(tag, PointsOf(stat, max)));
 

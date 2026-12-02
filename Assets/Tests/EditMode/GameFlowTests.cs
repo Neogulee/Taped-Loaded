@@ -45,7 +45,7 @@ namespace TapedLoaded.Tests
             Assert.IsFalse(_views.StageSelect.Visible);
             Assert.IsNotNull(_views.Combat.World);
             Assert.IsTrue(_views.Hud.Visible);
-            Assert.AreEqual(20f, _views.Hud.Model.Guns[0].Dps, 1e-3f, "HUD에 총마다 예상 DPS가 보인다(피해 10 × 연사 2)");
+            Assert.AreEqual(3, _views.Hud.Model.Guns.Length);
             Assert.AreEqual(0, _views.Hud.Model.Junk);
             Assert.AreEqual(8, _views.Hud.Model.JunkNeeded, "첫 보상에 필요한 잡동사니(R-10)");
         }

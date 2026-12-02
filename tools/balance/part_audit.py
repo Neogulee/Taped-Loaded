@@ -123,7 +123,7 @@ class Part:
         for a in re.findall(r"Knockback\(([\d.]+f)\)", text):
             self.notes.append(f"밀치기 {num(a):g}칸")
         if "PerOtherTag" in text:
-            self.notes.append("다른 같은 꼬리표마다(조건)")
+            self.notes.append("다른 같은 태그마다(조건)")
         if "IfOthersAtMost" in text:
             self.notes.append("다른 부품 적을 때만(조건)")
         if "Flamethrower" in text:
@@ -169,7 +169,7 @@ def main():
 
     heat = BASE["HeatPerShot"] * BASE["FireRate"]
     print(f"부품 {len(rows)}종, 시작 총(피해 {BASE['Damage']:g}, 공속 {BASE['FireRate'] * 10:g}, 발당 열기 {BASE['HeatPerShot']:g} → 초당 {heat:g}, 식힘 {BASE['CoolingRate']:g}) 기준.\n")
-    print("| 부품 | 희귀도 | 꼬리표 | 무게 | 값(상점) | DPS 배율 | 초당 열 | 식힘 | 뜨거운 총 25초 → | 계산에 안 든 것 |")
+    print("| 부품 | 희귀도 | 태그 | 무게 | 값(상점) | DPS 배율 | 초당 열 | 식힘 | 뜨거운 총 25초 → | 계산에 안 든 것 |")
     print("|---|---|---|---|---|---|---|---|---|---|")
     for r in rows:
         hot = "과열 없음" if r["hot"] == float("inf") else f"{r['hot']:.0f}초"

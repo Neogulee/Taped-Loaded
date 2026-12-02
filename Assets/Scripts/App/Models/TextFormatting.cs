@@ -142,8 +142,8 @@ namespace TapedLoaded.App.Models
         }
 
         /// <summary>
-        /// 방식 부품이 켜진 총의 이름 뒷부분(R-35, R-39). 방식은 꼬리표보다 앞선다. 예) 화염 방사 → "화염방사기".
-        /// 보통 탄이면 null(꼬리표로 짓는다).
+        /// 방식 부품이 켜진 총의 이름 뒷부분(R-35, R-39). 방식은 태그보다 앞선다. 예) 화염 방사 → "화염방사기".
+        /// 보통 탄이면 null(태그로 짓는다).
         /// </summary>
         public static string FireModeGunNoun(FireMode mode)
         {
@@ -154,7 +154,7 @@ namespace TapedLoaded.App.Models
             }
         }
 
-        /// <summary>그 꼬리표가 가장 많이 붙은 총의 이름 뒷부분(R-35). 예) 분열 → "산탄총"</summary>
+        /// <summary>그 태그가 가장 많이 붙은 총의 이름 뒷부분(R-35). 예) 분열 → "산탄총"</summary>
         public static string GunNoun(PartTag tag)
         {
             switch (tag)
@@ -478,7 +478,7 @@ namespace TapedLoaded.App.Models
     }
 
     /// <summary>
-    /// 총 빌드를 카드와 미리보기 문구로 바꾼다. 결정에 필요한 숫자(DPS, 과열까지 시간, 적재)를 먼저 보여 준다.
+    /// 총 빌드를 카드와 미리보기 문구로 바꾼다. 카드(총 정보)는 기초 능력치 전부와 기본값에서 달라진 특수 수치를, 미리보기는 바뀌는 것만 보여 준다(R-49).
     /// 적중 효과 이름은 종류별로 등록한다. 새 적중 효과를 만들면 <see cref="RegisterTrigger{TTrigger}"/>로 이름만 더한다.
     /// </summary>
     public sealed class GunTextFormatter
@@ -520,14 +520,13 @@ namespace TapedLoaded.App.Models
             GunBuild build = gun.Build;
             GunStats stats = build.Stats;
 
-            var lines = new List<string>
-            {
-                $"피해 {TextUtil.Stat(GunStat.Damage, stats.Damage)} × {stats.ProjectileCount}발 · 공속 {TextUtil.Stat(GunStat.FireRate, stats.FireRate)}",
-                RangeLine(stats),
-                ProjectileLine(stats),
-            };
-
+            // R-49: 기초 능력치는 BasicStats로 늘 다, 특수 수치는 기본값에서 달라진 것만 이 목록에.
+            var lines = new List<string>();
             if (build.FireMode != FireMode.Bullet) lines.Add("공격 방식: " + UiText.FireModeName(build.FireMode));
+            if (stats.Pierce > 0) lines.Add($"관통 {stats.Pierce}");
+            if (stats.Bounce > 0) lines.Add($"튕김 {stats.Bounce}");
+            if (stats.WallBounce > 0) lines.Add($"벽 튕김 {stats.WallBounce}");
+            if (stats.Homing >= 0.5f) lines.Add($"유도 {TextUtil.Num(stats.Homing, "0")}°/초");
 
             if (stats.CritChance > 0f)
             {
@@ -535,6 +534,9 @@ namespace TapedLoaded.App.Models
             }
 
             AddBoostLines(build, lines);
+
+            // R-41: 온도 조절기처럼 과열을 일찍 풀어 주는 부품.
+            if (stats.OverheatRecover > 0f) lines.Add($"과열이 열 {TextUtil.Percent(_parts.Rules.OverheatRecoverRatioFor(stats))}까지 식으면 풀림");
 
             string triggers = DescribeTriggers(build.HitTriggers);
             if (triggers.Length > 0) lines.Add("적중 효과: " + triggers);
@@ -558,8 +560,9 @@ namespace TapedLoaded.App.Models
                 Index = index,
                 Name = GunNamer.NameOf(gun),
                 ColorHex = gun.Definition.ColorHex,
-                DpsText = "DPS " + TextUtil.Num(build.EstimatedDps, "0"),
-                StatLines = lines.ToArray(),
+                SummaryText = $"피해 {TextUtil.Stat(GunStat.Damage, stats.Damage)} × {stats.ProjectileCount}발 · 공속 {TextUtil.Stat(GunStat.FireRate, stats.FireRate)}",
+                BasicStats = BasicStats(stats, stats),
+                SpecialLines = lines.ToArray(),
                 HeatText = HeatLine(build),
                 HeatWarning = Overheats(build),
                 LoadText = LoadLine(build),
@@ -571,7 +574,8 @@ namespace TapedLoaded.App.Models
 
         /// <summary>
         /// 부품을 이 총에 붙이면 어떻게 되는지(붙이기 전 → 후). 총은 바뀌지 않는다.
-        /// DPS에 안 잡히는 변화(새 적중 효과, 치명타, 관통, 튕김, 유도, 사거리, 탄속, 탄 크기)는 따로 적는다.
+        /// 바뀌는 기초 능력치와 바뀌는 특수 수치를 따로, 그리고 열·적재를 보여 준다(R-49). 안 바뀌는 능력치는 총 정보에서 본다.
+        /// 예상 DPS는 보이지 않는다. 한 마리 기준 DPS는 관통·연쇄·튕김 같은 가치를 못 세서 틀린 숫자가 고민을 대신했다.
         /// </summary>
         public GunPreviewViewModel CreatePreview(Gun gun, int index, PartInstance part)
         {
@@ -580,20 +584,6 @@ namespace TapedLoaded.App.Models
 
             GunBuild before = gun.Build;
             GunBuild after = gun.PreviewWith(part);
-
-            float dpsBefore = before.EstimatedDps;
-            float dpsAfter = after.EstimatedDps;
-            string dps = $"DPS {TextUtil.Num(dpsBefore, "0")} → {TextUtil.Num(dpsAfter, "0")}";
-            int trend = 0;
-            if (dpsBefore > 0.01f)
-            {
-                float change = dpsAfter / dpsBefore - 1f;
-                if (Math.Abs(change) >= 0.005f)
-                {
-                    dps += $" ({TextUtil.Signed(change * 100f, "0")}%)";
-                    trend = change > 0f ? 1 : -1;
-                }
-            }
 
             string load = $"적재 {TextUtil.Num(before.TotalWeight, "0.0")} → {TextUtil.Num(after.TotalWeight, "0.0")} / {TextUtil.Num(after.WeightCapacity, "0.0")}";
             if (after.IsOverloaded) load += " · 과적! " + OverloadText(after);
@@ -607,23 +597,14 @@ namespace TapedLoaded.App.Models
                 GunName = name,
                 NewName = renamed != name ? renamed : string.Empty,
                 ColorHex = gun.Definition.ColorHex,
-                DpsText = dps,
-                DpsTrend = trend,
+                BasicChanges = Array.FindAll(BasicStats(before.Stats, after.Stats), line => line.Changed),
+                SpecialChanges = SpecialChanges(gun, part, before, after),
                 HeatText = heat,
                 HeatTrend = heatTrend,
                 HeatWarning = Overheats(after),
                 LoadText = load,
                 Overloaded = after.IsOverloaded,
-                ExtraText = DescribeExtras(gun, part, before, after),
             };
-        }
-
-        /// <summary>"사거리 10 · 관통 1 · 튕김 0", 벽 튕김이 있으면 "· 벽 튕김 2"까지(R-32).</summary>
-        private static string RangeLine(GunStats stats)
-        {
-            string line = $"사거리 {TextUtil.Stat(GunStat.Range, stats.Range)} · 관통 {stats.Pierce} · 튕김 {stats.Bounce}";
-            if (stats.WallBounce > 0) line += $" · 벽 튕김 {stats.WallBounce}";
-            return line;
         }
 
         /// <summary>
@@ -657,7 +638,7 @@ namespace TapedLoaded.App.Models
         }
 
         /// <summary>
-        /// 같은 총의 부품을 보는 효과(R-33)가 지금 어떤지. 꼬리표 효과는 센 수와 결과를, 부품 수 조건은 꺼졌을 때만 적는다.
+        /// 같은 총의 부품을 보는 효과(R-33)가 지금 어떤지. 태그 효과는 센 수와 결과를, 부품 수 조건은 꺼졌을 때만 적는다.
         /// </summary>
         private static void AddConditionLines(Gun gun, List<string> lines)
         {
@@ -695,7 +676,7 @@ namespace TapedLoaded.App.Models
             }
         }
 
-        /// <summary>그 부품을 뺀 나머지 가운데 꼬리표가 있는 부품 수(R-33).</summary>
+        /// <summary>그 부품을 뺀 나머지 가운데 태그가 있는 부품 수(R-33).</summary>
         private static int CountOtherTag(IReadOnlyList<PartInstance> parts, PartInstance self, PartTag tag)
         {
             int count = 0;
@@ -705,14 +686,6 @@ namespace TapedLoaded.App.Models
             }
 
             return count;
-        }
-
-        /// <summary>"탄속 24 · 탄 크기 0.16", 유도가 있으면 "· 유도 90°/초"까지.</summary>
-        private static string ProjectileLine(GunStats stats)
-        {
-            string line = $"탄속 {TextUtil.Stat(GunStat.ProjectileSpeed, stats.ProjectileSpeed)} · 탄 크기 {TextUtil.Stat(GunStat.ProjectileRadius, stats.ProjectileRadius)}";
-            if (stats.Homing >= 0.5f) line += $" · 유도 {TextUtil.Num(stats.Homing, "0")}°/초";
-            return line;
         }
 
         /// <summary>"폭발 · 화상 ×2". 붙인 순서대로, 같은 효과는 묶어서 센다.</summary>
@@ -742,102 +715,117 @@ namespace TapedLoaded.App.Models
             return string.Join(" · ", parts);
         }
 
-        /// <summary>
-        /// DPS·열·적재 말고 바뀌는 것. 부품 하나는 3줄까지라(R-24) 보통 세 개를 넘지 않는다. 넘으면 앞의 셋만 보인다.
-        /// 부작용(탄속·탄 크기 감소 등)도 여기서 보여야 미리보기에 안 보이는 손해가 없다(R-25).
-        /// 부품 수 조건(R-33)이 꺼지는 건 DPS가 왜 떨어지는지 알려 줘야 해서 맨 앞에 둔다.
-        /// </summary>
-        private string DescribeExtras(Gun gun, PartInstance part, GunBuild before, GunBuild after)
+        /// <summary>기초 능력치 여섯, 피해·탄 수·공속·사거리·탄속·탄 크기 순서. 보이는 정수가 같으면 안 바뀐 것으로 본다.</summary>
+        private static GunStatLineViewModel[] BasicStats(GunStats a, GunStats b) => new[]
         {
-            var notes = new List<string>(4);
-            AddSwitchOffNotes(gun, part, notes);
+            StatLine("피해", GunStat.Damage, a.Damage, b.Damage),
+            CountLine("탄 수", a.ProjectileCount, b.ProjectileCount),
+            StatLine("공속", GunStat.FireRate, a.FireRate, b.FireRate),
+            StatLine("사거리", GunStat.Range, a.Range, b.Range),
+            StatLine("탄속", GunStat.ProjectileSpeed, a.ProjectileSpeed, b.ProjectileSpeed),
+            StatLine("탄 크기", GunStat.ProjectileRadius, a.ProjectileRadius, b.ProjectileRadius),
+        };
 
-            // R-39: 방식이 바뀌는 건 숫자보다 먼저 알려 준다. 이미 방식이 있는 총에서는 새 방식 부품이 켜지지 않는다.
+        private static GunStatLineViewModel StatLine(string label, GunStat stat, float before, float after)
+        {
+            string from = TextUtil.Stat(stat, before);
+            string to = TextUtil.Stat(stat, after);
+            return Line(label, from, to, from == to ? 0 : after > before ? 1 : -1);
+        }
+
+        private static GunStatLineViewModel CountLine(string label, int before, int after) =>
+            Line(label, before.ToString(), after.ToString(), Math.Sign(after - before));
+
+        private static GunStatLineViewModel Line(string label, string before, string after, int trend, string note = "") =>
+            new GunStatLineViewModel { Label = label, Before = before, After = after, Trend = trend, Note = note };
+
+        /// <summary>
+        /// 바뀌는 특수 수치만. 부품 하나는 3줄까지라(R-24) 보통 세 개를 넘지 않는다. 넘으면 앞의 셋만 보인다.
+        /// 부품 수 조건(R-33)이 꺼지는 것과 공격 방식(R-39)은 숫자보다 먼저 알아야 해서 맨 앞에 둔다.
+        /// 강해지는 탄이 이 총에서는 안 붙으면 까닭을 흐리게 붙인다("과열 안 돼서 0").
+        /// </summary>
+        private GunStatLineViewModel[] SpecialChanges(Gun gun, PartInstance part, GunBuild before, GunBuild after)
+        {
+            var lines = new List<GunStatLineViewModel>(4);
+            AddSwitchOffLines(gun, part, lines);
+
+            // R-39: 이미 방식이 있는 총에서는 새 방식 부품이 켜지지 않는다.
             if (FireModeEffect.Of(part) != null && before.FireMode != FireMode.Bullet)
             {
-                notes.Add($"{part.DisplayName} 안 켜짐 (이미 {UiText.FireModeName(before.FireMode)})");
+                lines.Add(Line(part.DisplayName, string.Empty, "안 켜짐", -1, $"(이미 {UiText.FireModeName(before.FireMode)})"));
             }
             else if (after.FireMode != before.FireMode)
             {
-                notes.Add("→ " + UiText.FireModeName(after.FireMode));
+                lines.Add(Line("공격 방식", UiText.FireModeName(before.FireMode), UiText.FireModeName(after.FireMode), 0));
             }
 
             // 미리보기는 새 부품을 맨 뒤에 붙여 계산하므로(Gun.PreviewWith) 늘어난 적중 효과는 목록 끝에 있다.
             for (int i = before.HitTriggers.Count; i < after.HitTriggers.Count; i++)
             {
-                notes.Add("+" + TriggerName(after.HitTriggers[i]));
+                lines.Add(Line(TriggerName(after.HitTriggers[i]), string.Empty, "추가", 1));
             }
 
             GunStats a = before.Stats;
             GunStats b = after.Stats;
-            // 열에 따른 강화는 DPS가 그대로일 수 있다. 그때는 이유를 붙여서 "왜 0%지?"가 없게 한다.
             if (Changed(a.HeatDamageBonus, b.HeatDamageBonus, 0.0001f))
             {
-                string note = $"열 가득 피해 +{TextUtil.Percent(a.HeatDamageBonus)} → +{TextUtil.Percent(b.HeatDamageBonus)}";
-                if (b.HeatDamageBonus > 0f && after.ShotBoosts.Heat <= BoostShownAbove) note += " (식은 총이라 0)";
-                notes.Add(note);
+                string note = b.HeatDamageBonus > 0f && after.ShotBoosts.Heat <= BoostShownAbove ? "(식은 총이라 0)" : string.Empty;
+                lines.Add(Line("열 가득 피해", "+" + TextUtil.Percent(a.HeatDamageBonus), "+" + TextUtil.Percent(b.HeatDamageBonus), Trend(a.HeatDamageBonus, b.HeatDamageBonus), note));
             }
 
             if (Changed(a.OverheatBurstBonus, b.OverheatBurstBonus, 0.0001f))
             {
-                string note = $"과열 뒤 탄 +{TextUtil.Percent(a.OverheatBurstBonus)} → +{TextUtil.Percent(b.OverheatBurstBonus)}";
-                if (b.OverheatBurstBonus > 0f && after.ShotBoosts.Burst <= BoostShownAbove) note += " (과열 안 돼서 0)";
-                notes.Add(note);
+                string note = b.OverheatBurstBonus > 0f && after.ShotBoosts.Burst <= BoostShownAbove ? "(과열 안 돼서 0)" : string.Empty;
+                lines.Add(Line("과열 뒤 탄", "+" + TextUtil.Percent(a.OverheatBurstBonus), "+" + TextUtil.Percent(b.OverheatBurstBonus), Trend(a.OverheatBurstBonus, b.OverheatBurstBonus), note));
             }
 
             if (Changed(a.BigShotBonus, b.BigShotBonus, 0.0001f))
             {
-                notes.Add($"큰 탄 +{TextUtil.Percent(a.BigShotBonus)} → +{TextUtil.Percent(b.BigShotBonus)}");
+                lines.Add(Line("큰 탄", "+" + TextUtil.Percent(a.BigShotBonus), "+" + TextUtil.Percent(b.BigShotBonus), Trend(a.BigShotBonus, b.BigShotBonus)));
             }
 
             if (Changed(a.OverheatRecover, b.OverheatRecover, 0.0001f))
             {
-                notes.Add($"과열 풀리는 열 {TextUtil.Percent(_parts.Rules.OverheatRecoverRatioFor(a))} → {TextUtil.Percent(_parts.Rules.OverheatRecoverRatioFor(b))}");
+                float from = _parts.Rules.OverheatRecoverRatioFor(a);
+                float to = _parts.Rules.OverheatRecoverRatioFor(b);
+                lines.Add(Line("과열 풀리는 열", TextUtil.Percent(from), TextUtil.Percent(to), Trend(from, to)));
             }
 
-            if (b.WallBounce != a.WallBounce) notes.Add($"벽 튕김 {a.WallBounce} → {b.WallBounce}");
-            if (Math.Abs(b.CritChance - a.CritChance) > 0.0001f) notes.Add($"치명 {TextUtil.Percent(a.CritChance)} → {TextUtil.Percent(b.CritChance)}");
-            if (Math.Abs(b.CritMultiplier - a.CritMultiplier) > 0.0001f)
+            if (Changed(a.CritChance, b.CritChance, 0.0001f)) lines.Add(Line("치명", TextUtil.Percent(a.CritChance), TextUtil.Percent(b.CritChance), Trend(a.CritChance, b.CritChance)));
+            if (Changed(a.CritMultiplier, b.CritMultiplier, 0.0001f))
             {
-                notes.Add($"치명 피해 {TextUtil.Num(a.CritMultiplier * 100f, "0")} → {TextUtil.Num(b.CritMultiplier * 100f, "0")}%");
+                lines.Add(Line("치명 피해", TextUtil.Percent(a.CritMultiplier), TextUtil.Percent(b.CritMultiplier), Trend(a.CritMultiplier, b.CritMultiplier)));
             }
 
-            if (b.Pierce != a.Pierce) notes.Add($"관통 {a.Pierce} → {b.Pierce}");
-            if (b.Bounce != a.Bounce) notes.Add($"튕김 {a.Bounce} → {b.Bounce}");
-            if (Changed(a.Homing, b.Homing, 0.5f)) notes.Add($"유도 {TextUtil.Num(a.Homing, "0")} → {TextUtil.Num(b.Homing, "0")}");
-            if (Changed(a.Range, b.Range, 0.05f)) notes.Add($"사거리 {TextUtil.Stat(GunStat.Range, a.Range)} → {TextUtil.Stat(GunStat.Range, b.Range)}");
-            if (Changed(a.ProjectileSpeed, b.ProjectileSpeed, 0.05f))
-            {
-                notes.Add($"탄속 {TextUtil.Stat(GunStat.ProjectileSpeed, a.ProjectileSpeed)} → {TextUtil.Stat(GunStat.ProjectileSpeed, b.ProjectileSpeed)}");
-            }
+            if (b.Pierce != a.Pierce) lines.Add(CountLine("관통", a.Pierce, b.Pierce));
+            if (b.Bounce != a.Bounce) lines.Add(CountLine("튕김", a.Bounce, b.Bounce));
+            if (b.WallBounce != a.WallBounce) lines.Add(CountLine("벽 튕김", a.WallBounce, b.WallBounce));
+            if (Changed(a.Homing, b.Homing, 0.5f)) lines.Add(Line("유도", TextUtil.Num(a.Homing, "0"), TextUtil.Num(b.Homing, "0"), Trend(a.Homing, b.Homing)));
 
-            if (Changed(a.ProjectileRadius, b.ProjectileRadius, 0.005f))
-            {
-                notes.Add($"탄 크기 {TextUtil.Stat(GunStat.ProjectileRadius, a.ProjectileRadius)} → {TextUtil.Stat(GunStat.ProjectileRadius, b.ProjectileRadius)}");
-            }
-
-            if (notes.Count > 3) notes.RemoveRange(3, notes.Count - 3);
-            return string.Join(" · ", notes);
+            if (lines.Count > 3) lines.RemoveRange(3, lines.Count - 3);
+            return lines.ToArray();
         }
 
         private static bool Changed(float before, float after, float epsilon) => Math.Abs(after - before) > epsilon;
+
+        private static int Trend(float before, float after) => after > before ? 1 : after < before ? -1 : 0;
 
         /// <summary>
         /// 부품을 하나 더 붙이면 꺼지는 부품 수 조건(R-33). 이미 붙은 부품이 꺼지면 "고무 패킹 꺼짐",
         /// 새 부품 자신이 처음부터 꺼진 채라면 "고무 패킹 안 켜짐 (다른 부품 3개)".
         /// 이미 붙은 부품에게는 다른 부품이 하나 늘고, 새 부품에게는 지금 붙은 부품이 모두 다른 부품이다.
         /// </summary>
-        private static void AddSwitchOffNotes(Gun gun, PartInstance part, List<string> notes)
+        private static void AddSwitchOffLines(Gun gun, PartInstance part, List<GunStatLineViewModel> lines)
         {
             int othersBefore = gun.Parts.Count - 1;
             for (int i = 0; i < gun.Parts.Count; i++)
             {
                 PartInstance attached = gun.Parts[i];
-                if (TurnsOff(attached, othersBefore, othersBefore + 1)) notes.Add($"{attached.DisplayName} 꺼짐");
+                if (TurnsOff(attached, othersBefore, othersBefore + 1)) lines.Add(Line(attached.DisplayName, string.Empty, "꺼짐", -1));
             }
 
             int othersForNew = gun.Parts.Count;
-            if (HasInactiveLean(part, othersForNew)) notes.Add($"{part.DisplayName} 안 켜짐 (다른 부품 {othersForNew}개)");
+            if (HasInactiveLean(part, othersForNew)) lines.Add(Line(part.DisplayName, string.Empty, "안 켜짐", -1, $"(다른 부품 {othersForNew}개)"));
         }
 
         private static bool TurnsOff(PartInstance part, int othersBefore, int othersAfter)

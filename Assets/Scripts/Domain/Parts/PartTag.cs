@@ -1,6 +1,6 @@
 namespace TapedLoaded.Domain.Parts
 {
-    /// <summary>부품 성격을 나타내는 꼬리표. UI 배지와 꼬리표를 세는 효과(R-33)에 쓴다.</summary>
+    /// <summary>부품 성격을 나타내는 태그. UI 배지와 태그를 세는 효과(R-33)에 쓴다.</summary>
     public enum PartTag
     {
         /// <summary>탄이 갈라지거나 산탄이 된다.</summary>

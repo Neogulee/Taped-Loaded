@@ -13,7 +13,7 @@ namespace TapedLoaded.Tests
 {
     /// <summary>
     /// 작업대 가방과 상점에도 보상 화면과 같은 붙이기 미리보기가 붙는다(UC-06, UC-07).
-    /// 방 카드는 많이 나오는 꼬리표·잘 나오는 부품·나오는 적을 보여 준다(UC-02).
+    /// 방 카드는 많이 나오는 태그·잘 나오는 부품·나오는 적을 보여 준다(UC-02).
     /// </summary>
     public sealed class ScreenModelFactoryTests
     {
@@ -33,15 +33,14 @@ namespace TapedLoaded.Tests
             for (int b = 0; b < model.BagPreviews.Length; b++)
             {
                 Assert.AreEqual(3, model.BagPreviews[b].Length);
-                for (int g = 0; g < 3; g++)
-                {
-                    Assert.AreEqual(g, model.BagPreviews[b][g].GunIndex);
-                    Assert.AreEqual(1, model.BagPreviews[b][g].DpsTrend);
-                }
+                for (int g = 0; g < 3; g++) Assert.AreEqual(g, model.BagPreviews[b][g].GunIndex);
             }
 
-            StringAssert.EndsWith("(+30%)", model.BagPreviews[0][0].DpsText);
-            StringAssert.EndsWith("(+20%)", model.BagPreviews[1][0].DpsText);
+            for (int g = 0; g < 3; g++)
+            {
+                Assert.AreEqual("피해 10 → 13", model.BagPreviews[0][g].BasicChanges[0].ToString());
+                Assert.AreEqual("공속 20 → 24", model.BagPreviews[1][g].BasicChanges[0].ToString());
+            }
         }
 
         [Test]

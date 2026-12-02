@@ -227,7 +227,7 @@ namespace TapedLoaded.Presentation.UI
             }
         }
 
-        /// <summary>아래 가운데: 총마다 이름·상태 표, 칸으로 나눈 열 게이지, 강해지는 탄·고장 위험·DPS.</summary>
+        /// <summary>아래 가운데: 총마다 이름·상태 표, 칸으로 나눈 열 게이지, 강해지는 탄·고장 위험.</summary>
         private static void DrawGuns(Rect area, HudViewModel m, ImGuiStyles styles, GUIStyle headerRight)
         {
             const float width = 230f;
@@ -254,7 +254,6 @@ namespace TapedLoaded.Presentation.UI
                     gun.Overheated ? OverheatColor : HeatColor, BarBack);
 
                 GUI.Label(new Rect(x, panel.y + 40f, w, 18f), Detail(gun), styles.Small);
-                GUI.Label(new Rect(x, panel.y + 40f, w, 18f), ImGuiDraw.Colored("DPS " + Mathf.RoundToInt(gun.Dps), ImGuiDraw.MutedHex), styles.SmallRight);
             }
         }
 
@@ -282,8 +281,8 @@ namespace TapedLoaded.Presentation.UI
 
     /// <summary>
     /// UC-02 다음 방 고르기. 위에서부터 제목과 고철·가방 → 스테이지 진행 줄(지나온 방·지금·보스) → 방 카드 → 총 3자루 요약 → 단축키 안내.
-    /// 방 카드는 카드 전체가 버튼이다. 머리띠에 그 방 바닥(전투와 같은 그림·색)을 깔고, 아래에 많이 나오는 꼬리표,
-    /// 잘 나오는 부품(희귀도 색), 나오는 적 그림을 둔다. 지금 총에 붙은 꼬리표는 금색으로 칠해서 "모으던 것을 더 얻으려면 여기"가 보이게 한다.
+    /// 방 카드는 카드 전체가 버튼이다. 머리띠에 그 방 바닥(전투와 같은 그림·색)을 깔고, 아래에 많이 나오는 태그,
+    /// 잘 나오는 부품(희귀도 색), 나오는 적 그림을 둔다. 지금 총에 붙은 태그는 금색으로 칠해서 "모으던 것을 더 얻으려면 여기"가 보이게 한다.
     /// 마우스를 올리거나 ←/→로 고른 카드에 금색 테가 생기고, 누르거나 Enter를 치면 간다. 1·2·3은 그 방으로 바로 간다.
     /// 기준 해상도(1280×720) 안에 스크롤 없이 들어가게 사각형으로 직접 배치하고, 전체를 세로 가운데에 둔다.
     /// </summary>
@@ -398,7 +397,7 @@ namespace TapedLoaded.Presentation.UI
 
             // 5) 단축키 안내
             string hint = bossStage ? "Enter 출발 · Tab 총 정보" : "←/→ 고르기 · Enter 출발 · 1~" + count + " 바로 출발 · Tab 총 정보";
-            if (anyInBuild) hint += " · 금색 꼬리표 = 지금 총에 붙은 꼬리표";
+            if (anyInBuild) hint += " · 금색 태그 = 지금 총에 붙은 태그";
             GUI.Label(new Rect(left, y, width, HintHeight), ImGuiDraw.Colored(hint, ImGuiDraw.MutedHex), styles.SmallCenter);
         }
 
@@ -548,13 +547,13 @@ namespace TapedLoaded.Presentation.UI
             ImGuiDraw.Fill(new Rect(band.x, band.yMax - PixelFrames.Pixel, band.width, PixelFrames.Pixel), option.IsBoss ? BossRed : (Color)PixelFrames.Ink);
         }
 
-        /// <summary>전투 방: 많이 나오는 꼬리표 → 잘 나오는 부품 → 나오는 적.</summary>
+        /// <summary>전투 방: 많이 나오는 태그 → 잘 나오는 부품 → 나오는 적.</summary>
         private void DrawCombatBody(Rect column, float bottom, StageOptionViewModel option, ImGuiStyles styles)
         {
             float y = column.y;
             if (option.Tags.Length > 0)
             {
-                y = Section(column, y, "많이 나오는 꼬리표", styles);
+                y = Section(column, y, "많이 나오는 태그", styles);
                 float x = column.x;
                 for (int i = 0; i < option.Tags.Length; i++)
                 {
@@ -626,7 +625,7 @@ namespace TapedLoaded.Presentation.UI
             return y + 18f;
         }
 
-        /// <summary>테두리 있는 작은 꼬리표. 오른쪽 끝 x를 돌려준다.</summary>
+        /// <summary>테두리 있는 작은 태그. 오른쪽 끝 x를 돌려준다.</summary>
         private float Chip(float x, float y, string text, string textHex, Color fill, Color edge)
         {
             const float p = PixelFrames.Pixel;
@@ -674,7 +673,7 @@ namespace TapedLoaded.Presentation.UI
             ImGuiDraw.Fill(new Rect(square.x + 2f, square.y + 2f, square.width - 4f, square.height - 4f), ImGuiDraw.Hex(enemy.ColorHex));
         }
 
-        /// <summary>총 3자루 한 줄 요약: 이름·DPS, 열, 붙은 부품. 자세한 건 총 정보(Tab).</summary>
+        /// <summary>총 3자루 한 줄 요약: 이름, 피해·공속, 붙은 부품. 자세한 건 총 정보(Tab).</summary>
         private void DrawGuns(float left, float width, float y, GunCardViewModel[] guns, ImGuiStyles styles)
         {
             int count = guns.Length;
@@ -688,34 +687,46 @@ namespace TapedLoaded.Presentation.UI
                 float x = panel.x + 12f;
                 float w = panel.width - 24f;
                 GUI.Label(new Rect(x, panel.y + 8f, w, 18f), ImGuiDraw.Colored(gun.Name, gun.ColorHex), styles.Header);
-                GUI.Label(new Rect(x, panel.y + 8f, w, 18f), ImGuiDraw.Colored(gun.DpsText, ImGuiDraw.TextHex), _headerRight);
-                GUI.Label(new Rect(x, panel.y + 29f, w, 18f), gun.HeatWarning ? ImGuiDraw.Colored(gun.HeatText, ImGuiDraw.DrawbackHex) : ImGuiDraw.Colored(gun.HeatText, ImGuiDraw.MutedHex), _oneLine);
+                GUI.Label(new Rect(x, panel.y + 29f, w, 18f), ImGuiDraw.Colored(gun.SummaryText, ImGuiDraw.TextHex), _oneLine);
                 GUI.Label(new Rect(x, panel.y + 48f, w, 18f), PartList(gun), _oneLine);
             }
         }
     }
 
     /// <summary>
-    /// 보상 3택1. 2단계로 고른다: 위에서 카드를 고르면(기본은 첫 번째) 아래 총 3칸에 "붙이면 어떻게 되나"가 보이고,
+    /// 보상 3택1. 두 단계를 번호로 나눠 보인다: ① 위에서 부품 카드를 고르면(기본은 첫 번째) ② 아래 총 3칸에 "붙이면 어떻게 되나"가 보이고,
     /// 총 칸을 누르면 붙는다. 버튼 12개를 늘어놓는 대신 판단에 필요한 숫자를 버튼 자체에 담는다.
-    /// 기준 해상도(1280×720) 안에 스크롤 없이 다 들어가게 사각형으로 직접 배치한다.
+    /// 카드는 맨 위 희귀도 띠(희귀도 이름·무게) → 큰 이름 → 태그 → 효과 줄(굵게) → 맨 아래 설명이다.
+    /// 고른 카드만 밝고 금색 테가 있으며 아래 단계로 ▼가 이어진다. 나머지는 어둡게 눌러 둔다.
+    /// 총 칸은 바뀌는 기초 능력치(피해·탄 수·공속·사거리·탄속·탄 크기)와 바뀌는 특수 수치를 따로, 그리고 열·적재를 쓴다. 안 바뀌는 건 총 정보(Tab)에 있다.
+    /// 값만 색칠한다(좋아지면 초록, 나빠지면 빨강). 예상 DPS는 쓰지 않는다(R-49). 맨 아래에 버튼처럼 생긴 "여기에 붙이기" 띠를 둔다.
+    /// 기준 해상도(1280×720) 안에 스크롤 없이 다 들어가게 사각형으로 직접 배치하고, 전체를 세로 가운데에 둔다.
     /// </summary>
     public sealed class RewardScreen : ImGuiScreen, IRewardView
     {
         private const float Margin = 24f;
         private const float Gap = 16f;
-        private const float MaxContentWidth = 1360f;
-        private const float CardHeight = 232f;
-        private const float CardPadding = 12f;
-        private const float TileHeight = 162f;
+        private const float MaxContentWidth = 1240f;
+        private const float TitleHeight = 46f;
+        private const float StepHeight = 28f;
+        private const float CardHeight = 200f;
+        private const float CardPadding = 14f;
+        private const float RarityBand = 26f;
+        private const float ArrowSpace = 22f;
+        private const float TileHeight = 168f;
+        private const float AttachBar = 30f;
         private const float ActionHeight = 40f;
 
-        /// <summary>카드 위쪽의 희귀도 색 띠. 고르기 전에도 희귀도가 한눈에 보이게 한다.</summary>
+        /// <summary>고르지 않은 카드 위에 덮는 어둠. 고른 카드가 튀어 보이게 하되 글은 읽힌다.</summary>
+        private static readonly Color DimColor = new Color(0.02f, 0.02f, 0.05f, 0.45f);
 
         private RewardViewModel _model;
         private IRewardListener _listener;
         private int _selected;
         private int[] _shownIds = Array.Empty<int>();
+        private GUIStyle _titleLeft;
+        private GUIStyle _headerCenter;
+        private GUIStyle _smallRight;
 
         public RewardScreen(ImGuiScreenHost host)
             : base(host)
@@ -748,52 +759,47 @@ namespace TapedLoaded.Presentation.UI
             RewardViewModel m = _model;
             IRewardListener listener = _listener;
             if (m == null || listener == null || m.Options.Length == 0) return;
+            BuildStyles(styles);
 
             HandleKeys(m, listener);
 
             float width = Mathf.Min(area.width - Margin * 2f, MaxContentWidth);
             float left = (area.width - width) * 0.5f;
-            float y = 18f;
+            float total = TitleHeight + StepHeight + CardHeight + ArrowSpace + StepHeight + TileHeight + Gap + ActionHeight;
+            float y = Mathf.Max(14f, Mathf.Floor((area.height - total) * 0.5f));
 
-            // 1) 제목 줄: 왼쪽 제목, 오른쪽 고철
-            GUI.Label(new Rect(left, y, width * 0.72f, 36f), "잡동사니가 모였다! 부품을 하나 고르세요", styles.Title);
-            string info = $"고철 {m.Scrap}";
-            if (m.RemainingAfterThis > 0) info += $" · 이 다음 보상 {m.RemainingAfterThis}개";
+            // 0) 제목 줄: 왼쪽 제목, 오른쪽 고철·남은 보상. 메시지(고철 부족 등)는 제목 아래 오른쪽에.
+            GUI.Label(new Rect(left, y, width * 0.72f, 36f), "잡동사니가 모였다! 부품을 하나 고르세요", _titleLeft);
+            string info = ImGuiDraw.Colored($"고철 {m.Scrap}", ImGuiDraw.HintHex);
+            if (m.RemainingAfterThis > 0) info += ImGuiDraw.Colored($"  ·  이 다음 보상 {m.RemainingAfterThis}개", ImGuiDraw.MutedHex);
             GUI.Label(new Rect(left + width * 0.72f, y + 10f, width * 0.28f, 24f), info, styles.BodyRight);
-            y += 42f;
+            y += TitleHeight;
 
-            if (!string.IsNullOrEmpty(m.Message))
-            {
-                GUI.Label(new Rect(left, y, width, 22f), ImGuiDraw.Colored(m.Message, ImGuiDraw.DrawbackHex), styles.Body);
-            }
-
-            y += 24f;
-
-            // 2) 후보 카드. 누르면 고른다(바로 붙이지 않는다).
+            // 1) 부품 카드. 누르면 고른다(바로 붙이지 않는다).
             int count = m.Options.Length;
+            int optionIndex = Mathf.Clamp(_selected, 0, count - 1);
+            StepHeader(new Rect(left, y, width, StepHeight), 1, "부품 고르기", "←/→ 또는 클릭", styles);
+            y += StepHeight;
+
             float cardWidth = (width - Gap * (count - 1)) / count;
             for (int i = 0; i < count; i++)
             {
-                PartCardViewModel card = m.Options[i];
                 var rect = new Rect(left + i * (cardWidth + Gap), y, cardWidth, CardHeight);
-                bool selected = i == _selected;
-
                 if (GUI.Button(rect, GUIContent.none, styles.Tile)) _selected = i;
-                Color rarity = ImGuiDraw.Hex(ImGuiDraw.RarityHex(card.RarityRank));
-                ImGuiDraw.RarityStrip(rect, rarity);
-                ImGuiDraw.PartCard(Inset(rect, CardPadding), card, styles, selected);
-                if (selected) ImGuiDraw.Outline(rect, rarity, 2f);
+                DrawPartCard(rect, m.Options[i], i == optionIndex, styles);
             }
 
-            y += CardHeight + Gap;
+            // 고른 카드에서 아래 단계로 이어지는 ▼
+            float arrowX = left + optionIndex * (cardWidth + Gap) + cardWidth * 0.5f;
+            GUI.Label(new Rect(arrowX - 20f, y + CardHeight - 2f, 40f, ArrowSpace), ImGuiDraw.Colored("▼", ImGuiDraw.HintHex), _headerCenter);
+            y += CardHeight + ArrowSpace;
 
-            // 3) 고른 카드를 어느 총에 붙일지. 총 칸 자체가 버튼이다.
-            int optionIndex = Mathf.Clamp(_selected, 0, count - 1);
+            // 2) 고른 카드를 어느 총에 붙일지. 총 칸 자체가 버튼이다.
             PartCardViewModel chosen = m.Options[optionIndex];
             string question = ImGuiDraw.Colored(chosen.Title, ImGuiDraw.RarityHex(chosen.RarityRank))
                 + UiText.ObjectParticle(chosen.Title) + " 어느 총에 붙일까요?";
-            GUI.Label(new Rect(left, y, width, 26f), question, styles.Header);
-            y += 30f;
+            StepHeader(new Rect(left, y, width, StepHeight), 2, question, "1·2·3 또는 클릭", styles);
+            y += StepHeight;
 
             GunPreviewViewModel[] previews = optionIndex < m.Previews.Length ? m.Previews[optionIndex] : Array.Empty<GunPreviewViewModel>();
             int guns = previews.Length;
@@ -805,12 +811,12 @@ namespace TapedLoaded.Presentation.UI
                 int gunIndex = preview.GunIndex;
 
                 if (GUI.Button(rect, GUIContent.none, styles.Tile)) Defer(() => listener.OnTakeToGun(optionIndex, gunIndex));
-                ImGuiDraw.GunPreview(Inset(rect, CardPadding), preview, styles, $"여기에 붙이기 [{g + 1}]");
+                DrawGunTile(rect, preview, g, styles);
             }
 
             y += TileHeight + Gap;
 
-            // 4) 그 밖의 선택: 가방, 리롤, 건너뛰기
+            // 3) 그 밖의 선택: 가방, 리롤, 건너뛰기
             const float buttonWidth = 220f;
             if (GUI.Button(new Rect(left, y, buttonWidth, ActionHeight), "가방에 넣기 [B]", styles.BigButton))
             {
@@ -832,8 +838,113 @@ namespace TapedLoaded.Presentation.UI
             float hintWidth = right - buttonWidth * 2f - Gap * 2f - hintLeft;
             if (hintWidth > 80f)
             {
-                GUI.Label(new Rect(hintLeft, y, hintWidth, ActionHeight), ImGuiDraw.Colored("←/→ 카드 고르기 · Tab 총 정보", ImGuiDraw.MutedHex), styles.SmallCenter);
+                string hint = !string.IsNullOrEmpty(m.Message)
+                    ? ImGuiDraw.Colored(m.Message, ImGuiDraw.DrawbackHex)
+                    : ImGuiDraw.Colored("Tab 총 정보", ImGuiDraw.MutedHex);
+                GUI.Label(new Rect(hintLeft, y, hintWidth, ActionHeight), hint, styles.SmallCenter);
             }
+        }
+
+        private void BuildStyles(ImGuiStyles styles)
+        {
+            if (_titleLeft != null) return;
+            _titleLeft = new GUIStyle(styles.Title) { wordWrap = false };
+            _headerCenter = new GUIStyle(styles.Header) { alignment = TextAnchor.MiddleCenter };
+            _smallRight = new GUIStyle(styles.SmallRight) { wordWrap = false };
+        }
+
+        /// <summary>단계 머리: 금색 번호 칸 → 굵은 질문 → 오른쪽에 흐린 조작 안내.</summary>
+        private void StepHeader(Rect row, int step, string text, string hint, ImGuiStyles styles)
+        {
+            const float p = PixelFrames.Pixel;
+            var badge = new Rect(row.x, row.y + 2f, 20f, 20f);
+            ImGuiDraw.Fill(badge, PixelFrames.Ink);
+            ImGuiDraw.Fill(new Rect(badge.x + p, badge.y + p, badge.width - p * 2f, badge.height - p * 2f), PixelFrames.Gold);
+            GUI.Label(badge, ImGuiDraw.Colored(step.ToString(), "#181425"), _headerCenter);
+            GUI.Label(new Rect(badge.xMax + 8f, row.y + 5f, row.width * 0.75f, 18f), text, styles.Header);
+            GUI.Label(new Rect(row.x, row.y + 6f, row.width, 18f), ImGuiDraw.Colored(hint, ImGuiDraw.MutedHex), _smallRight);
+        }
+
+        /// <summary>
+        /// 부품 카드: 희귀도 띠(이름·무게) → 큰 이름 → 태그 → 굵은 효과 줄 → 맨 아래 설명.
+        /// 고른 카드는 금색 테와 안내, 고르지 않은 카드는 어둡게 덮는다.
+        /// </summary>
+        private void DrawPartCard(Rect rect, PartCardViewModel card, bool selected, ImGuiStyles styles)
+        {
+            const float b = PixelFrames.Border;
+            Color rarity = ImGuiDraw.Hex(ImGuiDraw.RarityHex(card.RarityRank));
+
+            var band = new Rect(rect.x + b, rect.y + b, rect.width - b * 2f, RarityBand);
+            ImGuiDraw.Fill(band, Color.Lerp(rarity, PixelFrames.Ink, 0.55f));
+            ImGuiDraw.Fill(new Rect(band.x, band.yMax - PixelFrames.Pixel, band.width, PixelFrames.Pixel), rarity);
+            var bandText = new Rect(band.x + 10f, band.y + 6f, band.width - 20f, 16f);
+            GUI.Label(bandText, ImGuiDraw.Colored(string.IsNullOrEmpty(card.RarityName) ? "부품" : card.RarityName, ImGuiDraw.TextHex), styles.Header);
+            GUI.Label(bandText, ImGuiDraw.Colored(card.WeightText, ImGuiDraw.TextHex), _smallRight);
+
+            var column = new Rect(rect.x + CardPadding, band.yMax + 8f, rect.width - CardPadding * 2f, 0f);
+            float bottom = rect.yMax - CardPadding;
+            float y = column.y;
+            GUI.Label(new Rect(column.x, y, column.width, 30f), ImGuiDraw.Colored(card.Title, ImGuiDraw.RarityHex(card.RarityRank)), _titleLeft);
+            y += 32f;
+            if (card.Tags.Length > 0)
+            {
+                GUI.Label(new Rect(column.x, y, column.width, 16f), ImGuiDraw.Colored(string.Join(" · ", card.Tags), ImGuiDraw.MutedHex), styles.Small);
+                y += 20f;
+            }
+
+            y += 4f;
+            float flavorTop = bottom;
+            if (!string.IsNullOrEmpty(card.Flavor))
+            {
+                string flavor = ImGuiDraw.Colored(card.Flavor, ImGuiDraw.MutedHex);
+                float flavorHeight = styles.Small.CalcHeight(new GUIContent(flavor), column.width);
+                flavorTop = bottom - flavorHeight;
+                // 효과 줄과 겹치면 설명을 뺀다.
+                float effects = 0f;
+                for (int i = 0; i < card.Lines.Length; i++) effects += styles.Header.CalcHeight(new GUIContent(ImGuiDraw.EffectLine(card.Lines[i], true)), column.width) + 4f;
+                if (y + effects + 6f <= flavorTop) GUI.Label(new Rect(column.x, flavorTop, column.width, flavorHeight), flavor, styles.Small);
+                else flavorTop = bottom;
+            }
+
+            for (int i = 0; i < card.Lines.Length; i++)
+            {
+                y = ImGuiDraw.StackLabel(column, y, ImGuiDraw.EffectLine(card.Lines[i], true), styles.Header, flavorTop, 4f);
+            }
+
+            if (selected)
+            {
+                ImGuiDraw.Outline(rect, PixelFrames.Gold, PixelFrames.Pixel * 2f);
+            }
+            else
+            {
+                ImGuiDraw.Fill(rect, DimColor);
+            }
+        }
+
+        /// <summary>
+        /// 총 칸: 총 이름(바뀌면 → 새 이름) → 바뀌는 기초 능력치(3칸씩) → 바뀌는 특수 수치 → 열 → 적재 → 버튼처럼 생긴 "여기에 붙이기" 띠.
+        /// 안 바뀌는 줄은 흐리게 그린다. 마우스를 올리면 띠가 금색이 된다.
+        /// </summary>
+        private void DrawGunTile(Rect rect, GunPreviewViewModel preview, int slot, ImGuiStyles styles)
+        {
+            const float b = PixelFrames.Border;
+            var column = new Rect(rect.x + CardPadding, rect.y + 10f, rect.width - CardPadding * 2f, 0f);
+            float bottom = rect.yMax - b - AttachBar - 4f;
+
+            string title = ImGuiDraw.Colored(preview.GunName, preview.ColorHex);
+            if (!string.IsNullOrEmpty(preview.NewName)) title += ImGuiDraw.Colored(" → " + preview.NewName, preview.ColorHex);
+            GUI.Label(new Rect(column.x, column.y, column.width, 18f), title, styles.Header);
+
+            // 바뀌는 기초 능력치와 특수 수치만. 값만 색칠한다(R-49).
+            ImGuiDraw.PreviewBody(new Rect(column.x, column.y + 24f, column.width, 0f), preview, styles, bottom);
+
+            const float p = PixelFrames.Pixel;
+            var bar = new Rect(rect.x + b + 4f, rect.yMax - b - AttachBar - 4f, rect.width - b * 2f - 8f, AttachBar);
+            bool hover = rect.Contains(Event.current.mousePosition);
+            ImGuiDraw.Fill(bar, PixelFrames.Ink);
+            ImGuiDraw.Fill(new Rect(bar.x + p, bar.y + p, bar.width - p * 2f, bar.height - p * 2f), hover ? (Color)PixelFrames.Gold : (Color)PixelFrames.Steel);
+            ImGuiDraw.Fill(new Rect(bar.x + p * 2f, bar.y + p * 2f, bar.width - p * 4f, bar.height - p * 4f), hover ? new Color32(0x4a, 0x35, 0x1a, 255) : PixelFrames.Slate);
+            GUI.Label(bar, ImGuiDraw.Colored($"여기에 붙이기  [{slot + 1}]", hover ? ImGuiDraw.HintHex : ImGuiDraw.TextHex), _headerCenter);
         }
 
         /// <summary>←/→ 카드 고르기, 1·2·3 그 총에 붙이기, B 가방, R 리롤, X 건너뛰기.</summary>
@@ -893,7 +1004,7 @@ namespace TapedLoaded.Presentation.UI
     /// UC-07 작업대. 위에 총 3자루(요약·붙은 부품·보강), 아래에 가방, 맨 아래 줄에 분해·고물상 들르기(R-38)·다음 방으로.
     /// 가방 카드는 가로로 늘어놓고 넘치면 그 줄만 가로로 스크롤한다(마우스 휠도 가로로 움직인다).
     /// 카드를 고르면 그 부품을 총마다 붙였을 때의 미리보기가 총 칸 아래에 나오고, 그 칸을 누르면 붙는다(보상 화면과 같은 방식).
-    /// 붙인 부품은 떼지 않는다. 총 칸은 판단에 필요한 것(DPS·열·적재·부품)만 짧게 보이고, 자세한 건 총 정보(Tab)에 있다.
+    /// 붙인 부품은 떼지 않는다. 총 칸은 판단에 필요한 것(피해·공속·열·적재·부품)만 짧게 보이고, 자세한 건 총 정보(Tab)에 있다.
     /// 기준 해상도(1280×720)에 세로 스크롤 없이 들어가게 짰다. 그래도 넘치면 세로로만 스크롤된다.
     /// </summary>
     public sealed class WorkbenchScreen : ImGuiScreen, IWorkbenchView
@@ -905,7 +1016,7 @@ namespace TapedLoaded.Presentation.UI
         private const float BagCardGap = 12f;
         private const float ScrollbarSpace = 16f;
         private const float CardPadding = 10f;
-        private const float TileHeight = 130f;
+        private const float TileHeight = 136f;
         private const float WheelSpeed = 20f;
         private const float ActionHeight = 40f;
 
@@ -1049,7 +1160,7 @@ namespace TapedLoaded.Presentation.UI
             }
         }
 
-        /// <summary>총 3자루: 이름·DPS, 피해·공속, 열, 적재(보강 횟수), 붙은 부품, 보강 버튼.</summary>
+        /// <summary>총 3자루: 이름, 피해·공속, 열, 적재(보강 횟수), 붙은 부품, 보강 버튼.</summary>
         private void DrawGuns(WorkbenchViewModel m, IWorkbenchListener listener, float width, ImGuiStyles styles)
         {
             GUILayout.BeginHorizontal();
@@ -1060,8 +1171,8 @@ namespace TapedLoaded.Presentation.UI
                 ReinforceOptionViewModel reinforce = gunIndex < m.Reinforce.Length ? m.Reinforce[gunIndex] : null;
 
                 GUILayout.BeginVertical(styles.Card, GUILayout.Width(width), GUILayout.MinHeight(150f));
-                GUILayout.Label(ImGuiDraw.Colored(gun.Name, gun.ColorHex) + "   " + ImGuiDraw.Colored(gun.DpsText, ImGuiDraw.TextHex), styles.Header);
-                if (gun.StatLines.Length > 0) GUILayout.Label(gun.StatLines[0], styles.Small);
+                GUILayout.Label(ImGuiDraw.Colored(gun.Name, gun.ColorHex), styles.Header);
+                if (gun.SummaryText.Length > 0) GUILayout.Label(gun.SummaryText, styles.Small);
                 GUILayout.Label(gun.HeatWarning ? ImGuiDraw.Colored(gun.HeatText, ImGuiDraw.DrawbackHex) : gun.HeatText, styles.Small);
 
                 string load = gun.Overloaded ? ImGuiDraw.Colored(gun.LoadText, ImGuiDraw.DrawbackHex) : gun.LoadText;
@@ -1374,7 +1485,7 @@ namespace TapedLoaded.Presentation.UI
     }
 
     /// <summary>
-    /// UC-10 총 정보. 총 3자루를 세 칸으로 나눠 전체 스탯과 붙은 부품(굴린 값)을 보여 준다.
+    /// UC-10 총 정보. 총 3자루를 세 칸으로 나눠 기초 능력치 여섯(늘 다)·열·적재, 기본값에서 달라진 특수 수치, 붙은 부품(굴린 값)을 보여 준다(R-49).
     /// 칸마다 따로 스크롤된다. 부품 수에 제한이 없어서 한 칸이 길어질 수 있기 때문이다.
     /// </summary>
     public sealed class GunInfoScreen : ImGuiScreen, IGunInfoView
@@ -1423,7 +1534,7 @@ namespace TapedLoaded.Presentation.UI
             string info = $"스테이지 {m.StageNumber}/{m.TotalStages} · 고철 {m.Scrap}";
             GUI.Label(new Rect(left + width * 0.6f, y + 10f, width * 0.4f, 24f), info, styles.BodyRight);
             y += 40f;
-            const string hint = "보는 동안 게임은 멈춰요. DPS는 한 마리를 계속 쏠 때 기준(치명타·폭발·화상 포함)이고, 관통·튕김·연쇄는 여러 마리를 맞혀서 더 세요.";
+            const string hint = "보는 동안 게임은 멈춰요. 고르는 화면에는 바뀌는 수치만 나오고, 여기서는 기초 능력치 전부와 총에 붙은 특수 효과를 봐요.";
             GUI.Label(new Rect(left, y, width, 20f), ImGuiDraw.Colored(hint, ImGuiDraw.MutedHex), styles.Small);
             y += 26f;
 

@@ -73,7 +73,7 @@ flowchart LR
 
 화살표는 "왼쪽을 오른쪽이 쓴다"는 뜻이다. 예를 들어 Effects는 Combat을 모르고, Combat이 Effects의 `IHitContext`를 구현한다.
 
-같은 총의 다른 부품 수나 꼬리표를 세는 효과(R-33)는 꼬리표(`PartTag`)를 알아야 해서 Effects가 아니라 Parts에 둔다. 빌드 통로도 `IBuildSink`를 넓힌 `IPartBuildSink`를 Parts에 정의하고 Guns의 `GunBuildCalculator`가 구현한다. 그래서 Effects → Parts 방향이 그대로다.
+같은 총의 다른 부품 수나 태그를 세는 효과(R-33)는 태그(`PartTag`)를 알아야 해서 Effects가 아니라 Parts에 둔다. 빌드 통로도 `IBuildSink`를 넓힌 `IPartBuildSink`를 Parts에 정의하고 Guns의 `GunBuildCalculator`가 구현한다. 그래서 Effects → Parts 방향이 그대로다.
 
 | 패키지 | 주요 타입 |
 |---|---|

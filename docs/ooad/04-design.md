@@ -168,7 +168,7 @@ classDiagram
     IRollableEffect <|.. PerTagStatEffect
     IRollableEffect <|.. LeanBuildEffect
     IBuildSink <|-- IPartBuildSink
-    PerTagStatEffect ..> IPartBuildSink : 다른 부품의 꼬리표를 센다
+    PerTagStatEffect ..> IPartBuildSink : 다른 부품의 태그를 센다
     LeanBuildEffect ..> IPartBuildSink : 다른 부품 수를 본다
     IPartEffect <|.. FireModeEffect
     FireModeEffect ..> IPartBuildSink : 공격 방식을 차지한다
@@ -190,7 +190,7 @@ classDiagram
 - **보이는 수치는 정수, 칸은 도메인에 둔다(R-42).** "1이 실제로 얼마인지"(`GunStatInfo.DisplayStep`)는 굴림을 반올림하는 데도 필요해서 Domain에 둔다. App은 `TextUtil.Stat`으로 값 ÷ 칸을 보여 주고, 배수는 `TextUtil.Times`로 ×N·÷N으로 쓴다. 콘텐츠는 `Points(stat, n)`으로 보이는 숫자 그대로 적는다(공속 +3 = `Points(FireRate, 3)` = 초당 +0.3발). 내부 계산식(기본 + 고정값) × (1 + 비율) × 배수는 그대로라 화염 방사의 ÷7은 고정값 뒤에 걸린다. `ContentTests.EveryShownNumber_IsAWholeNumber`가 모든 부품의 보이는 숫자를 지킨다. 퍼센트를 고정값으로 옮기며 달라진 점: 시작 총이 셋 다 같아서 고정값이 어느 총에서나 같은 가치이고, 피해 부작용을 여러 개 쌓으면 퍼센트보다 아프다(바닥 1).
 - **강해지는 탄은 크기는 스탯, 차례는 사격 상태(R-31).** "열 가득일 때 +80%", "과열 뒤 탄 +175%", "큰 탄 +140%"는 `GunStat`이라서 부품이 다른 스탯처럼 더하고, 범위 굴림·한도·미리보기를 그대로 탄다. 지금 열이 얼마인지, 과열 뒤 탄이 몇 발 남았는지, 몇 번째 발인지는 전투 중에만 있는 상태라 `GunMount`가 든다(아래 2절). 빌드는 정적인 값만 안다.
 - **평균 강화 배율은 열 흐름을 발 단위로 센다.** `ShotBoostEstimate`는 `GunMount`와 같은 열 규칙(발당 열기, 냉각, 과열·회복 비율, 과열 중 냉각 배율)으로 "식은 총으로 30초 계속 쏠 때"를 식으로 푼다. 시뮬레이션을 돌리지 않으므로 미리보기를 여러 개 만들어도 싸다. 대신 식이 실제와 어긋나지 않게 `SpecialPartTests.HeatBonusEstimate_MatchesFiringTheMountFor30Seconds`가 진짜 `GunMount`를 1/60초로 돌린 평균과 5% 안에서 맞는지 본다. 과열시키는 발이 딱 떨어지지 않아 평균 반 발 늦게 오는 것까지 넣었다.
-- **같은 총의 부품을 보는 효과는 넓힌 통로를 쓴다(R-33).** `PerTagStatEffect`·`LeanBuildEffect`는 `IBuildSink`가 `IPartBuildSink`이면 다른 부품 수·꼬리표를 세고, 아니면 아무것도 하지 않는다. 계산기는 부품마다 효과를 적용하기 전에 지금 몇 번째 부품인지(`Applying`)를 통로에 적어 두고, 통로는 그 자리만 빼고 부품 목록 전체를 센다. 그래서 자기 자신은 세지 않고, 같은 부품 둘은 서로를 세고, 붙인 순서는 결과를 바꾸지 않는다. 기존 효과와 `IBuildSink`는 바뀌지 않았다(OCP, ISP).
+- **같은 총의 부품을 보는 효과는 넓힌 통로를 쓴다(R-33).** `PerTagStatEffect`·`LeanBuildEffect`는 `IBuildSink`가 `IPartBuildSink`이면 다른 부품 수·태그를 세고, 아니면 아무것도 하지 않는다. 계산기는 부품마다 효과를 적용하기 전에 지금 몇 번째 부품인지(`Applying`)를 통로에 적어 두고, 통로는 그 자리만 빼고 부품 목록 전체를 센다. 그래서 자기 자신은 세지 않고, 같은 부품 둘은 서로를 세고, 붙인 순서는 결과를 바꾸지 않는다. 기존 효과와 `IBuildSink`는 바뀌지 않았다(OCP, ISP).
 - **공격 방식은 탄의 성질을 한꺼번에 바꾸는 효과다(R-39).** 화염 방사는 전투에 새 공격 판정(원뿔·광선)을 만들지 않고, 탄을 짧고 느리고 굵게 만들어 쉼 없이 쏘게 하는 수정치 묶음(`FireModeEffect.Modifiers`)이다. 그래서 `CombatWorld`·적중 효과·예상 DPS·강해지는 탄은 하나도 바뀌지 않았고, 다른 부품이 모두 그대로 섞인다(빨대는 불길을 늘리고, +자 배관은 세 갈래로, 고무 타이어는 벽에 튀는 불꽃으로). 진짜 원뿔 판정을 만들면 탄속·관통·튕김·탄 수 부품이 그 총에서 아무 일도 안 하고, "한 발" 기준 부품(태엽·압력솥 추)과 적중 효과의 빈도를 다시 정해야 해서 이쪽을 골랐다. 방식은 `IPartBuildSink.TryClaimFireMode`로 먼저 붙인 부품이 차지하고(효과는 붙인 차례대로 적용된다), 결과는 `GunBuild.FireMode`에 담긴다. 화면(`CombatRenderer`·`CombatAudio`)은 이 값만 보고 탄을 불길로 그리고 낮고 작은 총소리를 낸다. 카드 한 줄에는 묶음의 앞 몇 개(`ShownOnCard`)만 적고, 나머지는 미리보기와 총 정보에 숫자로 보인다(R-24, R-25). 총 카드와 미리보기는 꺼진 방식 부품을 고무 패킹처럼 "꺼짐"·"안 켜짐"으로 적는다.
 - **붙인 부품은 떼지 않는다(v0.2).** 드라이버(`ToolKit`), `Gun.DetachAt`, `RunSession`의 떼기·드라이버 사기, 결과값 `NoScrewdriver`를 모두 지웠다. 고장처럼 데이터로 끌 수 있는 엔진 규칙(2절)과 달리 떼기는 화면·결제·불변식(I-04)에 걸친 플레이어 행동이라, 남겨 두면 지킬 코드만 늘어난다. 다시 넣는다면 3절의 원칙대로 결제와 변경을 한 번에 하는 `RunSession` 메서드 하나로 넣는다.
 - **보강은 계산표의 기본값 쪽이다(R-34).** `Gun.Reinforcements`만큼 적재 한도 고정값을 부품보다 먼저 넣는다. 횟수는 총이 들고, 값 치르기는 `RunSession`이 한다(3절). 보강하면 `Version`이 올라 빌드를 새로 받는다.
@@ -559,15 +559,15 @@ classDiagram
 
 - **상태 객체가 곧 프레젠터다(MVP · Passive View).** 상태는 화면 모델을 만들어 뷰에 넘기고, 뷰는 그리기만 한다. 사용자의 결정은 리스너 인터페이스로 상태에 돌아온다. 뷰 쪽에는 로직이 없어서 IMGUI를 다른 UI로 바꿔도 흐름은 그대로다.
 - **화면별로 인터페이스를 나눈다(ISP).** 보상 뷰는 보상 화면에 필요한 것만 안다.
-- **미리보기는 도메인이 계산하고, 문구는 App이 만든다.** `Gun.PreviewWith(part)`는 총을 바꾸지 않고 "붙였다고 가정한 빌드"를 돌려준다(Information Expert, 부작용 없음). `GunTextFormatter.CreatePreview`가 전후를 비교해 "DPS 25 → 31 (+24%)", "열: 28초 뒤 과열 → 3초 뒤 과열" 같은 문구로 만든다. 열은 열 수지(+3.6/초) 대신 과열까지 걸리는 시간으로 쓴다(R-05). 줄마다 나아짐·나빠짐·그대로를 함께 넘겨서 뷰가 색만 고르게 한다(그대로인 줄은 흐리게). 보상 화면과 작업대 가방은 이 미리보기를 붙이기 버튼에 그대로 담아서, 숫자를 보고 바로 누르게 한다. 상점은 같은 미리보기를 보기만 하는 칸으로 보여 준다(산 부품은 가방으로 가고 작업대에서 붙인다). 미리보기를 만드는 코드는 셋이 같은 `ScreenModelFactory.CreatePreviews` 하나다.
+- **미리보기는 도메인이 계산하고, 문구는 App이 만든다.** `Gun.PreviewWith(part)`는 총을 바꾸지 않고 "붙였다고 가정한 빌드"를 돌려준다(Information Expert, 부작용 없음). `GunTextFormatter.CreatePreview`가 전후를 비교해 바뀌는 기초 능력치(`BasicChanges`)와 바뀐 특수 수치(`SpecialChanges`, 앞의 셋까지), "열: 28초 뒤 과열 → 3초 뒤 과열" 같은 문구를 만든다(R-49). 능력치 한 칸(`GunStatLineViewModel`)은 이름·전·후·덧붙임·좋고 나쁨을 나눠 넘겨서 뷰가 값만 색칠한다(`ImGuiDraw.StatLineText`). 예상 DPS는 미리보기에 없다. 한 마리 기준 DPS가 관통·연쇄·튕김을 못 세서 틀린 숫자가 고민을 대신했다. 열은 열 수지(+3.6/초) 대신 과열까지 걸리는 시간으로 쓴다(R-05). 줄마다 나아짐·나빠짐·그대로를 함께 넘겨서 뷰가 색만 고르게 한다(그대로인 줄은 흐리게). 보상 화면과 작업대 가방은 이 미리보기를 붙이기 버튼에 그대로 담아서, 숫자를 보고 바로 누르게 한다. 상점은 같은 미리보기를 보기만 하는 칸으로 보여 준다(산 부품은 가방으로 가고 작업대에서 붙인다). 미리보기를 만드는 코드는 셋이 같은 `ScreenModelFactory.CreatePreviews` 하나다.
 - **적중 효과 이름도 등록식이다.** 총 카드는 "적중 효과: 폭발 ×2 · 화상"처럼 이름을 쓴다. `GunTextFormatter.RegisterTrigger<T>(이름)`으로 종류별 이름을 등록하므로 새 적중 효과가 생겨도 문구 코드를 고치지 않는다.
 - **단축키도 뷰의 일이다.** 숫자·←/→·Enter 같은 단축키는 IMGUI 화면이 읽어서 버튼을 누른 것과 똑같은 리스너 호출로 바꾼다. 그래서 상태 객체와 리스너는 키보드를 모르고, 흐름 테스트도 그대로다. 키를 누르고 있어도 한 번만 받는 처리는 `ImGuiScreenHost.ConsumeKey`가 맡는다(03-architecture 4절). 버튼 글자에 단축키를 적어("여기에 붙이기 [2]") 따로 설명하지 않아도 알게 한다.
-- **총 이름은 App이 짓는다(R-35).** `GunNamer`가 `GunDefinition.NamePrefix`(색)와 붙은 부품의 꼬리표로 "노란 산탄총"을 만든다. 이름은 화면 문구라서 `Gun`은 자기 이름이 바뀌는 줄 모른다. 꼬리표 → 총 종류 이름은 `UiText.GunNoun` 한곳에 있다. 미리보기는 `GunNamer.NameWith(총, 부품)`으로 붙인 뒤의 이름을 구해 달라질 때만 `GunPreviewViewModel.NewName`에 담는다. HUD·작업대·상점·총 정보·결과 화면이 모두 같은 함수를 써서 이름이 화면마다 어긋나지 않는다.
+- **총 이름은 App이 짓는다(R-35).** `GunNamer`가 `GunDefinition.NamePrefix`(색)와 붙은 부품의 태그로 "노란 산탄총"을 만든다. 이름은 화면 문구라서 `Gun`은 자기 이름이 바뀌는 줄 모른다. 태그 → 총 종류 이름은 `UiText.GunNoun` 한곳에 있다. 미리보기는 `GunNamer.NameWith(총, 부품)`으로 붙인 뒤의 이름을 구해 달라질 때만 `GunPreviewViewModel.NewName`에 담는다. HUD·작업대·상점·총 정보·결과 화면이 모두 같은 함수를 써서 이름이 화면마다 어긋나지 않는다.
 - **고른 카드는 뷰의 상태다.** 카드를 고르는 건 결정이 아니라 둘러보기라서 리스너로 알리지 않는다. 결정(어느 총에 붙임·가방·리롤·건너뛰기·분해·사기)만 리스너로 간다. 작업대는 고른 카드를 부품 번호로 기억해서, 붙이거나 분해해 그 카드가 빠지면 그 자리(끝이었으면 마지막) 카드로 옮겨 간다.
 - **총 정보는 아무 상태 위에나 얹는다(R-27).** 키 입력은 `GameFlow.Tick`이 상태보다 먼저 확인해서 `GunInfoState`를 넣거나 뺀다. 그래서 전투·보상·작업대·상점·방 고르기가 각자 키를 처리할 필요가 없다. 떠 있는 동안 아래 상태는 `Tick`을 받지 않으므로 전투를 멈추는 코드도 따로 없다. 총 정보는 런을 읽기만 한다.
 - **문구는 App에서 만든다.** 도메인에는 화면 문구가 없다(부품 이름 같은 콘텐츠 데이터만 있다). 효과 설명은 `PartTextFormatter`가 효과 타입별 설명기를 등록받아 만든다. 새 효과는 `Register`로 설명기만 추가하면 된다.
 - **규칙 숫자가 든 문구는 규칙에서 읽는다.** "과열이 풀리면 다음 3발", "4발마다 큰 탄"의 숫자는 `GunRules`에서 온다. `GameFlow`가 런 규칙을 `ScreenModelFactory`에 넘기고, 거기서 `PartTextFormatter`가 받는다. 규칙을 바꾸면 문구도 따라 바뀐다.
-- **부품 조건은 총 카드가 풀어 쓴다(R-33).** 총 카드는 "멀티탭: 다른 전기 부품 2개 → 피해 +28%", "고무 패킹 꺼짐: 다른 부품 3개 (켜지려면 2개 이하)"처럼 지금 상태를 적고, 미리보기는 붙이면 꺼지는 부품을 맨 앞에 "고무 패킹 꺼짐"으로, 붙이는 부품이 처음부터 꺼져 있으면 "고무 패킹 안 켜짐 (다른 부품 3개)"으로 적는다. 셀 때 자기 자신을 빼므로 카드에 "자기 포함" 같은 단서가 필요 없다. DPS가 왜 떨어지는지 숫자만으로는 안 보이기 때문이다. 강해지는 탄도 최대치와 평균을 같이 적는다. 식은 총이라 안 붙으면 카드와 미리보기 모두 그 이유("식은 총이라 0", "과열 안 돼서 0")를 쓴다. 미리보기 DPS가 그대로인 까닭이 바로 보여야 하기 때문이다.
+- **부품 조건은 총 카드가 풀어 쓴다(R-33).** 총 카드는 "멀티탭: 다른 전기 부품 2개 → 피해 +28%", "고무 패킹 꺼짐: 다른 부품 3개 (켜지려면 2개 이하)"처럼 지금 상태를 적고, 셀 때 자기 자신을 빼므로 카드에 "자기 포함" 같은 단서가 필요 없다. 강해지는 탄도 최대치와 평균을 같이 적고, 식은 총이라 안 붙으면 그 이유("식은 총이라 거의 안 붙음")를 쓴다. 미리보기는 특수 수치 맨 앞에 붙이면 꺼지는 부품을 "고무 패킹 꺼짐"으로, 붙이는 부품이 처음부터 꺼져 있으면 "고무 패킹 안 켜짐 (다른 부품 3개)"으로 적고, 기초 능력치 칸에는 떨어지는 공속("공속 14 → 10")이 보인다. 강해지는 탄이 이 총에서 안 붙으면 "(과열 안 돼서 0)"을 흐리게 붙인다.
 
 ### 4.1 효과음
 
@@ -733,7 +733,7 @@ classDiagram
 
 - **픽셀 글꼴(`PixelFonts`).** Galmuri11 Bold(제목·이름·버튼)와 보통(본문)을 `Resources/Fonts/`에 넣고(SIL OFL 1.1, 라이선스 파일을 옆에 둔다) 12px와 24px(정수 배)만 쓴다. 다른 크기는 도트가 일그러진다. 처음에는 작가가 모든 글리프를 직접 만든 Bold와 Condensed만 골라 본문에 Condensed를 썼는데, 좌우가 좁아 보여서 보통으로 바꿨다(2026-12-02). 보통의 한글 2,355자는 작가가 직접 만든 글리프가 아니라고 Galmuri README가 밝히고 있다(닌텐도 DS 글꼴에서 영감, 작가는 권리 침해는 아니라고 적음). 이 점을 알고 사용자가 골랐다. 가져오기는 Hinted Raster(`fontRenderingMode: 2`)라 글자 텍스처가 흑백 도트다. UI는 1280×720 기준으로 그려 화면 배율만큼 늘이므로(1920×1080은 1.5배), 1배 이상이면 글자 텍스처를 점 필터로 늘여 또렷하게 하고, 1배보다 작으면 점 필터가 획을 빠뜨려서 부드럽게 둔다. 글자 텍스처는 새 글자가 필요할 때마다 다시 만들어져서 `Font.textureRebuilt`에서 필터를 다시 건다. 글꼴 파일이 없으면 인스펙터의 `uiFont`로 돌아간다.
 - **도트 테두리 판(`PixelFrames`).** 그림 파일 없이 8×8 도트(도트 하나 = 기준 2단위) 9-slice 텍스처를 코드로 만든다: 모서리 한 점을 비운 외곽선, 위·왼쪽은 밝고 아래·오른쪽은 어두운 테두리, 속. 색은 그림과 같은 ENDESGA 32 팔레트다. 판·카드는 남색, 버튼은 한 단 밝고(올리면 더 밝게, 누르면 테두리가 뒤집혀 들어간 것처럼), 고를 수 있는 판은 올리면 금색 테두리다. **판은 모두 불투명하다.** 막대(`ImGuiDraw.Bar`)도 외곽선 한 도트 안에 바탕·채움을 그리고 채움 윗줄을 밝게 하며 도트 단위로 끊는다. 열 게이지는 10칸으로 나눈다(`SegmentBar`).
-- **HUD 배치(`HudScreen`).** 왼쪽 위: 방 이름, 체력(넉넉하면 초록 → 반 아래 노랑 → 4분의 1 아래 빨강, 글은 막대 안에), 고철·처치. 위 가운데: 목표(남은 시간이나 보스) 글과 목표 막대, 그 아래 잡동사니 게이지(글은 막대 안에). 보스 체력이나 엘리트 알림은 그 판 아래. 오른쪽 위: 단축키 안내(판 없이 그림자 글). 아래 가운데: 총마다 판 하나(이름, 오른쪽에 상태 표: 고장!·과열!은 깜빡이고 과적은 그대로, 10칸 열 게이지, 열 %와 강해지는 탄·고장 위험, 오른쪽에 흐린 DPS). 전투 위에 바로 쓰는 글(`ImGuiDraw.ShadowLabel`)은 한 도트 그림자를 깐다.
+- **HUD 배치(`HudScreen`).** 왼쪽 위: 방 이름, 체력(넉넉하면 초록 → 반 아래 노랑 → 4분의 1 아래 빨강, 글은 막대 안에), 고철·처치. 위 가운데: 목표(남은 시간이나 보스) 글과 목표 막대, 그 아래 잡동사니 게이지(글은 막대 안에). 보스 체력이나 엘리트 알림은 그 판 아래. 오른쪽 위: 단축키 안내(판 없이 그림자 글). 아래 가운데: 총마다 판 하나(이름, 오른쪽에 상태 표: 고장!·과열!은 깜빡이고 과적은 그대로, 10칸 열 게이지, 열 %와 강해지는 탄·고장 위험. ~~오른쪽에 흐린 DPS~~ → 뺐다, R-49). 전투 위에 바로 쓰는 글(`ImGuiDraw.ShadowLabel`)은 한 도트 그림자를 깐다.
 - **막대 위 글은 테를 두른다(`ImGuiDraw.OutlineLabel`).** 밝은 초록 체력 막대·노랑 잡동사니 막대 위의 흰 글이 그림자 하나로는 묻혀서(6차) 네 방향으로 한 도트 검은 테를 두른다.
 - 화면 코드는 스타일 이름(`Title`·`Header`·`Body`·`Button`·`Card`·`Tile` …)으로만 그리므로, 보상·작업대·고물상·총 정보·결과 화면도 같은 글꼴과 판으로 바뀐다. 카드 위 희귀도 띠는 테두리 안쪽으로 옮겼다.
 
@@ -950,13 +950,13 @@ sequenceDiagram
 
 ### 같은 총의 부품을 보는 효과 추가(예: 부품이 많을수록 세지는 "문어발")
 
-1. `Domain/Parts`에 `IRollableEffect` 구현을 만든다. `ApplyTo`에서 `sink is IPartBuildSink parts`일 때만 `parts.OtherPartCount`나 `parts.CountOtherTag(...)`를 보고 수정치를 더한다. 둘 다 자기 자신은 세지 않는다. 꼬리표를 알아야 하므로 Effects가 아니라 Parts에 둔다(03-architecture 3절).
+1. `Domain/Parts`에 `IRollableEffect` 구현을 만든다. `ApplyTo`에서 `sink is IPartBuildSink parts`일 때만 `parts.OtherPartCount`나 `parts.CountOtherTag(...)`를 보고 수정치를 더한다. 둘 다 자기 자신은 세지 않는다. 태그를 알아야 하므로 Effects가 아니라 Parts에 둔다(03-architecture 3절).
 2. 설명기를 등록하고, 총 카드에 지금 상태를 보여 줄 필요가 있으면 `GunTextFormatter.AddConditionLines`에 한 갈래를 더한다.
 3. 계산기는 바꾸지 않는다. 지금 적용 중인 부품을 뺀 나머지를 세는 통로를 이미 준다.
 
-### 새 꼬리표 추가
+### 새 태그 추가
 
-`PartTag`에 값을 더하면 `UiText.TagName`(꼬리표 이름)과 `UiText.GunNoun`(그 꼬리표가 가장 많을 때의 총 이름, R-35)에 한 줄씩 더한다. 총 이름을 빠뜨리면 `GunNamingTests.EveryTag_HasAGunNoun`이 실패한다.
+`PartTag`에 값을 더하면 `UiText.TagName`(태그 이름)과 `UiText.GunNoun`(그 태그가 가장 많을 때의 총 이름, R-35)에 한 줄씩 더한다. 총 이름을 빠뜨리면 `GunNamingTests.EveryTag_HasAGunNoun`이 실패한다.
 
 ### 새 적 행동 추가(예: 숨었다 튀어나오는 로봇)
 
@@ -989,7 +989,7 @@ sequenceDiagram
 | 유스케이스·규칙 | 클래스 | 테스트 |
 |---|---|---|
 | UC-01 런 시작 | `GameFlow.StartNewRun`, `RunSession` | `GameFlowTests.StartNewRun_ShowsStageSelect` |
-| UC-02 방 고르기, R-17 | `RouteGenerator`, `StageSelectState`, `BuiltInRooms`(방마다 잘 나오는 부품), `ScreenModelFactory.CreateStageOption`(꼬리표·부품·적), `StageSelectScreen`(진행 줄, 카드, 단축키) | `RunSessionTests.Route_*`(보스 전까지 전투 방만, 보스 무작위), `GameFlowTests.ChoosingCombatRoom_StartsCombat`, `ContentTests.EveryPart_IsFavoredBySomeCombatRoom`, `ScreenModelFactoryTests.StageOption_*`(같은 부품 합치기·순서, 실제 방의 적 순서와 몫, 보스), `ScreenModelFactoryTests.StageSelect_MarksTagsAlreadyOnTheGuns` |
+| UC-02 방 고르기, R-17 | `RouteGenerator`, `StageSelectState`, `BuiltInRooms`(방마다 잘 나오는 부품), `ScreenModelFactory.CreateStageOption`(태그·부품·적), `StageSelectScreen`(진행 줄, 카드, 단축키) | `RunSessionTests.Route_*`(보스 전까지 전투 방만, 보스 무작위), `GameFlowTests.ChoosingCombatRoom_StartsCombat`, `ContentTests.EveryPart_IsFavoredBySomeCombatRoom`, `ScreenModelFactoryTests.StageOption_*`(같은 부품 합치기·순서, 실제 방의 적 순서와 몫, 보스), `ScreenModelFactoryTests.StageSelect_MarksTagsAlreadyOnTheGuns` |
 | UC-03 전투, R-07~R-09 | `CombatWorld`(`FireVolley`: 짝수 발 반 칸 비키기), `GunMount`, `*Trigger` | `CombatWorldTests` 전체(`EvenVolley_SendsOneProjectileAtTheTarget_AlternatingSides`) |
 | UC-04 보상, R-10, R-11 | `RewardState`, `RunSession`, `OfferGenerator`, `RewardScreen`(단축키) | `RunSessionTests.AddJunk_*`, `TakeReward*`, `Offer_CannotBeResolvedTwice`, `OfferGeneratorTests`, `GameFlowTests.PendingReward_*` |
 | UC-05 리롤, R-12 | `RunSession.TryReroll`, `EconomyRules.RerollCost` | `RunSessionTests.Reroll_*`, `EconomyTests.RerollCost_Escalates`, `GameFlowTests.RerollWithoutScrap_*` |
@@ -1001,7 +1001,7 @@ sequenceDiagram
 | R-01 스탯 | `StatSheet`, `StatModifier`, `PartInstance` | `StatsTests`, `GunBuildTests` |
 | R-04 무게 | `QuadraticOverloadPenalty` | `GunBuildTests.Weight_*` |
 | R-05, R-06 열기·고장(과열은 다 식어야 풀린다) | `GunMount`, `GunRules`, `GunBuild.SecondsToOverheat`, `GunTextFormatter`(과열까지 시간) | `GunMountTests`, `GunBuildTests.SecondsToOverheat_*`, `TextFormattingTests.Heat_*` |
-| R-41 과열 풀리는 열(온도 조절기) | `GunStat.OverheatRecover`, `GunRules.OverheatRecoverRatioFor`, `GunMount.Tick`, `ShotBoostEstimate`, `BuiltInParts.Thermostat`(부엌), `PartTextFormatter`("과열이 열 45%까지만 식으면 풀림"), `GunTextFormatter`(미리보기 "과열 풀리는 열 0% → 45%") | `SpecialPartTests.OverheatRecover_LetsTheGunFireBeforeItIsCold`, `HeatBonusEstimate_MatchesFiringTheMountFor30Seconds`(풀리는 열 0.45 경우), `TextFormattingTests.OverheatRecover_SaysAtWhatHeatTheGunFiresAgain` |
+| R-41 과열 풀리는 열(온도 조절기) | `GunStat.OverheatRecover`, `GunRules.OverheatRecoverRatioFor`, `GunMount.Tick`, `ShotBoostEstimate`, `BuiltInParts.Thermostat`(부엌), `PartTextFormatter`("과열이 열 45%까지만 식으면 풀림"), `GunTextFormatter`(총 카드 "과열이 열 45%까지 식으면 풀림", 미리보기 특수 수치 "과열 풀리는 열 0% → 45%") | `SpecialPartTests.OverheatRecover_LetsTheGunFireBeforeItIsCold`, `HeatBonusEstimate_MatchesFiringTheMountFor30Seconds`(풀리는 열 0.45 경우), `TextFormattingTests.OverheatRecover_SaysAtWhatHeatTheGunFiresAgain`, `GunCard_ExplainsSpecialShots_*`(총 카드 줄) |
 | R-42 보이는 정수 | `GunStatInfo.DisplayStep`, `StatModifier.LerpTo`(칸에 맞춰 반올림), 적중 효과 `Lerp`(1%), `MathUtil.Snap`, `BuiltInParts.Points`, `TextUtil.Stat`·`Times`, `PartTextFormatter`(고정값·배수·적중 효과 문구), `GunTextFormatter`(총 카드·미리보기의 정수 표기, 과적은 "공속 −11%") | `ContentTests.EveryShownNumber_IsAWholeNumber`, `ContentTests.Rolls_LandOnWholeShownNumbers`, `TextFormattingTests.Stats_AreShownAsWholeNumbers`, `FireModeTests.Texts_ShowTheModeOnCardPreviewAndName_AndASecondTorchAsOff`(공속 ×8 · 피해 ÷7) |
 | R-25 보이는 부작용만 | `BuiltInParts`(고장·흔들림 0) | `ContentTests.Content_KeepsMalfunctionAndInaccuracyOff` |
 | R-13 건너뛰기 | `EconomyRules.SkipReward`, `RunSession.SkipReward` | `EconomyTests.SkipReward_*`, `RunSessionTests.SkipReward_PaysScrap` |
@@ -1013,7 +1013,7 @@ sequenceDiagram
 | R-23 치명타 | `GunStat.CritChance/CritMultiplier`, `Projectile.MakeCritical`, `GunStats.ExpectedCritFactor` | `CombatWorldTests.CriticalHit_MultipliesDamage`, `GunBuildTests.Crit_*` |
 | R-29 방의 벽 | `ArenaBounds`, `CombatWorld`(이동·등장·탄), `CombatRenderer`(바닥·벽·카메라) | `EnemyBehaviorTests.Arena_*`, `Player_StaysInsideTheArena`, `Spawns_*`, `Projectile_VanishesAtTheWall`, `ContentTests.EveryRoom_HasItsOwnFloorColor` |
 | R-30 적 행동, 적 탄, 예고 | `IEnemyBehavior`, `IEnemyContext`, `*Behavior`, `EnemyShot`, `CombatWorld.UpdateEnemies/UpdateEnemyShots` | `EnemyBehaviorTests.Shooter_*`, `Charger_*`, `Bouncer_*`, `Summoner_*`, `Spinner_*`, `EveryBuiltInEnemy_*` |
-| R-28 예상 DPS | `GunBuild.EstimatedDps`, `DamageEstimate`, `IDamageEstimating`(`ExplosionTrigger`, `BurnTrigger`), `ShotBoostEstimate` | `GunBuildTests.EstimatedDps_*`, `SpecialPartTests.EstimatedDps_*`, `TextFormattingTests.GunCard_ShowsDps_*` |
+| R-28 예상 DPS(화면에는 없음, R-49) | `GunBuild.EstimatedDps`, `DamageEstimate`, `IDamageEstimating`(`ExplosionTrigger`, `BurnTrigger`), `ShotBoostEstimate` | `GunBuildTests.EstimatedDps_*`, `SpecialPartTests.EstimatedDps_*`, `TextFormattingTests.GunCard_NamesHitEffects_*` |
 | R-31 강해지는 탄 | `GunStat.HeatDamageBonus/OverheatBurstBonus/BigShotBonus`, `GunMount.NextShotBoost`, `ShotBoost`, `Projectile.Boost`, `ShotBoostEstimate`, `ScreenModelFactory`(HUD), `CombatRenderer` | `SpecialPartTests.HeatDamage_*`, `OverheatBurst_*`, `BigShot_*`, `EmpoweredShots_*`, `HeatBonuses_*`, `HeatBonusEstimate_*`, `TextFormattingTests.SpecialShotStats_*`, `GunCard_ExplainsSpecialShots_*` |
 | R-32 벽 튕김 | `GunStat.WallBounce`, `Projectile.WallBounceLeft`, `CombatWorld.BounceOffWall` | `SpecialPartTests.WallBounce_*`, `StatsTests.GunStats_ClampsToLimits_*` |
 | R-33 같은 총의 부품을 보는 효과 | `IPartBuildSink`, `PerTagStatEffect`, `LeanBuildEffect`, `GunBuildCalculator`, `GunTextFormatter`(조건 줄·꺼짐 알림) | `SpecialPartTests.PerTag_*`, `LeanBuild_*`, `PartAwareEffects_*`, `TextFormattingTests.PartAwareEffects_*`, `GunCard_ShowsPartConditions_*` |
@@ -1026,6 +1026,7 @@ sequenceDiagram
 | R-46 자폭 | `KamikazeBehavior`, `IEnemyContext.SelfDestruct`, `CombatEventType.EnemyExploded`, `CombatRenderer`(붉은 고리·파편·흔들림), `CombatAudio`(낮은 폭발), `BuiltInEnemies.Microwave` | `EnemyBehaviorTests.Kamikaze_TicksThenBlows_HurtingThePlayerAndNeighbors_WithoutJunk` |
 | R-47 고침 | `HealerBehavior`, `IEnemyContext.HealAllies`, `CombatEventType.EnemyHealed`, `CombatRenderer`(초록 고리), `BuiltInEnemies.WirelessCharger` | `EnemyBehaviorTests.Healer_PulseMendsNearbyAllies_ButNotBossesOrFarOnes` |
 | R-48 바닥 위험 지대 | `FloorHazard`, `TrailBehavior`, `IEnemyContext.LeaveHazard`, `CombatWorld.UpdateHazards`, `CombatRules.MaxHazards`, `CombatRenderer.DrawHazards`, `BuiltInEnemies.Iron` | `EnemyBehaviorTests.Trail_LeavesHotPatches_ThatHurtThePlayer_AndCoolDown` |
+| R-49 바뀌는 것은 고르는 화면에, 전부는 총 정보에, 값만 색칠 | `GunTextFormatter.CreatePreview`(`BasicChanges`·`SpecialChanges`), `GunTextFormatter.CreateCard`(`BasicStats` 여섯·`SpecialLines` 기본값에서 달라진 것·`SummaryText`, 과열 풀리는 열 줄), `GunStatLineViewModel`, `ImGuiDraw.PreviewBody`·`BasicStatGrid`·`StatLineText`·`ColorNumbers`·`EffectLine`·`GunSummary`, `RewardScreen`, `GunInfoScreen`, `HudScreen`·`StageSelectScreen`·`WorkbenchScreen`(DPS 없음) | `TextFormattingTests.GunPreview_ShowsBeforeAndAfter`(바뀐 피해만·관통은 특수로), `GunCard_NamesHitEffects_AndThePreviewAddsTheNewOne`(총 정보 기초 여섯·관통 0은 없음), `GunCard_ExplainsSpecialShots_*`, `GunCard_ShowsPartConditions_AndPreviewWarnsWhenOneSwitchesOff`, `FireModeTests.Texts_*`, `ScreenModelFactoryTests.Workbench_PreviewsEveryBagPartOnEveryGun`. 색칠은 목업과 Unity로 본다 |
 | 효과음(요구사항 규칙 21, NFR-07) | `SoundCue`, `ISoundEffects`, `SilentSoundEffects`, `GameStateBase.PlayResult`, 상태 객체들, `CombatViewGroup`, `CombatEventType.GunFired`, `SoundSynth`, `SoundBank`, `SfxPlayer`, `SoftClipper`, `CombatAudio`, `FlowSounds` | `GameFlowTests.Sounds_FollowWhatHappened_FromRouteToReward`, 흐름 테스트마다 마지막 신호 확인(거절·클리어·보강·패배·사기·승리), `GameFlowTests.CombatViewGroup_PassesEveryCallToEachView`, `CombatWorldTests.GunFired_ComesOncePerVolley_WithTheVolleyDamage`. 소리 자체는 같은 계산을 파이썬으로 돌려 들어 보고 확인했다(유니티 테스트 없음) |
 | R-37 AI 그림 | `ArtLibrary`(`Get`, 모습 여럿 `GetLook`, `GetTile`, 그림자 `ShadowOf`), `ArtShadow`(그림을 재서 만든 픽셀 그림자), `GunSkins`(테이프만 칠한 총 그림), `GunMount.Aim`(겨눈 방향), `CombatRenderer`(그림·도형 고르기, 총·바닥 색 곱하기, 좌우 뒤집기, 잡동사니 모습 고르기, `DrawShadow`), `GameBootstrapper`, `tools/art/` | `ArtAssetTests.EveryEnemy_AndThePlayerSide_HaveArt`(id마다 그림 파일이 있다), `Junk_HasSeveralLooks`(잡동사니 모습이 둘 이상이다), `ArtTextures_ImportWithTheirOwnPixels`(2의 거듭제곱 맞추기·밉맵·압축 없이 점 필터로 들인다). 보이는 모양·크기·그리는 순서와 그림자의 크기·자리·진하기는 플레이로 확인 |
 | R-40 도트 규칙과 손맛 연출 | `CombatRenderer`(`WorldPixelsPerUnit`, `ArtSize`, `Snap`, `ApplyCamera`·`Shake`, 걸음·들썩임, `FlashOf`·`IsFlashing`으로 번쩍임, `DrawBurn`·`HeatOf`로 불타는 적, 파티클, `ScatterDecals`, 벽 타일, 비네트), `ArtLibrary.FlashOf`·`HeatOf`, `SpriteFactory`(`Disc`, 도트 원·고리, `Pixel`, `Vignette`), `tools/art/recipes.py`(32px 기준) | `CombatWorldTests.Burn_DoesNotKeepTheEnemyFlashing`(화상으로는 번쩍이지 않는다). 나머지는 Unity 화면 코드라 테스트 없음. `ArtAssetTests`가 새 그림(`wall`, `decal-*`)의 들이는 설정도 본다. 도트 크기·떨림·연출 세기는 플레이로 확인 |

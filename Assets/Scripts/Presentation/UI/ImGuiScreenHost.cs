@@ -21,8 +21,11 @@ namespace TapedLoaded.Presentation.UI
         public const float ReferenceWidth = 1280f;
         public const float ReferenceHeight = 720f;
 
-        /// <summary>모달 뒤 배경. 전투 화면이 거의 안 보일 만큼 어둡게 덮는다.</summary>
-        private static readonly Color BackdropColor = new Color(0.03f, 0.03f, 0.03f, 0.88f);
+        /// <summary>
+        /// 모달 뒤 배경. 전투 화면이 거의 안 보일 만큼 어둡게 덮는다. 0.88일 때는 뒤의 적·잡동사니가 카드 사이로 비쳐서
+        /// 고르는 화면이 어수선했다(플레이테스트 7차).
+        /// </summary>
+        private static readonly Color BackdropColor = new Color(0.03f, 0.03f, 0.04f, 0.96f);
 
         private readonly Queue<Action> _pending = new Queue<Action>();
         private readonly List<ImGuiScreen> _modals = new List<ImGuiScreen>();

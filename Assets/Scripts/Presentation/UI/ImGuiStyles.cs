@@ -1,4 +1,5 @@
 using System;
+using System.Text.RegularExpressions;
 using TapedLoaded.App.Models;
 using UnityEngine;
 
@@ -255,10 +256,14 @@ namespace TapedLoaded.Presentation.UI
 
         public static string Colored(string text, string hex) => "<color=" + hex + ">" + text + "</color>";
 
-        /// <summary>효과 한 줄. 이로운 줄은 초록 "+", 부작용은 빨강 "-". 범위는 보여 줄 때만 흐리게 붙인다.</summary>
+        /// <summary>
+        /// 효과 한 줄. 앞머리 "+"(이로움)·"-"(부작용)와 글 속의 수치만 초록·빨강이고 나머지는 보통 글자색이다.
+        /// 줄 전체를 칠하면 색 덩어리가 되어 숫자가 안 읽혔다. 범위는 보여 줄 때만 흐리게 붙인다.
+        /// </summary>
         public static string EffectLine(EffectLineViewModel line, bool showRange)
         {
-            string text = Colored((line.IsDrawback ? "- " : "+ ") + line.Text, line.IsDrawback ? DrawbackHex : BenefitHex);
+            string hex = line.IsDrawback ? DrawbackHex : BenefitHex;
+            string text = Colored(line.IsDrawback ? "- " : "+ ", hex) + ColorNumbers(line.Text, hex);
             return showRange && line.HasRange ? text + Colored("  [" + line.Range + "]", MutedHex) : text;
         }
 
@@ -305,7 +310,7 @@ namespace TapedLoaded.Presentation.UI
         }
 
         /// <summary>
-        /// 부품 카드 내용(사각형 버전). 제목·무게 → 희귀도·꼬리표 → 효과 줄 → 맨 아래 설명 순서.
+        /// 부품 카드 내용(사각형 버전). 제목·무게 → 희귀도·태그 → 효과 줄 → 맨 아래 설명 순서.
         /// 공간이 모자라면 아래쪽(설명)부터 생략한다.
         /// </summary>
         public static void PartCard(Rect rect, PartCardViewModel card, ImGuiStyles styles, bool showRanges)
@@ -338,7 +343,7 @@ namespace TapedLoaded.Presentation.UI
         /// <summary>부품 카드 내용(GUILayout 버전). 바깥에서 BeginVertical로 감싸서 쓴다.</summary>
         public static void PartCardBody(PartCardViewModel card, ImGuiStyles styles, bool showRanges)
         {
-            // 줄바꿈되는 라벨을 가로 묶음에 넣으면 폭 계산이 틀어져서 제목과 희귀도·꼬리표·무게를 각각 한 줄로 쓴다.
+            // 줄바꿈되는 라벨을 가로 묶음에 넣으면 폭 계산이 틀어져서 제목과 희귀도·태그·무게를 각각 한 줄로 쓴다.
             GUILayout.Label(Colored(card.Title, RarityHex(card.RarityRank)), styles.Header);
             GUILayout.Label(MetaLine(card, true), styles.Small);
 
@@ -349,26 +354,107 @@ namespace TapedLoaded.Presentation.UI
         }
 
         /// <summary>
-        /// "이 총에 붙이면" 미리보기 내용. 총 이름 → DPS 변화(크게) → 열 → 적재 → 그 밖의 변화.
-        /// 안 바뀌는 열 줄은 흐리게 그려서 바뀌는 것에 눈이 가게 한다. 바탕(버튼이나 상자)은 호출하는 쪽이 먼저 그린다.
+        /// "이 총에 붙이면" 미리보기 내용(작업대·상점). 총 이름 → 바뀌는 기초 능력치(3칸씩) → 바뀌는 특수 수치 → 열 → 적재(R-49).
+        /// 바탕(버튼이나 상자)은 호출하는 쪽이 먼저 그린다.
         /// </summary>
         /// <param name="footer">오른쪽 아래 안내. 누르면 붙는 칸이면 "여기에 붙이기", 보기만 하는 칸이면 null.</param>
         public static void GunPreview(Rect rect, GunPreviewViewModel preview, ImGuiStyles styles, string footer = "여기에 붙이기")
         {
             string title = Colored(preview.GunName, preview.ColorHex);
             if (!string.IsNullOrEmpty(preview.NewName)) title += Colored(" → " + preview.NewName, preview.ColorHex);
-            GUI.Label(new Rect(rect.x, rect.y, rect.width, 24f), title, styles.Header);
+            GUI.Label(new Rect(rect.x, rect.y, rect.width, 20f), title, styles.Header);
 
             bool hasFooter = !string.IsNullOrEmpty(footer);
-            string dpsHex = preview.DpsTrend > 0 ? BenefitHex : preview.DpsTrend < 0 ? DrawbackHex : TextHex;
             float bottom = hasFooter ? rect.yMax - 18f : rect.yMax;
-            float y = rect.y + 28f;
-            y = StackLabel(rect, y, Colored(preview.DpsText, dpsHex), styles.Body, bottom);
-            y = StackLabel(rect, y, Colored(preview.HeatText, HeatHex(preview.HeatTrend, preview.HeatWarning)), styles.Small, bottom);
-            y = StackLabel(rect, y, preview.Overloaded ? Colored(preview.LoadText, DrawbackHex) : preview.LoadText, styles.Small, bottom);
-            if (!string.IsNullOrEmpty(preview.ExtraText)) StackLabel(rect, y, Colored(preview.ExtraText, HintHex), styles.Small, bottom);
-
+            float y = PreviewBody(new Rect(rect.x, rect.y + 22f, rect.width, 0f), preview, styles, bottom);
             if (hasFooter) GUI.Label(new Rect(rect.x, rect.yMax - 18f, rect.width, 18f), Colored(footer, MutedHex), styles.SmallRight);
+        }
+
+        /// <summary>
+        /// 미리보기 본문: 바뀌는 기초 능력치(3칸씩) → 바뀌는 특수 수치(한 줄, 넘치면 줄바꿈) → 열 → 적재. 다음 y를 돌려준다.
+        /// 아무 능력치도 안 바뀌면 "능력치 변화 없음"을 흐리게. 안 바뀌는 능력치는 총 정보(Tab)에서 본다(R-49).
+        /// </summary>
+        public static float PreviewBody(Rect column, GunPreviewViewModel preview, ImGuiStyles styles, float bottom)
+        {
+            float y = column.y;
+            if (preview.BasicChanges.Length == 0 && preview.SpecialChanges.Length == 0)
+            {
+                y = StackLabel(column, y, Colored("능력치 변화 없음", MutedHex), styles.Header, bottom);
+            }
+            else
+            {
+                y = BasicStatGrid(column, preview.BasicChanges, styles.Header, bottom);
+            }
+
+            y += 2f;
+            if (preview.SpecialChanges.Length > 0)
+            {
+                var parts = new string[preview.SpecialChanges.Length];
+                for (int i = 0; i < parts.Length; i++) parts[i] = StatLineText(preview.SpecialChanges[i]);
+                // 앞에 흐린 "특수"를 달아 위의 기초 능력치 격자와 갈라 보이게 한다.
+                y = StackLabel(column, y, Colored("특수  ", MutedHex) + string.Join(Colored(" · ", MutedHex), parts), styles.Header, bottom);
+            }
+
+            y = StackLabel(column, y, Colored(preview.HeatText, HeatHex(preview.HeatTrend, preview.HeatWarning)), styles.Small, bottom);
+            return StackLabel(column, y, preview.Overloaded ? Colored(preview.LoadText, DrawbackHex) : Colored(preview.LoadText, MutedHex), styles.Small, bottom);
+        }
+
+        /// <summary>능력치 칸을 한 줄에 셋씩. 다음 y를 돌려준다. bottom을 넘는 줄은 그리지 않는다.</summary>
+        public static float BasicStatGrid(Rect area, GunStatLineViewModel[] lines, GUIStyle style, float bottom)
+        {
+            const float line = 18f;
+            const int columns = 3;
+            if (lines == null || lines.Length == 0) return area.y;
+            float cell = Mathf.Floor(area.width / columns);
+            for (int i = 0; i < lines.Length; i++)
+            {
+                float rowY = area.y + (i / columns) * line;
+                if (rowY + line > bottom) break;
+                GUI.Label(new Rect(area.x + (i % columns) * cell, rowY, cell, line), StatLineText(lines[i]), style);
+            }
+
+            return area.y + ((lines.Length + columns - 1) / columns) * line;
+        }
+
+        /// <summary>
+        /// 능력치 한 칸을 값만 색칠한 글로. 안 바뀐 것: 흐린 이름 + 값. 바뀐 것: 이름 + 흐린 전 값 → 색칠한 뒤 값(좋아지면 초록, 나빠지면 빨강, 좋고 나쁨이 없으면 노랑).
+        /// 글 전체를 칠하면 줄마다 색 덩어리가 되어 숫자가 안 읽혔다.
+        /// </summary>
+        public static string StatLineText(GunStatLineViewModel line)
+        {
+            string text;
+            if (!line.Changed)
+            {
+                text = Colored(line.Label, MutedHex) + " " + Colored(line.After, TextHex);
+            }
+            else
+            {
+                string hex = line.Trend > 0 ? BenefitHex : line.Trend < 0 ? DrawbackHex : HintHex;
+                text = Colored(line.Label, TextHex) + " ";
+                if (line.Before.Length > 0) text += Colored(line.Before + " → ", MutedHex);
+                text += Colored(line.After, hex);
+            }
+
+            return line.Note.Length > 0 ? text + " " + Colored(line.Note, MutedHex) : text;
+        }
+
+        private static readonly Regex NumberToken = new Regex(@"[×÷][0-9]+(?:\.[0-9]+)?|[+\-−]?[0-9]+(?:\.[0-9]+)?(?:%|°/초|초)?", RegexOptions.Compiled);
+
+        /// <summary>글 속의 수치(+3, −20, 43%, 184°/초, ×8, ÷7)만 hex로 칠하고 나머지는 보통 글자색으로.</summary>
+        public static string ColorNumbers(string text, string hex)
+        {
+            if (string.IsNullOrEmpty(text)) return string.Empty;
+            var result = new System.Text.StringBuilder(text.Length + 32);
+            int last = 0;
+            foreach (Match match in NumberToken.Matches(text))
+            {
+                if (match.Index > last) result.Append(Colored(text.Substring(last, match.Index - last), TextHex));
+                result.Append(Colored(match.Value, hex));
+                last = match.Index + match.Length;
+            }
+
+            if (last < text.Length) result.Append(Colored(text.Substring(last), TextHex));
+            return result.ToString();
         }
 
         /// <summary>
@@ -381,14 +467,25 @@ namespace TapedLoaded.Presentation.UI
             return MutedHex;
         }
 
-        /// <summary>총 카드 요약(이름과 DPS → 스탯 → 열 → 적재). 부품 목록은 화면마다 다르게 그린다.</summary>
+        /// <summary>
+        /// 총 정보 요약(GUILayout 안에서): 이름 → "기초 능력치" 여섯(3칸 × 2줄) → 열·적재 → "특수" 기본값에서 달라진 것만(R-49).
+        /// 부품 목록은 화면마다 다르게 그린다.
+        /// </summary>
         public static void GunSummary(GunCardViewModel gun, ImGuiStyles styles)
         {
-            GUILayout.Label(Colored(gun.Name, gun.ColorHex) + "   " + Colored(gun.DpsText, TextHex), styles.Header);
-            for (int i = 0; i < gun.StatLines.Length; i++) GUILayout.Label(gun.StatLines[i], styles.Small);
-
+            GUILayout.Label(Colored(gun.Name, gun.ColorHex), styles.Header);
+            GUILayout.Space(4f);
+            GUILayout.Label(Colored("기초 능력치", MutedHex), styles.Small);
+            int rows = (gun.BasicStats.Length + 2) / 3;
+            Rect grid = GUILayoutUtility.GetRect(10f, rows * 18f, GUILayout.ExpandWidth(true), GUILayout.Height(rows * 18f));
+            BasicStatGrid(grid, gun.BasicStats, styles.Header, grid.yMax);
             GUILayout.Label(gun.HeatWarning ? Colored(gun.HeatText, DrawbackHex) : gun.HeatText, styles.Small);
             GUILayout.Label(gun.Overloaded ? Colored(gun.LoadText, DrawbackHex) : gun.LoadText, styles.Small);
+
+            GUILayout.Space(6f);
+            GUILayout.Label(Colored("특수", MutedHex), styles.Small);
+            if (gun.SpecialLines.Length == 0) GUILayout.Label(Colored("없음", MutedHex), styles.Small);
+            for (int i = 0; i < gun.SpecialLines.Length; i++) GUILayout.Label(ColorNumbers(gun.SpecialLines[i], HintHex), styles.Small);
         }
     }
 }

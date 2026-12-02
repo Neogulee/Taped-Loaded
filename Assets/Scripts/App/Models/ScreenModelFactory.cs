@@ -19,7 +19,7 @@ namespace TapedLoaded.App.Models
     /// </summary>
     public sealed class ScreenModelFactory
     {
-        /// <summary>방 카드에 싣는 잘 나오는 부품·많이 나오는 꼬리표의 최대 수(UC-02).</summary>
+        /// <summary>방 카드에 싣는 잘 나오는 부품·많이 나오는 태그의 최대 수(UC-02).</summary>
         private const int MaxStageLoot = 6;
         private const int MaxStageTags = 3;
 
@@ -90,7 +90,7 @@ namespace TapedLoaded.App.Models
             };
         }
 
-        /// <summary>방 카드 하나. 루트 테이블에서 많이 나오는 꼬리표와 부품을, 등장 표에서 나오는 적을 뽑는다.</summary>
+        /// <summary>방 카드 하나. 루트 테이블에서 많이 나오는 태그와 부품을, 등장 표에서 나오는 적을 뽑는다.</summary>
         public StageOptionViewModel CreateStageOption(RoomDefinition room, ICollection<PartTag> tagsInBuild)
         {
             if (room == null) throw new ArgumentNullException(nameof(room));
@@ -137,7 +137,7 @@ namespace TapedLoaded.App.Models
                 lootCards[i] = new StageLootViewModel { Title = part.DisplayName, RarityRank = part.Rarity.Rank };
             }
 
-            // 많이 나오는 꼬리표: 가중치 합이 큰 순서, 같으면 꼬리표 순서.
+            // 많이 나오는 태그: 가중치 합이 큰 순서, 같으면 태그 순서.
             var tags = new List<PartTag>(tagWeights.Keys);
             tags.Sort((a, b) =>
             {
@@ -197,7 +197,7 @@ namespace TapedLoaded.App.Models
             Share = share,
         };
 
-        /// <summary>지금 총 3자루에 붙은 부품의 꼬리표 전부.</summary>
+        /// <summary>지금 총 3자루에 붙은 부품의 태그 전부.</summary>
         private static HashSet<PartTag> TagsInBuild(RunSession run)
         {
             var tags = new HashSet<PartTag>();
@@ -391,7 +391,6 @@ namespace TapedLoaded.App.Models
                     Jammed = mount.IsJammed,
                     JamChance = mount.CurrentJamChance(world.GunRules),
                     Overloaded = mount.Build.IsOverloaded,
-                    Dps = mount.Build.EstimatedDps,
                     BoostText = BoostStatus(mount, world.GunRules),
                 };
             }

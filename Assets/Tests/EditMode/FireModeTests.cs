@@ -132,17 +132,20 @@ namespace TapedLoaded.Tests
             Assert.AreEqual("공격 방식 → 화염 방사: 공속 ×8 · 피해 ÷7 · 관통 +3", card.Lines[0].Text);
 
             GunPreviewViewModel preview = guns.CreatePreview(gun, 0, first);
-            StringAssert.StartsWith("→ 화염 방사", preview.ExtraText);
-            Assert.AreEqual("노란 화염방사기", preview.NewName);
+            Assert.AreEqual("노란 화염방사기", preview.NewName, "방식이 바뀌는 건 새 이름으로 보인다");
+            Assert.AreEqual("공격 방식", preview.SpecialChanges[0].Label);
+            Assert.AreEqual("화염 방사", preview.SpecialChanges[0].After);
+            Assert.AreEqual(1, preview.BasicChanges.First(s => s.Label == "공속").Trend);
+            Assert.AreEqual(-1, preview.BasicChanges.First(s => s.Label == "피해").Trend);
 
             gun.Attach(first);
-            Assert.Contains("공격 방식: 화염 방사", guns.CreateCard(gun, 0, economy).StatLines);
+            Assert.Contains("공격 방식: 화염 방사", guns.CreateCard(gun, 0, economy).SpecialLines);
 
             PartInstance second = Torch(2);
-            StringAssert.StartsWith("가스 토치 안 켜짐 (이미 화염 방사)", guns.CreatePreview(gun, 0, second).ExtraText);
+            Assert.AreEqual("가스 토치 안 켜짐 (이미 화염 방사)", guns.CreatePreview(gun, 0, second).SpecialChanges[0].ToString());
 
             gun.Attach(second);
-            string[] lines = guns.CreateCard(gun, 0, economy).StatLines;
+            string[] lines = guns.CreateCard(gun, 0, economy).SpecialLines;
             Assert.IsTrue(lines.Any(l => l.StartsWith("가스 토치 꺼짐: 공격 방식은 총마다 하나")), string.Join(" / ", lines));
         }
 

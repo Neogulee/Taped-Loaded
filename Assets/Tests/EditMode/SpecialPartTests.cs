@@ -227,7 +227,7 @@ namespace TapedLoaded.Tests
             Assert.AreEqual(10f, gun.Build.Stats.Damage, 1e-4f, "자기 자신은 세지 않는다");
 
             gun.Attach(TestData.Instance(spring, 2));
-            Assert.AreEqual(10f, gun.Build.Stats.Damage, 1e-4f, "다른 꼬리표는 세지 않는다");
+            Assert.AreEqual(10f, gun.Build.Stats.Damage, 1e-4f, "다른 태그는 세지 않는다");
 
             gun.Attach(TestData.Instance(battery, 3));
             Assert.AreEqual(11f, gun.Build.Stats.Damage, 1e-4f, "나중에 붙인 부품도 센다");

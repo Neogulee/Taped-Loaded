@@ -5,8 +5,10 @@
 [member?] Scripts/App/Models/ScreenModelFactory.cs: .CompareTo
 [member?] Scripts/App/Models/ScreenModelFactory.cs: .IndexOf
 [member?] Scripts/App/Models/ScreenModelFactory.cs: .Sort
+[member?] Scripts/App/Models/TextFormatting.cs: .FindAll
 [member?] Scripts/App/Models/TextFormatting.cs: .IndexOf
 [member?] Scripts/App/Models/TextFormatting.cs: .RemoveRange
+[member?] Scripts/App/Models/TextFormatting.cs: .Sign
 [member?] Scripts/App/Views/ViewContracts.cs: .Clone
 [member?] Scripts/Domain/Combat/CombatWorld.cs: .MaxValue
 [member?] Scripts/Domain/Combat/CombatWorld.cs: .Sort
@@ -154,6 +156,7 @@
 [member?] Scripts/Presentation/UI/ImGuiScreenHost.cs: .keyCode
 [member?] Scripts/Presentation/UI/ImGuiScreenHost.cs: .type
 [member?] Scripts/Presentation/UI/ImGuiScreens.cs: .Alpha1
+[member?] Scripts/Presentation/UI/ImGuiScreens.cs: .CalcHeight
 [member?] Scripts/Presentation/UI/ImGuiScreens.cs: .CalcSize
 [member?] Scripts/Presentation/UI/ImGuiScreens.cs: .D
 [member?] Scripts/Presentation/UI/ImGuiScreens.cs: .DrawTextureWithTexCoords
@@ -162,6 +165,7 @@
 [member?] Scripts/Presentation/UI/ImGuiScreens.cs: .Keypad1
 [member?] Scripts/Presentation/UI/ImGuiScreens.cs: .KeypadEnter
 [member?] Scripts/Presentation/UI/ImGuiScreens.cs: .LeftArrow
+[member?] Scripts/Presentation/UI/ImGuiScreens.cs: .MiddleCenter
 [member?] Scripts/Presentation/UI/ImGuiScreens.cs: .NaN
 [member?] Scripts/Presentation/UI/ImGuiScreens.cs: .R
 [member?] Scripts/Presentation/UI/ImGuiScreens.cs: .Repaint
@@ -181,10 +185,16 @@
 [member?] Scripts/Presentation/UI/ImGuiScreens.cs: .unscaledTime
 [member?] Scripts/Presentation/UI/ImGuiScreens.cs: .verticalScrollbar
 [member?] Scripts/Presentation/UI/ImGuiScreens.cs: .white
+[member?] Scripts/Presentation/UI/ImGuiStyles.cs: .Append
 [member?] Scripts/Presentation/UI/ImGuiStyles.cs: .CalcHeight
+[member?] Scripts/Presentation/UI/ImGuiStyles.cs: .Compiled
+[member?] Scripts/Presentation/UI/ImGuiStyles.cs: .ExpandWidth
+[member?] Scripts/Presentation/UI/ImGuiStyles.cs: .GetRect
+[member?] Scripts/Presentation/UI/ImGuiStyles.cs: .Matches
 [member?] Scripts/Presentation/UI/ImGuiStyles.cs: .MiddleCenter
 [member?] Scripts/Presentation/UI/ImGuiStyles.cs: .Normal
 [member?] Scripts/Presentation/UI/ImGuiStyles.cs: .Repaint
+[member?] Scripts/Presentation/UI/ImGuiStyles.cs: .StringBuilder
 [member?] Scripts/Presentation/UI/ImGuiStyles.cs: .UpperLeft
 [member?] Scripts/Presentation/UI/ImGuiStyles.cs: .UpperRight
 [member?] Scripts/Presentation/UI/ImGuiStyles.cs: .a

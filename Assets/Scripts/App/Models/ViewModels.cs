@@ -51,14 +51,17 @@ namespace TapedLoaded.App.Models
 
         public string ColorHex { get; set; } = "#FFFFFF";
 
-        /// <summary>예) "DPS 38". 이름 옆에 크게 쓴다(R-28).</summary>
-        public string DpsText { get; set; } = string.Empty;
+        /// <summary>한 줄 요약. 예) "피해 18 × 1발 · 공속 12". 작업대·방 고르기의 좁은 총 칸에 쓴다.</summary>
+        public string SummaryText { get; set; } = string.Empty;
+
+        /// <summary>총 정보(R-27)의 기초 능력치 여섯(피해·탄 수·공속·사거리·탄속·탄 크기), 늘 다(R-49). 전과 후가 같은 줄이다.</summary>
+        public GunStatLineViewModel[] BasicStats { get; set; } = Array.Empty<GunStatLineViewModel>();
 
         /// <summary>
-        /// 피해·공속, 사거리·관통·튕김(·벽 튕김), 탄속·탄 크기, 치명타, 강해지는 탄, 적중 효과, 부품 조건.
-        /// 열과 적재는 따로 둔다.
+        /// 총 정보의 특수 수치. 기본값에서 달라진 것만(관통 0, 치명 0% 같은 줄은 없다): 공격 방식, 관통·튕김·벽 튕김·유도, 치명타,
+        /// 강해지는 탄, 과열 풀리는 열, 적중 효과, 부품 조건, 고장(R-49). 열과 적재는 따로 둔다.
         /// </summary>
-        public string[] StatLines { get; set; } = Array.Empty<string>();
+        public string[] SpecialLines { get; set; } = Array.Empty<string>();
 
         /// <summary>예) "열: 계속 쏘면 28초 뒤 과열"</summary>
         public string HeatText { get; set; } = string.Empty;
@@ -75,7 +78,7 @@ namespace TapedLoaded.App.Models
         public PartCardViewModel[] Parts { get; set; } = Array.Empty<PartCardViewModel>();
     }
 
-    /// <summary>방 후보 카드 하나(UC-02). 방에서 무엇이 나오는지를 글 한 줄 대신 꼬리표·부품·적으로 나눠 보여 준다.</summary>
+    /// <summary>방 후보 카드 하나(UC-02). 방에서 무엇이 나오는지를 글 한 줄 대신 태그·부품·적으로 나눠 보여 준다.</summary>
     public sealed class StageOptionViewModel
     {
         public string Title { get; set; } = string.Empty;
@@ -89,7 +92,7 @@ namespace TapedLoaded.App.Models
         /// <summary>전투 때 깔리는 바닥 색(R-29). 카드 머리띠를 이 색으로 칠한다.</summary>
         public string FloorColorHex { get; set; } = "#FFFFFF";
 
-        /// <summary>이 방에서 많이 나오는 꼬리표. 루트 가중치 합이 큰 순서로 최대 3개.</summary>
+        /// <summary>이 방에서 많이 나오는 태그. 루트 가중치 합이 큰 순서로 최대 3개.</summary>
         public StageTagViewModel[] Tags { get; set; } = Array.Empty<StageTagViewModel>();
 
         /// <summary>잘 나오는 부품. 루트 가중치가 큰 순서(같으면 희귀한 것 먼저)로 최대 6개.</summary>
@@ -110,7 +113,7 @@ namespace TapedLoaded.App.Models
         /// <summary>예) "화염"</summary>
         public string Name { get; set; } = string.Empty;
 
-        /// <summary>지금 총에 붙은 부품 가운데 이 꼬리표가 있는 것이 있는지. 꼬리표를 모으는 부품과 이어 보라는 표시다.</summary>
+        /// <summary>지금 총에 붙은 부품 가운데 이 태그가 있는 것이 있는지. 태그를 모으는 부품과 이어 보라는 표시다.</summary>
         public bool InBuild { get; set; }
     }
 
@@ -162,11 +165,14 @@ namespace TapedLoaded.App.Models
 
         public string ColorHex { get; set; } = "#FFFFFF";
 
-        /// <summary>예) "DPS 25 → 31 (+24%)"</summary>
-        public string DpsText { get; set; } = string.Empty;
+        /// <summary>바뀌는 기초 능력치만(피해·탄 수·공속·사거리·탄속·탄 크기 순서). 안 바뀐 것은 총 정보에서 본다(R-49).</summary>
+        public GunStatLineViewModel[] BasicChanges { get; set; } = Array.Empty<GunStatLineViewModel>();
 
-        /// <summary>DPS가 오르면 1, 내리면 -1, 거의 같으면 0.</summary>
-        public int DpsTrend { get; set; }
+        /// <summary>
+        /// 바뀌는 특수 수치만(부품 조건의 꺼짐, 공격 방식, 새 적중 효과, 강해지는 탄, 과열 풀리는 열, 치명, 관통·튕김·벽 튕김·유도). 앞의 셋까지(R-49).
+        /// 예상 DPS는 어디에도 없다.
+        /// </summary>
+        public GunStatLineViewModel[] SpecialChanges { get; set; } = Array.Empty<GunStatLineViewModel>();
 
         /// <summary>예) "열: 28초 뒤 과열 → 3초 뒤 과열", "열: 그대로 (과열 없음)"</summary>
         public string HeatText { get; set; } = string.Empty;
@@ -182,8 +188,36 @@ namespace TapedLoaded.App.Models
 
         public bool Overloaded { get; set; }
 
-        /// <summary>DPS·열·적재 말고 바뀌는 것. 예) "+화상 · 관통 1 → 3". 없으면 빈 문자열.</summary>
-        public string ExtraText { get; set; } = string.Empty;
+    }
+
+    /// <summary>
+    /// 능력치 한 칸(미리보기와 총 정보). 화면이 값만 색칠할 수 있게 이름·전·후를 나눠 넘긴다(R-49).
+    /// 예) 피해 18 → 11, 관통 0 → 2, 화상 추가, 고무 패킹 꺼짐 (다른 부품 3개).
+    /// </summary>
+    public sealed class GunStatLineViewModel
+    {
+        public string Label { get; set; } = string.Empty;
+
+        /// <summary>붙이기 전 값. 새로 생기거나 꺼지는 것(화상 추가, 고무 패킹 꺼짐)은 빈 문자열.</summary>
+        public string Before { get; set; } = string.Empty;
+
+        /// <summary>붙인 뒤 값. 예) "11", "추가", "꺼짐"</summary>
+        public string After { get; set; } = string.Empty;
+
+        /// <summary>뒤에 흐리게 붙는 설명. 예) "(과열 안 돼서 0)". 없으면 빈 문자열.</summary>
+        public string Note { get; set; } = string.Empty;
+
+        /// <summary>좋아지면 1, 나빠지면 -1, 좋고 나쁨이 없으면(공격 방식이 바뀜) 0.</summary>
+        public int Trend { get; set; }
+
+        public bool Changed => Before != After;
+
+        /// <summary>시험·기록용 한 줄. 예) "피해 18 → 11", "화상 추가", "피해 18"</summary>
+        public override string ToString()
+        {
+            string text = !Changed ? $"{Label} {After}" : Before.Length > 0 ? $"{Label} {Before} → {After}" : $"{Label} {After}";
+            return Note.Length > 0 ? text + " " + Note : text;
+        }
     }
 
     public sealed class RewardViewModel
@@ -288,9 +322,6 @@ namespace TapedLoaded.App.Models
         public float JamChance { get; set; }
 
         public bool Overloaded { get; set; }
-
-        /// <summary>예상 DPS(R-28). 전투 중에도 총 성능을 한눈에 보게 한다. 자세한 건 총 정보(Tab).</summary>
-        public float Dps { get; set; }
 
         /// <summary>강해지는 탄(R-31) 상태. 예) "열 피해 +45%", "강화 탄 3발", "큰 탄까지 2발". 없으면 빈 문자열.</summary>
         public string BoostText { get; set; } = string.Empty;
