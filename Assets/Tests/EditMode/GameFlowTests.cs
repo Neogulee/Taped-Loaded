@@ -25,18 +25,29 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
-        public void StartNewRun_GoesStraightIntoCombat_InTheRoomTheRunPicked()
+        public void StartNewRun_ShowsTheRoomTheRunPicked_AndDepartingStartsCombatThere()
         {
-            // UC-01, UC-02, R-68: 방을 고르는 화면 없이 런이 정한 첫 방에서 바로 싸운다.
+            // UC-01, UC-02, R-68: 고르지 않고, 런이 정한 첫 방이 어떤 곳인지 보여 준 뒤 출발하면 그 방에서 싸운다.
             GameFlow flow = NewFlow(new TestCatalog());
 
+            Assert.IsInstanceOf<StagePreviewState>(flow.CurrentState);
+            Assert.IsTrue(_views.StagePreview.Visible);
+            StagePreviewViewModel preview = _views.StagePreview.Model;
+            Assert.AreEqual(1, preview.StageNumber);
+            Assert.AreEqual(flow.Run.NextNode.Room.DisplayName, preview.Room.Title);
+            Assert.IsFalse(preview.Room.IsBoss);
+            Assert.AreEqual(3, preview.Guns.Length);
+            string room = flow.Run.NextNode.Room.Id;
+
+            _views.StagePreview.Listener.OnDepart();
+
             Assert.IsInstanceOf<CombatState>(flow.CurrentState);
+            Assert.IsFalse(_views.StagePreview.Visible);
             Assert.AreEqual(1, flow.StateDepth);
-            Assert.IsNotNull(flow.Run.CurrentNode);
+            Assert.AreEqual(room, flow.Run.CurrentNode.Room.Id, "보여 준 방에 들어간다");
             Assert.AreEqual(RoomKind.Combat, flow.Run.CurrentNode.Kind);
-            Assert.IsNull(flow.Run.NextNode, "방 안에서는 다음 방이 없다");
             StringAssert.Contains(flow.Run.CurrentNode.Room.DisplayName, _views.Hud.Model.StageTitle);
-            CollectionAssert.IsEmpty(_views.Sounds.Played, "고른 것이 없으니 확인음도 없다");
+            Assert.AreEqual(SoundCue.Confirm, _views.Sounds.Last);
             Assert.IsNotNull(_views.Combat.World);
             Assert.IsTrue(_views.Hud.Visible);
             Assert.AreEqual(3, _views.Hud.Model.Guns.Length);
@@ -47,7 +58,7 @@ namespace TapedLoaded.Tests
         [Test]
         public void PendingReward_CoversCombat_AndPopsAfterChoice()
         {
-            GameFlow flow = NewFlow(new TestCatalog());
+            GameFlow flow = NewFlowInCombat(new TestCatalog());
 
             flow.Run.AddJunk(8);
             flow.Tick(0.016f);
@@ -69,16 +80,16 @@ namespace TapedLoaded.Tests
         [Test]
         public void Sounds_FollowWhatHappened_FromCombatToReward()
         {
-            GameFlow flow = NewFlow(new TestCatalog());
+            GameFlow flow = NewFlowInCombat(new TestCatalog());
 
             flow.Run.AddJunk(8);
             flow.Tick(0.016f);
             _views.Reward.Listener.OnTakeToGun(0, 1);
 
             CollectionAssert.AreEqual(
-                new[] { SoundCue.RewardOffered, SoundCue.PartAttached },
+                new[] { SoundCue.Confirm, SoundCue.RewardOffered, SoundCue.PartAttached },
                 _views.Sounds.Played,
-                "보상이 뜨면 알림음, 붙이면 붙이는 소리");
+                "출발하면 확인음, 보상이 뜨면 알림음, 붙이면 붙이는 소리");
         }
 
         [Test]
@@ -107,7 +118,7 @@ namespace TapedLoaded.Tests
         public void RerollWithoutScrap_ShowsMessage_AndStaysOnReward()
         {
             GameRules rules = TestData.RichRules(0);
-            GameFlow flow = NewFlow(new TestCatalog(), rules);
+            GameFlow flow = NewFlowInCombat(new TestCatalog(), rules);
             flow.Run.AddJunk(8);
             flow.Tick(0.016f);
 
@@ -119,10 +130,10 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
-        public void ClearingStage_GoesToWorkbench_ThenIntoTheRoomItAnnounced()
+        public void ClearingStage_GoesToWorkbench_ThenShowsAndEntersTheRoomItAnnounced()
         {
-            // R-68: 작업대가 다음 방을 미리 알려 주고, 나가면 그 방에서 바로 싸운다.
-            GameFlow flow = NewFlow(new TestCatalog());
+            // R-68: 작업대가 다음 방 이름을 알려 주고, 나가면 그 방을 보여 준 뒤 출발하면 그 방에서 싸운다.
+            GameFlow flow = NewFlowInCombat(new TestCatalog());
             string cleared = flow.Run.CurrentNode.Room.Id;
 
             TickUntil(flow, () => flow.CurrentState is WorkbenchState);
@@ -138,7 +149,11 @@ namespace TapedLoaded.Tests
 
             _views.Workbench.Listener.OnContinue();
             Assert.AreEqual(SoundCue.Confirm, _views.Sounds.Last);
+            Assert.IsInstanceOf<StagePreviewState>(flow.CurrentState);
+            Assert.AreEqual(2, _views.StagePreview.Model.StageNumber);
+            Assert.AreEqual(_views.Workbench.Model.NextRoomName, _views.StagePreview.Model.Room.Title);
 
+            _views.StagePreview.Listener.OnDepart();
             Assert.IsInstanceOf<CombatState>(flow.CurrentState);
             Assert.AreEqual(1, flow.StateDepth);
             Assert.AreEqual(1, flow.Run.StageIndex);
@@ -149,7 +164,7 @@ namespace TapedLoaded.Tests
         public void Workbench_Reinforce_SpendsScrap_AndRaisesTheNextCostOfThatGun()
         {
             // UC-07, R-34
-            GameFlow flow = NewFlow(new TestCatalog());
+            GameFlow flow = NewFlowInCombat(new TestCatalog());
             TickUntil(flow, () => flow.CurrentState is WorkbenchState);
             int scrap = _views.Workbench.Model.Scrap;
             Assert.AreEqual(8, _views.Workbench.Model.Reinforce[0].Cost);
@@ -170,7 +185,7 @@ namespace TapedLoaded.Tests
         [Test]
         public void PlayerDeath_ShowsDefeat()
         {
-            GameFlow flow = NewFlow(new TestCatalog());
+            GameFlow flow = NewFlowInCombat(new TestCatalog());
             var combat = (CombatState)flow.CurrentState;
             combat.World.Player.Health = 0f;
 
@@ -197,7 +212,7 @@ namespace TapedLoaded.Tests
         [Test]
         public void GunInfo_PausesCombat_AndClosesWithTheSameKey()
         {
-            GameFlow flow = NewFlow(new TestCatalog());
+            GameFlow flow = NewFlowInCombat(new TestCatalog());
             var combat = (CombatState)flow.CurrentState;
             flow.Tick(0.05f);
             float elapsed = combat.World.Elapsed;
@@ -224,7 +239,7 @@ namespace TapedLoaded.Tests
         [Test]
         public void GunInfo_OpensOverReward_AndReturnsToIt()
         {
-            GameFlow flow = NewFlow(new TestCatalog());
+            GameFlow flow = NewFlowInCombat(new TestCatalog());
             flow.Run.AddJunk(8);
             flow.Tick(0.016f);
             Assert.IsInstanceOf<RewardState>(flow.CurrentState);
@@ -246,7 +261,7 @@ namespace TapedLoaded.Tests
         public void Workbench_VisitsShop_AndLeavingReturnsWithoutUsingAStage()
         {
             // UC-06, R-38: 스테이지를 끝낸 작업대에서 고물상에 들렀다 돌아온다. 다음 방에 들어갈 때까지 진열대는 그대로다.
-            GameFlow flow = NewFlow(new TestCatalog());
+            GameFlow flow = NewFlowInCombat(new TestCatalog());
             TickUntil(flow, () => flow.CurrentState is WorkbenchState);
             Assert.IsTrue(_views.Workbench.Model.ShopOpen);
 
@@ -272,7 +287,9 @@ namespace TapedLoaded.Tests
 
             _views.Shop.Listener.OnLeave();
             _views.Workbench.Listener.OnContinue();
-            Assert.IsInstanceOf<CombatState>(flow.CurrentState);
+            Assert.IsInstanceOf<StagePreviewState>(flow.CurrentState);
+            Assert.IsTrue(flow.Run.CanVisitShop, "다음 방을 보기만 해서는 아직 방에 들어가지 않았다");
+            _views.StagePreview.Listener.OnDepart();
             Assert.IsFalse(flow.Run.CanVisitShop, "방에 들어가면 고물상은 닫힌다");
         }
 
@@ -282,6 +299,10 @@ namespace TapedLoaded.Tests
             GameRules rules = TestData.RichRules();
             rules.Map.TotalStages = 1;
             GameFlow flow = NewFlow(new TestCatalog(), rules);
+            Assert.IsTrue(_views.StagePreview.Model.Room.IsBoss, "스테이지가 하나뿐이면 첫 방이 보스 방이다");
+            Assert.AreEqual("보스 방", _views.StagePreview.Model.Room.Title);
+            Assert.IsNotNull(_views.StagePreview.Model.Room.Boss);
+            _views.StagePreview.Listener.OnDepart();
 
             TickUntil(flow, () => flow.CurrentState is ResultState);
 
@@ -294,14 +315,23 @@ namespace TapedLoaded.Tests
             _views.Result.Listener.OnRestart();
 
             Assert.AreNotSame(finished, flow.Run);
-            Assert.IsInstanceOf<CombatState>(flow.CurrentState, "새 런도 첫 방에서 바로 시작한다");
-            Assert.AreEqual(0, flow.Run.StageIndex);
+            Assert.IsInstanceOf<StagePreviewState>(flow.CurrentState, "새 런도 첫 방을 보여 주며 시작한다");
+            Assert.AreEqual(1, _views.StagePreview.Model.StageNumber);
         }
 
+        /// <summary>새 런을 시작한다. 첫 방 보기 화면(UC-02)에 멈춰 있다.</summary>
         private GameFlow NewFlow(TestCatalog catalog, GameRules rules = null)
         {
             var flow = new GameFlow(catalog, rules ?? TestData.RichRules(), _views.ToGameViews(), _input, 1234);
             flow.StartNewRun(77);
+            return flow;
+        }
+
+        /// <summary>새 런을 시작하고 첫 방에 출발해 전투에 들어간다.</summary>
+        private GameFlow NewFlowInCombat(TestCatalog catalog, GameRules rules = null)
+        {
+            GameFlow flow = NewFlow(catalog, rules);
+            _views.StagePreview.Listener.OnDepart();
             return flow;
         }
 
@@ -316,6 +346,7 @@ namespace TapedLoaded.Tests
 
     internal sealed class FakeViews
     {
+        public readonly FakeStagePreviewView StagePreview = new FakeStagePreviewView();
         public readonly FakeCombatView Combat = new FakeCombatView();
         public readonly FakeHudView Hud = new FakeHudView();
         public readonly FakeRewardView Reward = new FakeRewardView();
@@ -325,7 +356,7 @@ namespace TapedLoaded.Tests
         public readonly FakeGunInfoView GunInfo = new FakeGunInfoView();
         public readonly FakeSounds Sounds = new FakeSounds();
 
-        public GameViews ToGameViews() => new GameViews(Combat, Hud, Reward, Workbench, Shop, Result, GunInfo, Sounds);
+        public GameViews ToGameViews() => new GameViews(StagePreview, Combat, Hud, Reward, Workbench, Shop, Result, GunInfo, Sounds);
     }
 
     internal sealed class FakeSounds : ISoundEffects
@@ -362,6 +393,24 @@ namespace TapedLoaded.Tests
             _gunInfoPressed = false;
             return pressed;
         }
+    }
+
+    internal sealed class FakeStagePreviewView : IStagePreviewView
+    {
+        public bool Visible { get; private set; }
+
+        public StagePreviewViewModel Model { get; private set; }
+
+        public IStagePreviewListener Listener { get; private set; }
+
+        public void Show(StagePreviewViewModel model, IStagePreviewListener listener)
+        {
+            Model = model;
+            Listener = listener;
+            Visible = true;
+        }
+
+        public void Hide() => Visible = false;
     }
 
     internal sealed class FakeCombatView : ICombatView

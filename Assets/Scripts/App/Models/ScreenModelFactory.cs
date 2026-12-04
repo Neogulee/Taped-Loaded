@@ -77,6 +77,79 @@ namespace TapedLoaded.App.Models
             return cards;
         }
 
+        /// <summary>UC-02, R-68: 런이 정해 둔 다음 방의 카드. 런이 끝났거나 방 안이면 빈 카드다.</summary>
+        public StagePreviewViewModel CreateStagePreview(RunSession run)
+        {
+            StageNode next = run.NextNode;
+            return new StagePreviewViewModel
+            {
+                StageNumber = run.StageIndex + 1,
+                TotalStages = run.TotalStages,
+                Room = next != null ? CreateStageRoom(next.Room) : new StageRoomViewModel(),
+                Scrap = run.Wallet.Scrap,
+                BagCount = run.Bag.Count,
+                Guns = CreateGunCards(run),
+            };
+        }
+
+        /// <summary>방 카드 하나. 나오는 적은 등장 표의 가중치가 큰 순서(같으면 적힌 순서)로 늘어놓고, 몫은 싣지 않는다.</summary>
+        public StageRoomViewModel CreateStageRoom(RoomDefinition room)
+        {
+            if (room == null) throw new ArgumentNullException(nameof(room));
+            return new StageRoomViewModel
+            {
+                Title = room.DisplayName,
+                KindLabel = UiText.KindLabel(room.Kind),
+                Description = room.Description,
+                IsBoss = room.Kind == RoomKind.Boss,
+                FloorColorHex = room.FloorColorHex,
+                Enemies = CreateStageEnemies(room.Spawns),
+                Boss = room.Boss != null ? EnemyCard(room.Boss) : null,
+            };
+        }
+
+        private static StageEnemyViewModel[] CreateStageEnemies(SpawnTable spawns)
+        {
+            IReadOnlyList<SpawnEntry> entries = spawns.Entries;
+            int[] order = StableOrder(entries.Count, (a, b) => entries[b].Weight.CompareTo(entries[a].Weight));
+            var cards = new List<StageEnemyViewModel>(entries.Count);
+            for (int i = 0; i < order.Length; i++)
+            {
+                SpawnEntry entry = entries[order[i]];
+                if (entry.Weight > 0f) cards.Add(EnemyCard(entry.Enemy));
+            }
+
+            return cards.ToArray();
+        }
+
+        private static StageEnemyViewModel EnemyCard(EnemyDefinition enemy) => new StageEnemyViewModel
+        {
+            Id = enemy.Id,
+            Name = enemy.DisplayName,
+            ColorHex = enemy.ColorHex,
+        };
+
+        /// <summary>0..count-1을 compare 순서로 늘어놓는다. 같으면 원래 순서를 지킨다(List.Sort는 안정 정렬이 아니다).</summary>
+        private static int[] StableOrder(int count, Comparison<int> compare)
+        {
+            var order = new int[count];
+            for (int i = 0; i < count; i++) order[i] = i;
+            for (int i = 1; i < count; i++)
+            {
+                int item = order[i];
+                int j = i - 1;
+                while (j >= 0 && compare(order[j], item) > 0)
+                {
+                    order[j + 1] = order[j];
+                    j--;
+                }
+
+                order[j + 1] = item;
+            }
+
+            return order;
+        }
+
         public RewardViewModel CreateReward(RunSession run, RewardOffer offer, string message)
         {
             var options = new PartCardViewModel[offer.Options.Count];

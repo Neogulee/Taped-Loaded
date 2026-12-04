@@ -1,10 +1,11 @@
 [arity] Scripts/Presentation/Audio/SfxPlayer.cs Play called with 0 args; declared [(1, 1), (1, 1), (1, 1), (1, 1), (1, 4)]
-[arity] Scripts/Presentation/UI/ImGuiStyles.cs Draw called with 5 args; declared [(1, 1), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2)]
+[arity] Scripts/Presentation/UI/ImGuiStyles.cs Draw called with 5 args; declared [(1, 1), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2)]
 [arity] Tests/EditMode/CombatWorldTests.cs InRange called with 2 args; declared [(3, 3)]
 [arity] Tests/EditMode/EffectRangeTests.cs InRange called with 2 args; declared [(3, 3)]
 [member?] Scripts/App/Models/ArmorTextFormatter.cs: .AwayFromZero
 [member?] Scripts/App/Models/ArmorTextFormatter.cs: .FindAll
 [member?] Scripts/App/Models/GunNaming.cs: .MaxValue
+[member?] Scripts/App/Models/ScreenModelFactory.cs: .CompareTo
 [member?] Scripts/App/Models/ScreenModelFactory.cs: .Copy
 [member?] Scripts/App/Models/TextFormatting.cs: .FindAll
 [member?] Scripts/App/Models/TextFormatting.cs: .IndexOf
@@ -171,7 +172,9 @@
 [member?] Scripts/Presentation/UI/ImGuiScreenHost.cs: .type
 [member?] Scripts/Presentation/UI/ImGuiScreens.cs: .Alpha1
 [member?] Scripts/Presentation/UI/ImGuiScreens.cs: .CalcHeight
+[member?] Scripts/Presentation/UI/ImGuiScreens.cs: .CalcSize
 [member?] Scripts/Presentation/UI/ImGuiScreens.cs: .D
+[member?] Scripts/Presentation/UI/ImGuiScreens.cs: .DrawTextureWithTexCoords
 [member?] Scripts/Presentation/UI/ImGuiScreens.cs: .ExpandWidth
 [member?] Scripts/Presentation/UI/ImGuiScreens.cs: .GetRect
 [member?] Scripts/Presentation/UI/ImGuiScreens.cs: .Keypad1
@@ -183,10 +186,12 @@
 [member?] Scripts/Presentation/UI/ImGuiScreens.cs: .Return
 [member?] Scripts/Presentation/UI/ImGuiScreens.cs: .RightArrow
 [member?] Scripts/Presentation/UI/ImGuiScreens.cs: .S
+[member?] Scripts/Presentation/UI/ImGuiScreens.cs: .ScaleToFit
 [member?] Scripts/Presentation/UI/ImGuiScreens.cs: .ScrollWheel
 [member?] Scripts/Presentation/UI/ImGuiScreens.cs: .UpperCenter
 [member?] Scripts/Presentation/UI/ImGuiScreens.cs: .UpperRight
 [member?] Scripts/Presentation/UI/ImGuiScreens.cs: .Use
+[member?] Scripts/Presentation/UI/ImGuiScreens.cs: .center
 [member?] Scripts/Presentation/UI/ImGuiScreens.cs: .delta
 [member?] Scripts/Presentation/UI/ImGuiScreens.cs: .mousePosition
 [member?] Scripts/Presentation/UI/ImGuiScreens.cs: .none
@@ -256,6 +261,7 @@
 [member?] Tests/EditMode/GunBuildTests.cs: .InvalidOperationException
 [member?] Tests/EditMode/GunBuildTests.cs: .IsPositiveInfinity
 [member?] Tests/EditMode/GunNamingTests.cs: .Enum
+[member?] Tests/EditMode/ScreenModelFactoryTests.cs: .Fail
 [member?] Tests/EditMode/TestData.cs: .Inventory
 [using] Scripts/Domain/Combat/CombatEvent.cs uses 'Type' without using System
 [visibility] Scripts/App/Models/ViewModels.cs: Bag needs using ['TapedLoaded.Domain.Inventory']

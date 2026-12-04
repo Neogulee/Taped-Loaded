@@ -284,6 +284,294 @@ namespace TapedLoaded.Presentation.UI
     }
 
     /// <summary>
+    /// UC-02 다음 방 보기(R-68). 위에서부터 제목과 고철·가방 → 스테이지 진행 줄(지나온 방·지금·보스) → 다음 방 카드 하나 → 총 3자루 요약 → 단축키 안내.
+    /// 방은 런이 정해 두었으므로 고르는 것이 없다. 카드 전체가 "출발" 버튼이고 Enter·Space도 같다.
+    /// 카드 머리띠에 그 방 바닥(전투와 같은 그림·색)을 깔고, 아래에 나오는 적 그림과 이름을 많이 나오는 순서로 둔다. 몫(%) 같은 자잘한 숫자는 쓰지 않는다.
+    /// 보스 방이면 보스 그림·이름·설명이 크게 나온다.
+    /// 기준 해상도(1280×720) 안에 스크롤 없이 들어가게 사각형으로 직접 배치하고, 전체를 세로 가운데에 둔다.
+    /// </summary>
+    public sealed class StagePreviewScreen : ImGuiScreen, IStagePreviewView
+    {
+        private const float Margin = 24f;
+        private const float Gap = 16f;
+        private const float MaxContentWidth = 1240f;
+        private const float CardWidth = 640f;
+        private const float TitleHeight = 44f;
+        private const float TrackHeight = 46f;
+        private const float CardHeight = 300f;
+        private const float BandHeight = 72f;
+        private const float CardPad = 14f;
+        private const float GunHeight = 72f;
+        private const float HintHeight = 22f;
+        private const float EnemyIcon = 48f;
+        private const float BossIcon = 96f;
+        private const float ChipHeight = 20f;
+
+        /// <summary>카드 머리띠에 까는 바닥 그림 한 장의 크기(기준 해상도 단위). 그림 한 도트가 판 한 도트(2)가 되게 했다.</summary>
+        private const float FloorTileSize = 128f;
+
+        // ENDESGA 32
+        private static readonly Color BossRed = new Color32(0xe4, 0x3b, 0x44, 255);
+        private static readonly Color BossDark = new Color32(0x5a, 0x1f, 0x2b, 255);
+        private static readonly Color ChipFill = new Color32(0x1c, 0x1a, 0x2e, 255);
+        private static readonly Color BandShade = new Color(0f, 0f, 0f, 0.4f);
+
+        private StagePreviewViewModel _model;
+        private IStagePreviewListener _listener;
+        private bool _departed;
+        private GUIStyle _headerRight;
+        private GUIStyle _chip;
+        private GUIStyle _oneLine;
+        private GUIStyle _titleLeft;
+
+        public StagePreviewScreen(ImGuiScreenHost host)
+            : base(host)
+        {
+        }
+
+        public void Show(StagePreviewViewModel model, IStagePreviewListener listener)
+        {
+            _model = model;
+            _listener = listener;
+            _departed = false;
+            IsVisible = true;
+        }
+
+        public void Hide()
+        {
+            IsVisible = false;
+            _model = null;
+            _listener = null;
+        }
+
+        public override void Draw(Rect area, ImGuiStyles styles)
+        {
+            StagePreviewViewModel m = _model;
+            IStagePreviewListener listener = _listener;
+            if (m == null || listener == null || m.Room == null) return;
+            BuildStyles(styles);
+
+            if (ConfirmPressed()) Depart(listener);
+
+            float width = Mathf.Min(area.width - Margin * 2f, MaxContentWidth);
+            float left = (area.width - width) * 0.5f;
+            float total = TitleHeight + TrackHeight + CardHeight + Gap + GunHeight + 8f + HintHeight;
+            float y = Mathf.Max(18f, Mathf.Floor((area.height - total) * 0.5f));
+            StageRoomViewModel room = m.Room;
+
+            // 1) 제목 줄: 왼쪽 제목, 오른쪽 고철·가방
+            string title = room.IsBoss ? "마지막 방이다. 보스가 기다린다" : "다음 방: " + room.Title;
+            GUI.Label(new Rect(left, y, width * 0.7f, 36f), title, _titleLeft);
+            GUI.Label(new Rect(left + width * 0.7f, y + 10f, width * 0.3f, 24f),
+                ImGuiDraw.Colored($"고철 {m.Scrap}", ImGuiDraw.HintHex) + ImGuiDraw.Colored($"  ·  가방 {m.BagCount}", ImGuiDraw.MutedHex), styles.BodyRight);
+            y += TitleHeight;
+
+            // 2) 진행 줄
+            DrawTrack(left, width, y, m, styles);
+            y += TrackHeight;
+
+            // 3) 방 카드(전체가 출발 버튼)
+            float cardWidth = Mathf.Min(CardWidth, width);
+            var rect = new Rect(left + (width - cardWidth) * 0.5f, y, cardWidth, CardHeight);
+            if (GUI.Button(rect, GUIContent.none, styles.Tile)) Depart(listener);
+            DrawCard(rect, room, styles);
+            y += CardHeight + Gap;
+
+            // 4) 지금 총 3자루
+            DrawGuns(left, width, y, m.Guns, styles);
+            y += GunHeight + 8f;
+
+            // 5) 단축키 안내
+            GUI.Label(new Rect(left, y, width, HintHeight), ImGuiDraw.Colored("Enter 출발 · Tab 총 정보", ImGuiDraw.MutedHex), styles.SmallCenter);
+        }
+
+        private void BuildStyles(ImGuiStyles styles)
+        {
+            if (_headerRight != null) return;
+            _headerRight = new GUIStyle(styles.Header) { alignment = TextAnchor.UpperRight };
+            _chip = new GUIStyle(styles.SmallCenter) { wordWrap = false };
+            _oneLine = new GUIStyle(styles.Small) { wordWrap = false, clipping = TextClipping.Clip };
+            _titleLeft = new GUIStyle(styles.Title) { wordWrap = false };
+        }
+
+        /// <summary>
+        /// 한 번만 떠난다. 같은 프레임에 클릭과 키가 함께 들어오면 두 번째 호출이 이미 떠난 화면을 다시 띄웠다.
+        /// 들어가지 못하면 상태가 화면을 다시 보여 주면서(Show) 풀린다.
+        /// </summary>
+        private void Depart(IStagePreviewListener listener)
+        {
+            if (_departed) return;
+            _departed = true;
+            Defer(() => listener.OnDepart());
+        }
+
+        /// <summary>스테이지 칸을 선으로 잇는다. 지나온 칸은 밝게, 지금 칸은 금색, 마지막(보스) 칸은 빨간 테.</summary>
+        private static void DrawTrack(float left, float width, float y, StagePreviewViewModel m, ImGuiStyles styles)
+        {
+            const float node = 24f;
+            const float p = PixelFrames.Pixel;
+            int total = Mathf.Max(1, m.TotalStages);
+            int current = m.StageNumber;
+            float trackWidth = Mathf.Min(width, 80f * total);
+            float x0 = left + (width - trackWidth) * 0.5f;
+            float step = total > 1 ? (trackWidth - node) / (total - 1) : 0f;
+
+            for (int i = 0; i < total - 1; i++)
+            {
+                float from = Mathf.Round(x0 + i * step + node);
+                float to = Mathf.Round(x0 + (i + 1) * step);
+                Color line = i + 2 <= current ? (Color)PixelFrames.Mist : (Color)PixelFrames.Slate;
+                ImGuiDraw.Fill(new Rect(from, y + node * 0.5f - p, to - from, p * 2f), line);
+            }
+
+            for (int i = 0; i < total; i++)
+            {
+                int stage = i + 1;
+                bool boss = stage == total;
+                bool done = stage < current;
+                bool now = stage == current;
+                var rect = new Rect(Mathf.Round(x0 + i * step), y, node, node);
+
+                Color fill = now ? (Color)PixelFrames.Gold : done ? (Color)PixelFrames.Steel : boss ? BossDark : (Color)PixelFrames.Navy;
+                ImGuiDraw.Fill(rect, PixelFrames.Ink);
+                ImGuiDraw.Fill(new Rect(rect.x + p, rect.y + p, rect.width - p * 2f, rect.height - p * 2f), fill);
+                if (boss && !now) ImGuiDraw.Outline(new Rect(rect.x + p, rect.y + p, rect.width - p * 2f, rect.height - p * 2f), BossRed, p);
+
+                string hex = now ? "#181425" : done ? ImGuiDraw.TextHex : ImGuiDraw.MutedHex;
+                GUI.Label(rect, ImGuiDraw.Colored(stage.ToString(), hex), styles.SmallCenter);
+
+                string below = boss ? ImGuiDraw.Colored("보스", now ? ImGuiDraw.HintHex : ImGuiDraw.DrawbackHex)
+                    : now ? ImGuiDraw.Colored("지금", ImGuiDraw.HintHex) : null;
+                if (below != null) GUI.Label(new Rect(rect.center.x - 30f, rect.yMax + 2f, 60f, 16f), below, styles.SmallCenter);
+            }
+        }
+
+        private void DrawCard(Rect rect, StageRoomViewModel room, ImGuiStyles styles)
+        {
+            const float b = PixelFrames.Border;
+            var band = new Rect(rect.x + b, rect.y + b, rect.width - b * 2f, BandHeight);
+            DrawBand(band, room);
+
+            // 머리띠: 오른쪽 위 방 종류, 아래 방 이름
+            float kindWidth = _chip.CalcSize(new GUIContent(room.KindLabel)).x + 14f;
+            Chip(band.xMax - 8f - kindWidth, band.y + 8f, room.KindLabel, ImGuiDraw.TextHex, room.IsBoss ? BossDark : ChipFill, room.IsBoss ? BossRed : (Color)PixelFrames.Steel);
+            ImGuiDraw.OutlineLabel(new Rect(band.x + 12f, band.yMax - 36f, band.width - 24f, 32f), room.Title, _titleLeft, Color.white);
+
+            var column = new Rect(rect.x + CardPad, band.yMax + 12f, rect.width - CardPad * 2f, 0f);
+            float bottom = rect.yMax - CardPad - 20f;
+            float y = column.y;
+            if (room.IsBoss && room.Boss != null)
+            {
+                var icon = new Rect(column.x, y, BossIcon, BossIcon);
+                ImGuiDraw.Fill(icon, ChipFill);
+                DrawEnemyIcon(new Rect(icon.x + 6f, icon.y + 6f, icon.width - 12f, icon.height - 12f), room.Boss);
+                ImGuiDraw.Outline(icon, BossRed, PixelFrames.Pixel);
+
+                var text = new Rect(icon.xMax + 14f, y, column.xMax - icon.xMax - 14f, 0f);
+                float ty = ImGuiDraw.StackLabel(text, y + 2f, ImGuiDraw.Colored(room.Boss.Name, ImGuiDraw.DrawbackHex), styles.Header, bottom) + 4f;
+                ImGuiDraw.StackLabel(text, ty, room.Description, styles.Body, y + BossIcon);
+                y += BossIcon + 14f;
+            }
+
+            if (room.Enemies.Length > 0 && y + 18f + EnemyIcon + 18f <= bottom)
+            {
+                GUI.Label(new Rect(column.x, y, column.width, 16f), ImGuiDraw.Colored(room.IsBoss ? "같이 나오는 적" : "나오는 적 (많이 나오는 순)", ImGuiDraw.MutedHex), styles.Small);
+                DrawEnemies(column, y + 18f, room.Enemies, styles);
+            }
+
+            // 맨 아래: 출발 안내
+            string go = room.IsBoss ? "▶ 보스에게 간다  [Enter]" : "▶ 출발  [Enter]";
+            GUI.Label(new Rect(column.x, rect.yMax - CardPad - 18f, column.width, 18f), ImGuiDraw.Colored(go, ImGuiDraw.HintHex), _headerRight);
+            ImGuiDraw.Outline(rect, PixelFrames.Gold, PixelFrames.Pixel);
+        }
+
+        /// <summary>전투 때와 같은 바닥 그림을 그 방 색으로 물들여 깐다. 그림이 없으면 색만. 아래쪽은 이름이 읽히게 어둡게 덮는다.</summary>
+        private void DrawBand(Rect band, StageRoomViewModel room)
+        {
+            Color floor = Color.Lerp(ImGuiDraw.Hex(room.FloorColorHex), Color.white, 0.3f);
+            Texture2D texture = Host.Art != null ? Host.Art.TextureOf("floor") : null;
+            if (texture != null)
+            {
+                texture.wrapMode = TextureWrapMode.Repeat;
+                Color previous = GUI.color;
+                GUI.color = floor;
+                GUI.DrawTextureWithTexCoords(band, texture, new Rect(0f, 0f, band.width / FloorTileSize, band.height / FloorTileSize));
+                GUI.color = previous;
+            }
+            else
+            {
+                ImGuiDraw.Fill(band, floor);
+            }
+
+            ImGuiDraw.Fill(new Rect(band.x, band.yMax - 40f, band.width, 40f), BandShade);
+            ImGuiDraw.Fill(new Rect(band.x, band.yMax - PixelFrames.Pixel, band.width, PixelFrames.Pixel), room.IsBoss ? BossRed : (Color)PixelFrames.Ink);
+        }
+
+        /// <summary>테두리 있는 작은 꼬리표. 오른쪽 끝 x를 돌려준다.</summary>
+        private float Chip(float x, float y, string text, string textHex, Color fill, Color edge)
+        {
+            const float p = PixelFrames.Pixel;
+            float width = Mathf.Max(ChipHeight, _chip.CalcSize(new GUIContent(text)).x + 14f);
+            var rect = new Rect(x, y, width, ChipHeight);
+            ImGuiDraw.Fill(rect, PixelFrames.Ink);
+            ImGuiDraw.Fill(new Rect(rect.x + p, rect.y + p, rect.width - p * 2f, rect.height - p * 2f), edge);
+            ImGuiDraw.Fill(new Rect(rect.x + p * 2f, rect.y + p * 2f, rect.width - p * 4f, rect.height - p * 4f), fill);
+            GUI.Label(rect, ImGuiDraw.Colored(text, textHex), _chip);
+            return rect.xMax;
+        }
+
+        /// <summary>적 그림을 한 줄로: 그림 → 이름. 많이 나오는 순서. 몫(%)은 쓰지 않는다.</summary>
+        private void DrawEnemies(Rect column, float y, StageEnemyViewModel[] enemies, ImGuiStyles styles)
+        {
+            int count = Mathf.Min(enemies.Length, 5);
+            float slot = Mathf.Min(116f, column.width / count);
+            float x0 = column.x + (column.width - slot * count) * 0.5f;
+            for (int i = 0; i < count; i++)
+            {
+                StageEnemyViewModel enemy = enemies[i];
+                float x = x0 + i * slot;
+                DrawEnemyIcon(new Rect(x + (slot - EnemyIcon) * 0.5f, y, EnemyIcon, EnemyIcon), enemy);
+                GUI.Label(new Rect(x, y + EnemyIcon + 2f, slot, 16f), enemy.Name, styles.SmallCenter);
+            }
+        }
+
+        /// <summary>전투와 같은 적 그림. 그림이 없으면 적 색 네모.</summary>
+        private void DrawEnemyIcon(Rect box, StageEnemyViewModel enemy)
+        {
+            Texture2D texture = Host.Art != null ? Host.Art.TextureOf(enemy.Id) : null;
+            if (texture != null)
+            {
+                GUI.DrawTexture(box, texture, ScaleMode.ScaleToFit, true);
+                return;
+            }
+
+            float side = Mathf.Min(box.width, box.height) * 0.6f;
+            var square = new Rect(box.center.x - side * 0.5f, box.center.y - side * 0.5f, side, side);
+            ImGuiDraw.Fill(square, PixelFrames.Ink);
+            ImGuiDraw.Fill(new Rect(square.x + 2f, square.y + 2f, square.width - 4f, square.height - 4f), ImGuiDraw.Hex(enemy.ColorHex));
+        }
+
+        /// <summary>총 3자루 한 줄 요약: 이름, 피해·공속, 붙은 부품. 자세한 건 총 정보(Tab).</summary>
+        private void DrawGuns(float left, float width, float y, GunCardViewModel[] guns, ImGuiStyles styles)
+        {
+            int count = guns.Length;
+            if (count == 0) return;
+            float panelWidth = (width - Gap * (count - 1)) / count;
+            for (int g = 0; g < count; g++)
+            {
+                GunCardViewModel gun = guns[g];
+                var panel = new Rect(left + g * (panelWidth + Gap), y, panelWidth, GunHeight);
+                ImGuiDraw.Panel(panel);
+                float x = panel.x + 12f;
+                float w = panel.width - 24f;
+                GUI.Label(new Rect(x, panel.y + 8f, w, 18f), ImGuiDraw.Colored(gun.Name, gun.ColorHex), styles.Header);
+                GUI.Label(new Rect(x, panel.y + 29f, w, 18f), ImGuiDraw.Colored(gun.SummaryText, ImGuiDraw.TextHex), _oneLine);
+                GUI.Label(new Rect(x, panel.y + 48f, w, 18f), PartList(gun), _oneLine);
+            }
+        }
+    }
+
+    /// <summary>
     /// 보상 3택1. 두 단계를 번호로 나눠 보인다: ① 위에서 부품 카드를 고르면(기본은 첫 번째) ② 아래 총 3칸에 "붙이면 어떻게 되나"가 보이고,
     /// 총 칸을 누르면 붙는다. 버튼 12개를 늘어놓는 대신 판단에 필요한 숫자를 버튼 자체에 담는다.
     /// 카드는 맨 위 희귀도 띠(희귀도 이름·무게) → 큰 이름 → 태그 → 효과 줄(굵게) → 맨 아래 설명이다.

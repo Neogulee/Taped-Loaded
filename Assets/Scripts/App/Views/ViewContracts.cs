@@ -19,6 +19,19 @@ namespace TapedLoaded.App.Views
         bool WasGunInfoPressed();
     }
 
+    /// <summary>UC-02 다음 방 보기(R-68). 고르는 것이 없고, 보고 출발하기만 한다.</summary>
+    public interface IStagePreviewView
+    {
+        void Show(StagePreviewViewModel model, IStagePreviewListener listener);
+
+        void Hide();
+    }
+
+    public interface IStagePreviewListener
+    {
+        void OnDepart();
+    }
+
     /// <summary>전투 장면. 전투 세계를 읽어서 그리거나 소리를 낸다. 세계를 바꾸지는 않는다.</summary>
     public interface ICombatView
     {
@@ -220,6 +233,7 @@ namespace TapedLoaded.App.Views
     public sealed class GameViews
     {
         public GameViews(
+            IStagePreviewView stagePreview,
             ICombatView combat,
             IHudView hud,
             IRewardView reward,
@@ -229,6 +243,7 @@ namespace TapedLoaded.App.Views
             IGunInfoView gunInfo,
             ISoundEffects sounds = null)
         {
+            StagePreview = stagePreview ?? throw new ArgumentNullException(nameof(stagePreview));
             Combat = combat ?? throw new ArgumentNullException(nameof(combat));
             Hud = hud ?? throw new ArgumentNullException(nameof(hud));
             Reward = reward ?? throw new ArgumentNullException(nameof(reward));
@@ -238,6 +253,8 @@ namespace TapedLoaded.App.Views
             GunInfo = gunInfo ?? throw new ArgumentNullException(nameof(gunInfo));
             Sounds = sounds ?? SilentSoundEffects.Instance;
         }
+
+        public IStagePreviewView StagePreview { get; }
 
         public ICombatView Combat { get; }
 
