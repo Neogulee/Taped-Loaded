@@ -36,6 +36,7 @@ namespace TapedLoaded.Balance
         private const float Cap = 60f;
         private const int Stage = 3;
         private const int Seeds = 25;
+        private const int UnitSeeds = 100;
         private const int CandidateGun = 2;
 
         private static readonly string[][] BaselineBuild =
@@ -69,10 +70,12 @@ namespace TapedLoaded.Balance
 
             // 2) 몸 능력치 한 단위의 값(환산 비율과 상관없이).
             sb.Append("### 몸 능력치 한 단위의 값\n\n| 몸 | 클리어 | 점수 | 잡동사니/분 |\n|---|---|---|---|\n");
+            Result unitBaseline = Measure(Stage, null, Placement.None, null, UnitSeeds);
+            sb.Append($"| (기준, 씨앗 {UnitSeeds}) | {unitBaseline.Cleared:P0} | {unitBaseline.Score:0.00} ±{unitBaseline.ScoreError:0.00} | {unitBaseline.Junk:0.0} |\n");
             foreach (UnitBody unit in UnitBody.All)
             {
-                Result r = Measure(Stage, null, Placement.Armor, unit);
-                sb.Append($"| {unit.Name} | {r.Cleared:P0} | {r.Score:0.00} ({r.Score - baseline.Score:+0.00;-0.00}) | {r.Junk:0.0} ({r.Junk - baseline.Junk:+0.0;-0.0}) |\n");
+                Result r = Measure(Stage, null, Placement.Armor, unit, UnitSeeds);
+                sb.Append($"| {unit.Name} | {r.Cleared:P0} | {r.Score:0.00} ({r.Score - unitBaseline.Score:+0.00;-0.00}) | {r.Junk:0.0} ({r.Junk - unitBaseline.Junk:+0.0;-0.0}) |\n");
             }
 
             // 3) 부품마다: 총에 붙이기 vs 방어구에 붙이기. 방어구 몫이 없는 부품은 방어구에서 기준과 똑같으므로 돌리지 않는다.
@@ -139,10 +142,10 @@ namespace TapedLoaded.Balance
         }
 
         /// <summary>방 4곳 × 씨앗을 나란히 돌려 평균한다. 돌릴 때마다 콘텐츠를 새로 만들어 서로 상태를 나누지 않는다.</summary>
-        private static Result Measure(int stage, string partId, Placement placement, UnitBody unit)
+        private static Result Measure(int stage, string partId, Placement placement, UnitBody unit, int seeds = Seeds)
         {
             const int rooms = 4;
-            int runs = rooms * Seeds;
+            int runs = rooms * seeds;
             var score = new float[runs];
             var survived = new bool[runs];
             var damage = new float[runs];
@@ -195,7 +198,11 @@ namespace TapedLoaded.Balance
                 else guns[CandidateGun].Attach(candidate);
             }
 
-            if (unit != null) armor.Attach(unit.CreatePart(nextId));
+            if (unit != null)
+            {
+                if (unit.OnGun) guns[CandidateGun].Attach(unit.CreatePart(nextId));
+                else armor.Attach(unit.CreatePart(nextId));
+            }
 
             RoomDefinition room = catalog.CombatRooms[roomIndex];
             var setup = new CombatSetup(new Loadout(guns), room.Spawns, StageGoal.Survive(Cap), stage, combatRules, gunRules, room.FloorColorHex, armor.Build);
@@ -230,6 +237,7 @@ namespace TapedLoaded.Balance
 
         /// <summary>
         /// 몸 능력치 한 단위. 환산 비율이 모두 1(또는 0.01)인 규칙으로 무게 0짜리 부품을 만들어 정확히 그만큼만 더한다.
+        /// 견주려고 총 2에 붙이는 화력 한 단위도 같이 둔다.
         /// </summary>
         private sealed class UnitBody
         {
@@ -260,19 +268,27 @@ namespace TapedLoaded.Balance
                 new UnitBody("이속 +20%", GunStat.ProjectileSpeed, 0.2f),
                 new UnitBody("이속 −10%", GunStat.ProjectileSpeed, -0.1f),
                 new UnitBody("줍는 범위 +50%", GunStat.Range, 0.5f),
+                new UnitBody("(비교) 총 2 피해 +25%", GunStat.Damage, 0.25f, true),
+                new UnitBody("(비교) 총 2 피해 +50%", GunStat.Damage, 0.5f, true),
+                new UnitBody("(비교) 총 2 피해 +100%", GunStat.Damage, 1f, true),
+                new UnitBody("(비교) 총 2 공속 +50%", GunStat.FireRate, 0.5f, true),
             };
 
             private readonly GunStat _stat;
             private readonly float _percent;
 
-            private UnitBody(string name, GunStat stat, float percent)
+            private UnitBody(string name, GunStat stat, float percent, bool onGun = false)
             {
                 Name = name;
                 _stat = stat;
                 _percent = percent;
+                OnGun = onGun;
             }
 
             public string Name { get; }
+
+            /// <summary>방어구 대신 총 2에 붙인다. 총에 붙인 화력 한 단위와 견주려고 둔다.</summary>
+            public bool OnGun { get; }
 
             public PartInstance CreatePart(int id)
             {
