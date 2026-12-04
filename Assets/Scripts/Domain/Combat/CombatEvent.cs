@@ -54,6 +54,12 @@ namespace TapedLoaded.Domain.Combat
 
         /// <summary>밀려난 적이 다른 적이나 벽에 부딪혔다(R-64). 값은 한 마리가 받은 피해. 위치는 부딪힌 곳.</summary>
         KnockbackImpact,
+
+        /// <summary>
+        /// 그동안 들어간 화상 피해를 묶어 알린다(R-65). 불붙은 적마다 <see cref="CombatRules.BurnReportInterval"/>초마다, 그리고 불이 꺼지거나
+        /// 그 적이 부서질 때 남은 몫을 알린다. 값은 그 합(넘친 피해 포함, Hit과 같다). 위치는 그 적. 화상은 적중이 아니라서 Hit은 없다.
+        /// </summary>
+        BurnDamage,
     }
 
     /// <summary>

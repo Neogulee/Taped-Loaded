@@ -842,7 +842,25 @@ namespace TapedLoaded.Domain.Combat
             }
 
             ApplyDamage(enemy, damage, gunIndex, flash: false);
+            ReportBurn(enemy, damage, deltaTime, gunIndex);
             return !enemy.IsAlive;
+        }
+
+        /// <summary>
+        /// R-65: 화상 피해를 모았다가 묶어 알린다. 정해진 간격이 차거나, 불이 꺼졌거나, 그 적이 부서졌으면 남은 몫을 알리고 비운다.
+        /// 세계는 그대로이고 이벤트만 줄어든다(피해는 매 스텝 그대로 들어간다).
+        /// </summary>
+        private void ReportBurn(Enemy enemy, float damage, float deltaTime, int gunIndex)
+        {
+            enemy.BurnUnreported += damage;
+            enemy.BurnReportTimer += deltaTime;
+            bool due = enemy.BurnReportTimer >= _rules.BurnReportInterval - 1e-4f;
+            if (!due && enemy.IsBurning && enemy.IsAlive) return;
+
+            if (enemy.BurnUnreported > 0f)
+                _events.Add(CombatEvent.At(CombatEventType.BurnDamage, enemy.Position, enemy.BurnUnreported, gunIndex));
+            enemy.BurnUnreported = 0f;
+            enemy.BurnReportTimer = 0f;
         }
 
         /// <summary>

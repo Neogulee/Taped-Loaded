@@ -1,5 +1,6 @@
 [arity] Scripts/Presentation/Audio/SfxPlayer.cs Play called with 0 args; declared [(1, 1), (1, 1), (1, 1), (1, 1), (1, 4)]
 [arity] Scripts/Presentation/UI/ImGuiStyles.cs Draw called with 5 args; declared [(1, 1), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2)]
+[arity] Tests/EditMode/CombatWorldTests.cs InRange called with 2 args; declared [(3, 3)]
 [arity] Tests/EditMode/EffectRangeTests.cs InRange called with 2 args; declared [(3, 3)]
 [member?] Scripts/App/Models/GunNaming.cs: .MaxValue
 [member?] Scripts/App/Models/ScreenModelFactory.cs: .CompareTo
@@ -247,6 +248,7 @@
 [member?] Tests/EditMode/ArtAssetTests.cs: .mipmapEnabled
 [member?] Tests/EditMode/ArtAssetTests.cs: .npotScale
 [member?] Tests/EditMode/ArtAssetTests.cs: .textureCompression
+[member?] Tests/EditMode/CombatWorldTests.cs: .Fail
 [member?] Tests/EditMode/CombatWorldTests.cs: .Math
 [member?] Tests/EditMode/ContentTests.cs: .IsNotEmpty
 [member?] Tests/EditMode/EnemyBehaviorTests.cs: .Math

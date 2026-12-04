@@ -101,6 +101,12 @@ namespace TapedLoaded.Domain.Combat
 
         public bool IsBurning => BurnTimer > 0f;
 
+        /// <summary>아직 알리지 않은 화상 피해(R-65). <see cref="CombatEventType.BurnDamage"/>로 알리면 0이 된다.</summary>
+        internal float BurnUnreported;
+
+        /// <summary>마지막으로 화상 피해를 알린 뒤 흐른 시간(R-65).</summary>
+        internal float BurnReportTimer;
+
         /// <summary>젖어 있는 남은 시간(R-52). 젖은 동안 전기 연쇄 피해를 <see cref="WetShockMultiplier"/>배로 받는다.</summary>
         public float WetTimer { get; internal set; }
 
@@ -182,6 +188,8 @@ namespace TapedLoaded.Domain.Combat
             HitFlashTimer = 0f;
             BurnDamagePerSecond = 0f;
             BurnTimer = 0f;
+            BurnUnreported = 0f;
+            BurnReportTimer = 0f;
             WetTimer = 0f;
             WetShockMultiplier = 1f;
             LastHitGun = -1;
