@@ -53,6 +53,11 @@ namespace TapedLoaded.Presentation.Rendering
         // 움직임(도트 단위로 끊는다). 걸으면 통통 튀고, 적은 제자리에서 들썩이고, 나는 적은 오르내린다.
         private const float WalkSpeedThreshold = 0.6f;
         private const float WalkCyclesPerSecond = 4.5f;
+        // 주인공 움직이는 그림(Resources/Art/playerwalk-N, playeridle-N)의 1초당 장 수. 없으면 통통 튀기로 걷는다.
+        private const string PlayerWalkId = "playerwalk";
+        private const string PlayerIdleId = "playeridle";
+        private const float PlayerWalkFps = 12f;
+        private const float PlayerIdleFps = 6f;
         private const float EnemyBobRate = 3f;
         private const float BossBobRate = 1.5f;
 
@@ -186,6 +191,7 @@ namespace TapedLoaded.Presentation.Rendering
         // 주인공 걸음.
         private Vector2 _lastPlayerPosition;
         private float _walkPhase;
+        private float _walkClock;
 
         /// <summary>art가 null이거나 그림이 없는 개체는 도형으로 그린다.</summary>
         public void Initialize(Camera targetCamera, SpriteFactory sprites, ArtLibrary art = null)
@@ -243,6 +249,7 @@ namespace TapedLoaded.Presentation.Rendering
             _hurtFlash = 0f;
             _shakeTime = 0f;
             _walkPhase = 0f;
+            _walkClock = 0f;
             gameObject.SetActive(true);
             if (world == null) return;
 
@@ -779,13 +786,35 @@ namespace TapedLoaded.Presentation.Rendering
             Vector2 position = ToVector2(player.Position);
             float speed = deltaTime > 0f ? (position - _lastPlayerPosition).magnitude / deltaTime : 0f;
             _lastPlayerPosition = position;
-            if (speed > WalkSpeedThreshold) _walkPhase += deltaTime * WalkCyclesPerSecond * Mathf.PI;
-            else _walkPhase = 0f;
+            bool walking = speed > WalkSpeedThreshold;
+            if (walking)
+            {
+                _walkPhase += deltaTime * WalkCyclesPerSecond * Mathf.PI;
+                _walkClock += deltaTime;
+            }
+            else
+            {
+                _walkPhase = 0f;
+                _walkClock = 0f;
+            }
             float hop = Mathf.Round(Mathf.Abs(Mathf.Sin(_walkPhase)) * 2f) * Px;
 
             bool blinkOff = player.IsInvulnerable && Mathf.Repeat(Time.time * 18f, 1f) < 0.5f;
             _player.enabled = !blinkOff;
             Sprite art = ArtFor("player");
+            // 움직이는 그림이 있으면 그 장을 쓰고, 그림 안에 걸음이 들어 있으니 통통 튀기는 끈다.
+            Sprite frame = null;
+            if (art != null && _art != null)
+            {
+                frame = walking
+                    ? _art.GetFrame(PlayerWalkId, Mathf.FloorToInt(_walkClock * PlayerWalkFps))
+                    : _art.GetFrame(PlayerIdleId, Mathf.FloorToInt(Time.time * PlayerIdleFps));
+            }
+            if (frame != null)
+            {
+                art = frame;
+                hop = 0f;
+            }
             bool flip = art != null && player.Facing.X < 0f;
             float size = art != null ? ArtSize(art) : player.Radius * 2f;
             // 깜빡이는 동안에도 그림자는 남겨 어디 있는지 보이게 한다.

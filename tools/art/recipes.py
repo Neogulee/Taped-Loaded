@@ -21,6 +21,9 @@ ASSETS = [
     # "못생겼어. 라비리비 등장인물처럼 귀엽귀엽게"라서 분홍 양갈래·흰 살결·큰 분홍 눈의 소녀로 다시 뽑았다.
     # 32px로는 얼굴이 안 살아 48px 캔버스로 뽑고(다듬으면 36px, 게임에서 1.1칸), 팔레트를 걸지 않는다(no_palette).
     # 특정 게임·캐릭터 이름은 넣지 않았고(검열·저작권), 쥐귀로 우리 캐릭터를 지킨다. 바탕은 흰 옷과 안 섞이게 초록.
+    # 걷기: 이 그림의 48px 원본(out/retrodiffusion/player_9.png)을 input_image로 rd_advanced_animation__walking,
+    # frames_duration 8, return_spritesheet(4×2 시트) → playerwalk-1~8. 서 있는 그림과 같은 상자(5,5,42,42)로 자른다.
+    # 숨쉬기(rd_advanced_animation__idle)는 눈을 감아 버려 안 넣었다.
     ("player", "주인공(땜장이 소녀)", 48,
      "super cute chibi anime girl mechanic in a cheerful 2D platformer game style, very round big head, huge glossy "
      "pink eyes with big white sparkle highlights, very pale milky white skin, rosy blush, small open happy smile, fluffy "
