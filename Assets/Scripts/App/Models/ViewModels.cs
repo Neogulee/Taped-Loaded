@@ -369,6 +369,9 @@ namespace TapedLoaded.App.Models
     {
         public GunCardViewModel[] Guns { get; set; } = Array.Empty<GunCardViewModel>();
 
+        /// <summary><see cref="Guns"/>와 같은 순서. 총마다 이번 런에 준 피해(R-50).</summary>
+        public GunDamageViewModel[] Damage { get; set; } = Array.Empty<GunDamageViewModel>();
+
         public int StageNumber { get; set; }
 
         public int TotalStages { get; set; }
@@ -384,28 +387,18 @@ namespace TapedLoaded.App.Models
         public string Title { get; set; } = string.Empty;
 
         public string[] Lines { get; set; } = Array.Empty<string>();
-
-        /// <summary>총 자리 순서. 총마다 런 내내 실제로 준 피해(R-50).</summary>
-        public ResultGunViewModel[] Guns { get; set; } = Array.Empty<ResultGunViewModel>();
     }
 
-    /// <summary>결과 화면의 총 한 자루: 이름, 실제로 준 피해와 그 몫, 붙어 있던 부품(R-50).</summary>
-    public sealed class ResultGunViewModel
+    /// <summary>총 정보의 총 한 자루가 이번 런에 실제로 준 피해와 그 몫(R-50).</summary>
+    public sealed class GunDamageViewModel
     {
-        public string Name { get; set; } = string.Empty;
-
-        public string ColorHex { get; set; } = "#FFFFFF";
-
-        /// <summary>런 내내 이 자리 총이 실제로 깎은 체력(넘친 피해는 빼고).</summary>
+        /// <summary>이번 런 내내 이 자리 총이 실제로 깎은 체력(넘친 피해는 빼고). 진행 중인 전투도 든다.</summary>
         public float Damage { get; set; }
 
         /// <summary>세 총이 준 피해 합에서 이 총의 몫(0~1). 아무도 피해를 주지 않았으면 0.</summary>
         public float Share { get; set; }
 
-        /// <summary>예) "준 피해 12,345 (45%)"</summary>
-        public string DamageText { get; set; } = string.Empty;
-
-        /// <summary>예) "테이프, 깔때기" 또는 "부품 없음"</summary>
-        public string PartsText { get; set; } = string.Empty;
+        /// <summary>예) "이번 런에 준 피해 12,345 (45%)"</summary>
+        public string Text { get; set; } = string.Empty;
     }
 }

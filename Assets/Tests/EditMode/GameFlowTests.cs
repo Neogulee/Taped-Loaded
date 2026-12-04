@@ -185,9 +185,16 @@ namespace TapedLoaded.Tests
             Assert.AreEqual(SoundCue.Defeat, _views.Sounds.Last);
             Assert.IsNull(_views.Combat.World, "전투 화면이 해제됐다");
 
+            // R-50: 끝난 런에서도 Tab으로 총 정보(총마다 준 피해)를 열고, 같은 키로 결과 화면에 돌아온다.
             _input.PressGunInfo();
             flow.Tick(0.05f);
-            Assert.IsInstanceOf<ResultState>(flow.CurrentState, "끝난 런에서는 총 정보가 뜨지 않는다");
+            Assert.IsInstanceOf<GunInfoState>(flow.CurrentState, "결과 화면 위에도 총 정보가 뜬다");
+            Assert.AreEqual(3, _views.GunInfo.Model.Damage.Length);
+
+            _input.PressGunInfo();
+            flow.Tick(0.05f);
+            Assert.IsInstanceOf<ResultState>(flow.CurrentState);
+            Assert.IsTrue(_views.Result.Visible, "결과 화면은 그대로 남아 있다");
         }
 
         [Test]

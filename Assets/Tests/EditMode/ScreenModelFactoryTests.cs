@@ -3,6 +3,9 @@ using NUnit.Framework;
 using TapedLoaded.App.Models;
 using TapedLoaded.Content;
 using TapedLoaded.Domain.Combat;
+using TapedLoaded.Domain.Common;
+using TapedLoaded.Domain.Guns;
+using TapedLoaded.Domain.Inventory;
 using TapedLoaded.Domain.Map;
 using TapedLoaded.Domain.Parts;
 using TapedLoaded.Domain.Rewards;
@@ -156,33 +159,52 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
-        public void Result_ShowsEachGunsDamageAndShare()
+        public void GunInfo_ShowsEachGunsRunDamageAndShare()
         {
-            // R-50: 총마다 실제로 준 피해와 세 총 합에서의 몫. 피해는 세 자리마다 쉼표.
+            // R-50: 총 정보에 총마다 이번 런에 실제로 준 피해와 세 총 합에서의 몫. 피해는 세 자리마다 쉼표.
             RunSession run = NewRun();
             run.Statistics.AddGunDamage(0, 1500f);
             run.Statistics.AddGunDamage(1, 500f);
 
-            ResultViewModel model = _models.CreateResult(run);
+            GunInfoViewModel model = _models.CreateGunInfo(run);
 
-            Assert.AreEqual(3, model.Guns.Length);
-            Assert.AreEqual("준 피해 1,500 (75%)", model.Guns[0].DamageText);
-            Assert.AreEqual("준 피해 500 (25%)", model.Guns[1].DamageText);
-            Assert.AreEqual("준 피해 0 (0%)", model.Guns[2].DamageText);
-            Assert.AreEqual(0.75f, model.Guns[0].Share, 1e-4f);
-            Assert.AreEqual("부품 없음", model.Guns[2].PartsText);
+            Assert.AreEqual(3, model.Damage.Length);
+            Assert.AreEqual("이번 런에 준 피해 1,500 (75%)", model.Damage[0].Text);
+            Assert.AreEqual("이번 런에 준 피해 500 (25%)", model.Damage[1].Text);
+            Assert.AreEqual("이번 런에 준 피해 0 (0%)", model.Damage[2].Text);
+            Assert.AreEqual(0.75f, model.Damage[0].Share, 1e-4f);
         }
 
         [Test]
-        public void Result_GivesNoShare_WhenNoGunDealtDamage()
+        public void GunInfo_AddsDamageOfTheFightInProgress()
         {
-            ResultViewModel model = _models.CreateResult(NewRun());
+            // R-50: 전투 중에 열면 아직 런 기록에 안 들어간 그 전투의 피해도 더한다.
+            RunSession run = NewRun();
+            run.Statistics.AddGunDamage(0, 100f);
+            Loadout loadout = TestData.Loadout(new GunRules(), TestData.Gun(damage: 10f, fireRate: 1f));
+            var world = new CombatWorld(TestData.Setup(loadout), new SplitMix64Random(1));
+            world.SpawnEnemy(TestData.Enemy(health: 1000f), new Vec2(5f, 0f));
+            TestData.StepFor(world, 0.5f);
 
-            for (int i = 0; i < model.Guns.Length; i++)
-            {
-                Assert.AreEqual(0f, model.Guns[i].Share);
-                Assert.AreEqual("준 피해 0 (0%)", model.Guns[i].DamageText);
-            }
+            GunInfoViewModel model = _models.CreateGunInfo(run, world);
+
+            Assert.AreEqual(110f, model.Damage[0].Damage, 1e-3f);
+            Assert.AreEqual("이번 런에 준 피해 110 (100%)", model.Damage[0].Text);
+            Assert.AreEqual(0f, model.Damage[1].Share);
+        }
+
+        [Test]
+        public void Result_LeavesGunDamageToGunInfo()
+        {
+            // R-50: 결과 화면은 기록과 총마다 붙은 부품만 보이고, 총마다 준 피해는 늘어놓지 않는다.
+            RunSession run = NewRun();
+            run.Statistics.AddGunDamage(0, 1500f);
+
+            ResultViewModel model = _models.CreateResult(run);
+
+            Assert.AreEqual(8, model.Lines.Length);
+            foreach (string line in model.Lines) Assert.IsFalse(line.Contains("1,500"), line);
+            Assert.IsTrue(model.Lines[7].EndsWith(": 부품 없음"), model.Lines[7]);
         }
 
         private static StageOptionViewModel Find(StageSelectViewModel model, string title)

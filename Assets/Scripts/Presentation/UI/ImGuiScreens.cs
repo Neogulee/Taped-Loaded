@@ -1534,7 +1534,7 @@ namespace TapedLoaded.Presentation.UI
             string info = $"스테이지 {m.StageNumber}/{m.TotalStages} · 고철 {m.Scrap}";
             GUI.Label(new Rect(left + width * 0.6f, y + 10f, width * 0.4f, 24f), info, styles.BodyRight);
             y += 40f;
-            const string hint = "보는 동안 게임은 멈춰요. 고르는 화면에는 바뀌는 수치만 나오고, 여기서는 기초 능력치 전부와 총에 붙은 특수 효과를 봐요.";
+            const string hint = "보는 동안 게임은 멈춰요. 고르는 화면에는 바뀌는 수치만 나오고, 여기서는 기초 능력치 전부, 총에 붙은 특수 효과, 이번 런에 준 피해를 봐요.";
             GUI.Label(new Rect(left, y, width, 20f), ImGuiDraw.Colored(hint, ImGuiDraw.MutedHex), styles.Small);
             y += 26f;
 
@@ -1547,7 +1547,8 @@ namespace TapedLoaded.Presentation.UI
                 var column = new Rect(left + i * (columnWidth + Gap), y, columnWidth, Mathf.Max(80f, bottom - y));
                 ImGuiDraw.Panel(column);
                 ImGuiDraw.Outline(column, ImGuiDraw.Hex(m.Guns[i].ColorHex), PixelFrames.Pixel);
-                _scrolls[i] = DrawGun(Inset(column, ColumnPadding), m.Guns[i], _scrolls[i], styles);
+                GunDamageViewModel damage = i < m.Damage.Length ? m.Damage[i] : null;
+                _scrolls[i] = DrawGun(Inset(column, ColumnPadding), m.Guns[i], damage, _scrolls[i], styles);
             }
 
             const float closeWidth = 240f;
@@ -1555,13 +1556,14 @@ namespace TapedLoaded.Presentation.UI
             if (GUI.Button(close, "닫기 (Tab)", styles.BigButton)) Defer(() => listener.OnClose());
         }
 
-        private static Vector2 DrawGun(Rect rect, GunCardViewModel gun, Vector2 scroll, ImGuiStyles styles)
+        private static Vector2 DrawGun(Rect rect, GunCardViewModel gun, GunDamageViewModel damage, Vector2 scroll, ImGuiStyles styles)
         {
             GUILayout.BeginArea(rect);
             // 가로 스크롤 막대는 숨긴다. 줄바꿈 라벨이라 가로로 넘칠 일이 없다.
             scroll = GUILayout.BeginScrollView(scroll, false, false, GUIStyle.none, GUI.skin.verticalScrollbar);
 
             ImGuiDraw.GunSummary(gun, styles);
+            if (damage != null) DrawDamage(damage, gun.ColorHex, styles);
             GUILayout.Space(10f);
             GUILayout.Label(ImGuiDraw.Colored($"붙은 부품 {gun.Parts.Length}개", ImGuiDraw.MutedHex), styles.Body);
             if (gun.Parts.Length == 0) GUILayout.Label(ImGuiDraw.Colored("아직 없음", ImGuiDraw.MutedHex), styles.Small);
@@ -1576,6 +1578,17 @@ namespace TapedLoaded.Presentation.UI
             GUILayout.EndArea();
             return scroll;
         }
+
+        /// <summary>R-50: 이번 런에 준 피해와 몫, 그 몫만큼 총 색으로 찬 막대.</summary>
+        private static void DrawDamage(GunDamageViewModel damage, string colorHex, ImGuiStyles styles)
+        {
+            GUILayout.Space(8f);
+            GUILayout.Label(damage.Text, styles.Small);
+            Rect bar = GUILayoutUtility.GetRect(0f, 8f, GUILayout.ExpandWidth(true), GUILayout.Height(8f));
+            ImGuiDraw.Bar(bar, damage.Share, ImGuiDraw.Hex(colorHex), ShareBack);
+        }
+
+        private static readonly Color ShareBack = new Color32(0x1c, 0x1a, 0x2e, 255);
     }
 
     public sealed class ResultScreen : ImGuiScreen, IResultView
@@ -1610,8 +1623,8 @@ namespace TapedLoaded.Presentation.UI
 
             if (ConfirmPressed()) Defer(() => listener.OnRestart());
 
-            const float width = 680f;
-            const float height = 600f;
+            const float width = 640f;
+            const float height = 480f;
             var box = new Rect((area.width - width) * 0.5f, (area.height - height) * 0.5f, width, height);
             GUILayout.BeginArea(box, styles.Card);
 
@@ -1620,11 +1633,9 @@ namespace TapedLoaded.Presentation.UI
             GUILayout.Space(8f);
             for (int i = 0; i < m.Lines.Length; i++) GUILayout.Label(m.Lines[i], styles.Body);
 
-            GUILayout.Space(10f);
-            GUILayout.Label("총마다 실제로 준 피해", styles.Header);
-            for (int i = 0; i < m.Guns.Length; i++) DrawGun(m.Guns[i], styles);
-
             GUILayout.FlexibleSpace();
+            // 총마다 준 피해는 Tab 총 정보에만 둔다(R-50).
+            GUILayout.Label(ImGuiDraw.Colored("Tab 총 정보: 총마다 준 피해", ImGuiDraw.MutedHex), styles.SmallRight);
             if (GUILayout.Button("다시 시작 [Enter]", styles.BigButton, GUILayout.Height(44f)))
             {
                 Defer(() => listener.OnRestart());
@@ -1632,21 +1643,5 @@ namespace TapedLoaded.Presentation.UI
 
             GUILayout.EndArea();
         }
-
-        /// <summary>R-50: 총 이름(총 색) · 준 피해와 몫 · 몫 막대 · 붙어 있던 부품.</summary>
-        private static void DrawGun(ResultGunViewModel gun, ImGuiStyles styles)
-        {
-            GUILayout.Space(6f);
-            GUILayout.BeginHorizontal();
-            GUILayout.Label(ImGuiDraw.Colored(gun.Name, gun.ColorHex), styles.Body);
-            GUILayout.Label(gun.DamageText, styles.BodyRight);
-            GUILayout.EndHorizontal();
-
-            Rect bar = GUILayoutUtility.GetRect(0f, 10f, GUILayout.ExpandWidth(true), GUILayout.Height(10f));
-            ImGuiDraw.Bar(bar, gun.Share, ImGuiDraw.Hex(gun.ColorHex), ShareBack);
-            GUILayout.Label(ImGuiDraw.Colored(gun.PartsText, ImGuiDraw.MutedHex), styles.Small);
-        }
-
-        private static readonly Color ShareBack = new Color32(0x1c, 0x1a, 0x2e, 255);
     }
 }

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using TapedLoaded.App.Models;
 using TapedLoaded.App.Views;
 using TapedLoaded.Domain.Catalog;
+using TapedLoaded.Domain.Combat;
 using TapedLoaded.Domain.Common;
 using TapedLoaded.Domain.Runs;
 
@@ -120,7 +121,7 @@ namespace TapedLoaded.App.Flow
         }
 
         /// <summary>
-        /// UC-10: 총 정보를 열거나 닫는다. 런이 진행 중이면 어느 화면 위에든 얹을 수 있고,
+        /// UC-10: 총 정보를 열거나 닫는다. 런이 있으면 어느 화면 위에든 얹을 수 있고(끝난 런의 결과 화면 위에도, R-50),
         /// 떠 있는 동안 아래 상태는 Tick을 받지 않으므로 전투도 멈춘다.
         /// </summary>
         public void ToggleGunInfo()
@@ -131,8 +132,22 @@ namespace TapedLoaded.App.Flow
                 return;
             }
 
-            if (Run == null || Run.Status != RunStatus.InProgress || CurrentState == null) return;
+            if (Run == null || CurrentState == null) return;
             PushState(new GunInfoState(this));
+        }
+
+        /// <summary>쌓인 상태 가운데 진행 중인 전투의 세계(보상·총 정보가 그 위에 떠 있어도). 전투가 없으면 null.</summary>
+        public CombatWorld LiveCombatWorld
+        {
+            get
+            {
+                for (int i = _stack.Count - 1; i >= 0; i--)
+                {
+                    if (_stack[i] is CombatState combat) return combat.World;
+                }
+
+                return null;
+            }
         }
 
         /// <summary>쌓인 상태를 모두 빼고 새 상태 하나로 바꾼다.</summary>
