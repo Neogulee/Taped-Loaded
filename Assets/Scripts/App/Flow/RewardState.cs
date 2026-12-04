@@ -26,8 +26,11 @@ namespace TapedLoaded.App.Flow
 
         public override void Exit() => Views.Reward.Hide();
 
+        /// <summary>총 번호 0~2는 그 총, <see cref="RunSession.ArmorSlot"/>은 방어구(R-66).</summary>
         public void OnTakeToGun(int optionIndex, int gunIndex) =>
-            Resolve(Run.TakeRewardToGun(_offer, optionIndex, gunIndex), SoundCue.PartAttached);
+            Resolve(gunIndex == RunSession.ArmorSlot
+                ? Run.TakeRewardToArmor(_offer, optionIndex)
+                : Run.TakeRewardToGun(_offer, optionIndex, gunIndex), SoundCue.PartAttached);
 
         public void OnTakeToBag(int optionIndex) => Resolve(Run.TakeRewardToBag(_offer, optionIndex), SoundCue.PartBagged);
 

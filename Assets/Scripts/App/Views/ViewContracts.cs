@@ -156,6 +156,7 @@ namespace TapedLoaded.App.Views
 
     public interface IRewardListener
     {
+        /// <summary>그 후보를 붙인다. 붙일 곳 번호는 미리보기의 GunIndex: 0~2는 총, 3(RunSession.ArmorSlot)은 방어구(R-66).</summary>
         void OnTakeToGun(int optionIndex, int gunIndex);
 
         void OnTakeToBag(int optionIndex);
@@ -174,11 +175,12 @@ namespace TapedLoaded.App.Views
 
     public interface IWorkbenchListener
     {
+        /// <summary>가방 부품을 붙인다. 붙일 곳 번호: 0~2는 총, 3(RunSession.ArmorSlot)은 방어구(R-66).</summary>
         void OnAttachFromBag(int bagIndex, int gunIndex);
 
         void OnScrap(int bagIndex);
 
-        /// <summary>고철로 이 총의 적재 한도를 늘린다(R-34).</summary>
+        /// <summary>고철로 이 총(3이면 방어구, R-66)의 적재 한도를 늘린다(R-34).</summary>
         void OnReinforce(int gunIndex);
 
         /// <summary>고물상에 들른다(R-38). 나오면 작업대로 돌아온다.</summary>

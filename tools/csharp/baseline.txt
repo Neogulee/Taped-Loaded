@@ -2,8 +2,11 @@
 [arity] Scripts/Presentation/UI/ImGuiStyles.cs Draw called with 5 args; declared [(1, 1), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2)]
 [arity] Tests/EditMode/CombatWorldTests.cs InRange called with 2 args; declared [(3, 3)]
 [arity] Tests/EditMode/EffectRangeTests.cs InRange called with 2 args; declared [(3, 3)]
+[member?] Scripts/App/Models/ArmorTextFormatter.cs: .AwayFromZero
+[member?] Scripts/App/Models/ArmorTextFormatter.cs: .FindAll
 [member?] Scripts/App/Models/GunNaming.cs: .MaxValue
 [member?] Scripts/App/Models/ScreenModelFactory.cs: .CompareTo
+[member?] Scripts/App/Models/ScreenModelFactory.cs: .Copy
 [member?] Scripts/App/Models/ScreenModelFactory.cs: .IndexOf
 [member?] Scripts/App/Models/ScreenModelFactory.cs: .Sort
 [member?] Scripts/App/Models/TextFormatting.cs: .FindAll
@@ -11,6 +14,7 @@
 [member?] Scripts/App/Models/TextFormatting.cs: .RemoveRange
 [member?] Scripts/App/Models/TextFormatting.cs: .Sign
 [member?] Scripts/App/Views/ViewContracts.cs: .Clone
+[member?] Scripts/Domain/Body/Armor.cs: .NotNull
 [member?] Scripts/Domain/Combat/CombatWorld.cs: .MaxValue
 [member?] Scripts/Domain/Combat/CombatWorld.cs: .Sort
 [member?] Scripts/Domain/Combat/EnemyBehaviors.cs: .MaxValue
