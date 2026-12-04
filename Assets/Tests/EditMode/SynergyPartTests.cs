@@ -13,7 +13,8 @@ namespace TapedLoaded.Tests
 {
     /// <summary>
     /// 다른 부품·다른 총과 엮여야 값이 나는 효과: R-50 튕길수록 세지는 탄, R-51 젖음, R-52 무게를 힘으로, R-53 치명타 폭발,
-    /// R-54 처치 폭발(연쇄), R-55 과열 증기 폭발, R-56 느려진 적에게 더 아프게, R-57 불 번지기, R-58 태그 가짓수.
+    /// R-54 처치 폭발(연쇄), R-55 과열 증기 폭발, R-56 느려진 적에게 더 아프게, R-57 불 번지기, R-58 태그 가짓수,
+    /// R-59 탄이 늘수록 한 발이 세게, R-60 기름(화상 배로), R-61 형광 표시(모든 총의 탄 피해).
     /// </summary>
     public sealed class SynergyPartTests
     {
@@ -286,6 +287,77 @@ namespace TapedLoaded.Tests
             Assert.AreEqual(1.4f, gun.Build.Stats.FireRate, 1e-4f, "분열·폭발·화염·안정 네 가지(다른 부품의 안정은 센다)");
         }
 
+        // ───────── R-59: 탄이 늘수록 한 발이 세게 ─────────
+
+        [Test]
+        public void PelletBonus_AddsDamagePerExtraProjectile_AndNothingForASingleShot()
+        {
+            var gun = new Gun(TestData.Gun(damage: 10f, weightCapacity: 20f), _rules);
+            gun.Attach(TestData.Instance(StatPart("funnel", GunStat.PelletDamageBonus, 2f), 1));
+            Assert.AreEqual(10f, gun.Build.Stats.Damage, 1e-4f, "탄이 1발이면 그대로");
+
+            gun.Attach(TestData.Instance(TestData.Part("fork", benefits: new IPartEffect[] { new StatEffect(StatModifier.Flat(GunStat.ProjectileCount, 2f)) }), 2));
+            Assert.AreEqual(3, gun.Build.Stats.ProjectileCount);
+            Assert.AreEqual(14f, gun.Build.Stats.Damage, 1e-4f, "늘어난 탄 2발 × 2");
+        }
+
+        // ───────── R-60: 기름 묻은 적은 더 세게 탄다 ─────────
+
+        [Test]
+        public void OiledEnemies_BurnTwiceAsHard()
+        {
+            var world = new CombatWorld(TestData.Setup(TestData.Loadout(_rules)), new SplitMix64Random(14));
+            Enemy oiled = world.SpawnEnemy(TestData.Enemy(health: 100f), new Vec2(8f, 0f));
+            Enemy dry = world.SpawnEnemy(TestData.Enemy(health: 100f), new Vec2(-8f, 0f));
+            var context = (IHitContext)world;
+            context.ApplyBurn(oiled, 6f, 5f, 0);
+            context.ApplyBurn(dry, 6f, 5f, 0);
+            context.ApplyOil(oiled, 5f, 2f);
+
+            TestData.StepFor(world, 1f);
+
+            Assert.AreEqual(88f, oiled.Health, 0.2f, "초당 6 × 2");
+            Assert.AreEqual(94f, dry.Health, 0.2f);
+        }
+
+        [Test]
+        public void Oil_CoatsTheTargetAndNeighboursWithinItsRadius()
+        {
+            Loadout loadout = TestData.Loadout(_rules, TestData.Gun(damage: 1f, fireRate: 0.1f));
+            loadout[0].Attach(TestData.Instance(TestData.Part("oil", benefits: new IPartEffect[] { new OnHitOilEffect(4f, 2f, 1f) })));
+            var world = new CombatWorld(TestData.Setup(loadout), new SplitMix64Random(15));
+            Enemy target = world.SpawnEnemy(TestData.Enemy(health: 100f), new Vec2(5f, 0f));
+            Enemy near = world.SpawnEnemy(TestData.Enemy(health: 100f), new Vec2(6f, 0f));
+            Enemy far = world.SpawnEnemy(TestData.Enemy(health: 100f), new Vec2(8f, 0f));
+
+            Assert.IsTrue(TestData.StepUntil(world, () => target.Health < 100f));
+            Assert.IsTrue(target.IsOiled);
+            Assert.IsTrue(near.IsOiled);
+            Assert.IsFalse(far.IsOiled);
+            Assert.AreEqual(2f, near.OilBurnMultiplier, 1e-4f);
+        }
+
+        // ───────── R-61: 형광 표시는 모든 총에 듣는다 ─────────
+
+        [Test]
+        public void Mark_MakesTheEnemyTakeMoreBulletDamage_FromEveryGun()
+        {
+            // 0번 총(빠른 탄)이 먼저 맞혀 표시하고, 1번 총(느린 탄)이 나중에 맞힌다.
+            Loadout loadout = TestData.Loadout(_rules,
+                TestData.Gun("marker", damage: 1f, fireRate: 0.1f, speed: 30f),
+                TestData.Gun("hitter", damage: 10f, fireRate: 0.1f, speed: 5f));
+            loadout[0].Attach(TestData.Instance(TestData.Part("pen", benefits: new IPartEffect[] { new OnHitMarkEffect(3f, 0.5f) })));
+            var world = new CombatWorld(TestData.Setup(loadout), new SplitMix64Random(16));
+            Enemy target = world.SpawnEnemy(TestData.Enemy(health: 100f), new Vec2(4f, 0f));
+
+            Assert.IsTrue(TestData.StepUntil(world, () => target.Health < 100f));
+            Assert.IsTrue(target.IsMarked);
+            Assert.AreEqual(99f, target.Health, 1e-3f, "표시하는 첫 탄은 그대로");
+
+            TestData.StepFor(world, 2f);
+            Assert.AreEqual(99f - 15f, target.Health, 1e-3f, "다른 총의 탄도 10 × 1.5");
+        }
+
         // ───────── 문구 ─────────
 
         [Test]
@@ -303,6 +375,9 @@ namespace TapedLoaded.Tests
                 formatter.Describe(new StatEffect(StatModifier.Flat(GunStat.OverheatBlastRatio, 0.9f)), 1f));
             Assert.AreEqual("느려진 로봇에게 피해 +60%", formatter.Describe(new StatEffect(StatModifier.Flat(GunStat.SlowedDamageBonus, 0.6f)), 1f));
             Assert.AreEqual("불타는 로봇을 맞히면 둘레 2칸에 불이 번짐", formatter.Describe(new OnHitSpreadBurnEffect(2f), 1f));
+            Assert.AreEqual("탄이 1발 늘 때마다 피해 +2", formatter.Describe(new StatEffect(StatModifier.Flat(GunStat.PelletDamageBonus, 2f)), 1f));
+            Assert.AreEqual("적중 시 둘레 1칸 기름 4초: 기름 묻은 로봇은 화상 피해 ×2", formatter.Describe(new OnHitOilEffect(4f, 2f, 1f), 1f));
+            Assert.AreEqual("적중 시 형광 표시 3초: 모든 총의 탄 피해 +30%", formatter.Describe(new OnHitMarkEffect(3f, 0.3f), 1f));
             Assert.AreEqual("같은 총의 다른 부품에 있는 태그 한 가지마다 공속 +1",
                 formatter.Describe(new PerDistinctTagEffect(StatModifier.Flat(GunStat.FireRate, 0.1f)), 1f));
 

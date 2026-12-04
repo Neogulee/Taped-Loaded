@@ -108,6 +108,20 @@ namespace TapedLoaded.Domain.Combat
 
         public bool IsWet => WetTimer > 0f;
 
+        /// <summary>기름 묻은 남은 시간(R-60). 기름이 묻은 동안 화상 피해를 <see cref="OilBurnMultiplier"/>배로 받는다.</summary>
+        public float OilTimer { get; internal set; }
+
+        public float OilBurnMultiplier { get; internal set; }
+
+        public bool IsOiled => OilTimer > 0f;
+
+        /// <summary>형광 표시 남은 시간(R-61). 표시된 동안 모든 총의 탄 피해를 <see cref="MarkDamageBonus"/>만큼 더 받는다.</summary>
+        public float MarkTimer { get; internal set; }
+
+        public float MarkDamageBonus { get; internal set; }
+
+        public bool IsMarked => MarkTimer > 0f;
+
         /// <summary>
         /// 마지막으로 이 적에게 피해를 준 총(R-54). 탄·폭발·연쇄·화상 모두 센다. 부서지면 이 총의 처치 효과가 일어난다. 없으면 -1.
         /// </summary>
@@ -166,6 +180,10 @@ namespace TapedLoaded.Domain.Combat
             WetShockMultiplier = 1f;
             LastHitGun = -1;
             BurnGunIndex = -1;
+            OilTimer = 0f;
+            OilBurnMultiplier = 1f;
+            MarkTimer = 0f;
+            MarkDamageBonus = 0f;
             KnockbackRemaining = Vec2.Zero;
             Phase = 0;
             PhaseTimer = 0f;

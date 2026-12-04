@@ -7,7 +7,7 @@ using TapedLoaded.Domain.Stats;
 namespace TapedLoaded.Content
 {
     /// <summary>
-    /// 기본 부품 54종(흔함 17 · 드묾 23 · 희귀 9 · 전설 5). 수치는 1차 값이다.
+    /// 기본 부품 57종(흔함 18 · 드묾 25 · 희귀 9 · 전설 5). 수치는 1차 값이다.
     /// 희귀도는 부품 종류마다 정해져 있고 수치를 곱하지 않는다(R-26).
     /// 효과 한 줄은 고정값이거나 범위(최소~최대)다. 범위는 부품을 얻을 때 굴린다(R-20).
     /// 카드를 한눈에 읽을 수 있게 부품 하나의 효과·부작용은 합쳐서 3줄까지만 둔다(R-24).
@@ -22,7 +22,8 @@ namespace TapedLoaded.Content
     /// 다른 부품이나 다른 총과 엮여야 값이 나는 부품도 있다: 튕기고 뚫을수록 세지는 탄(탱탱볼, R-50), 적을 적셔 전기를 배로(분무기, R-51),
     /// 다른 부품 무게를 피해로(역기 원판, R-52), 치명타가 터지게(성냥갑, R-53), 부순 로봇이 줄줄이 터지게(팝콘, R-54),
     /// 과열을 폭발로(증기 밸브, R-55), 느려진 로봇을 더 아프게(얼음 송곳, R-56), 불을 무리로 번지게(풀무, R-57),
-    /// 이것저것 섞을수록 빠르게(짝짝이 양말, R-58).
+    /// 이것저것 섞을수록 빠르게(짝짝이 양말, R-58), 탄이 늘수록 한 발이 세게(깔때기, R-59), 기름을 묻혀 화상을 배로(식용유, R-60),
+    /// 표시한 로봇을 모든 총이 더 아프게(형광펜, R-61).
     /// 방 루트 테이블이 부품을 이름으로 참조할 수 있게 속성으로 꺼내 둔다.
     /// </summary>
     public sealed class BuiltInParts
@@ -375,6 +376,28 @@ namespace TapedLoaded.Content
                 None(),
                 common);
 
+            // 탄이 1발 늘 때마다 한 발 피해가 오르고 퍼짐이 좁아진다(R-59). 탄이 하나면 아무 일도 없다. 분열 부품을 겹칠수록 커져서
+            // 피해 부작용이 겹치는 분열 빌드(포크 + 샤워기 헤드 …)를 받쳐 준다.
+            Funnel = Part("funnel", "깔때기", "부엌 깔때기를 총구에 꽂았다. 흩어지던 탄이 모이면서 서로 밀어 준다.", 0.8f, 12,
+                Tags(PartTag.Split),
+                Effects(Points(GunStat.PelletDamageBonus, 1, 2), Flat(GunStat.PatternSpread, -10f)),
+                Effects(Points(GunStat.FireRate, -1)),
+                uncommon);
+
+            // 맞은 자리 둘레 1칸에 기름을 묻힌다. 기름 묻은 로봇은 화상 피해를 두 배로 받는다(R-60). 분무기(전기)의 불 쪽 짝.
+            CookingOil = Part("cooking_oil", "식용유", "튀김 하고 남은 식용유. 묻은 로봇에 불이 붙으면 활활 탄다.", 0.9f, 10,
+                Tags(PartTag.Fire, PartTag.Sticky),
+                Effects(Oil(4f, 2f, 1f)),
+                Effects(Points(GunStat.ProjectileSpeed, -2)),
+                common);
+
+            // 맞힌 로봇에 표시를 한다. 표시된 로봇은 모든 총의 탄 피해를 더 받는다(R-61). 혼자서는 피해 부작용 탓에 본전이고, 다른 총을 세게 한다.
+            Highlighter = Part("highlighter", "형광펜", "시험공부 하던 형광펜. 칠해 둔 곳은 눈에 확 띄어서 다들 거길 노린다.", 0.4f, 11,
+                Tags(PartTag.Precision),
+                Effects(Mark(3f, 0.25f, 0.35f)),
+                Effects(Points(GunStat.Damage, -3)),
+                uncommon);
+
             // ───────── 전설: 빌드를 통째로 바꾸는 부품 ─────────
 
             PowerDrill = Part("power_drill", "전동 드릴", "총구에 드릴 날을 물렸다. 뭐든 뚫는다. 대신 엄청 뜨거워진다.", 2.5f, 22,
@@ -431,6 +454,7 @@ namespace TapedLoaded.Content
                 GasTorch,
                 SuperBall, SprayBottle, BarbellPlate, Matchbox,
                 Popcorn, SteamValve, IcePick, Bellows, OddSocks,
+                Funnel, CookingOil, Highlighter,
             };
         }
 
@@ -552,6 +576,15 @@ namespace TapedLoaded.Content
         /// <summary>다른 부품의 태그 가짓수만큼 빨라진다(R-58).</summary>
         public PartDefinition OddSocks { get; }
 
+        /// <summary>탄이 1발 늘 때마다 피해가 오른다(R-59).</summary>
+        public PartDefinition Funnel { get; }
+
+        /// <summary>기름을 묻혀 화상을 배로 받게 한다(R-60).</summary>
+        public PartDefinition CookingOil { get; }
+
+        /// <summary>표시한 로봇이 모든 총의 탄 피해를 더 받는다(R-61).</summary>
+        public PartDefinition Highlighter { get; }
+
         public IReadOnlyList<PartDefinition> All { get; }
 
         private static PartDefinition Part(
@@ -609,6 +642,13 @@ namespace TapedLoaded.Content
 
         /// <summary>젖음(R-51). 시간·전기 배율·반경은 고정이다.</summary>
         private static EffectRange Soak(float duration, float shockMultiplier, float radius) => Fixed(new OnHitSoakEffect(duration, shockMultiplier, radius));
+
+        /// <summary>기름(R-60). 시간·화상 배율·반경은 고정이다.</summary>
+        private static EffectRange Oil(float duration, float burnMultiplier, float radius) => Fixed(new OnHitOilEffect(duration, burnMultiplier, radius));
+
+        /// <summary>형광 표시(R-61). 피해 비율만 범위로 둔다.</summary>
+        private static EffectRange Mark(float duration, float bonusMin, float bonusMax) =>
+            Between(new OnHitMarkEffect(duration, bonusMin), new OnHitMarkEffect(duration, bonusMax));
 
         /// <summary>처치 폭발(R-54). 비율만 범위로 둔다.</summary>
         private static EffectRange KillBurst(float ratioMin, float ratioMax, float radius) =>

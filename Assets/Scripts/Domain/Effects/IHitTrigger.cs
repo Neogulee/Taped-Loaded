@@ -41,6 +41,12 @@ namespace TapedLoaded.Domain.Effects
         /// <summary>적신다(R-51). 이미 젖었으면 더 긴 남은 시간과 더 큰 배율을 남긴다.</summary>
         void ApplyWet(ICombatTarget target, float duration, float shockMultiplier);
 
+        /// <summary>기름을 묻힌다(R-60). 이미 묻었으면 더 긴 남은 시간과 더 큰 배율을 남긴다.</summary>
+        void ApplyOil(ICombatTarget target, float duration, float burnMultiplier);
+
+        /// <summary>형광 표시를 한다(R-61). 이미 표시됐으면 더 긴 남은 시간과 더 큰 피해 비율을 남긴다.</summary>
+        void ApplyMark(ICombatTarget target, float duration, float damageBonus);
+
         /// <summary>
         /// 불 번지기(R-57). source가 타고 있으면 반경 안(몸이 걸치면)의 다른 대상에게 같은 초당 피해·남은 시간의 화상을 붙인다(R-21 규칙대로 센 쪽이 남는다).
         /// 타고 있지 않으면 아무 일도 없다. 번진 수를 돌려준다.

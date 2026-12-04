@@ -104,6 +104,7 @@ namespace TapedLoaded.App.Models
                 case GunStat.RicochetDamageBonus: return "튕길수록 피해";
                 case GunStat.SlowedDamageBonus: return "느려진 적 피해";
                 case GunStat.OverheatBlastRatio: return "과열 증기 폭발";
+                case GunStat.PelletDamageBonus: return "탄 늘 때 피해";
                 default: return stat.ToString();
             }
         }
@@ -306,6 +307,24 @@ namespace TapedLoaded.App.Models
                 },
                 (min, max, scale) => PercentRange(min.CreateTrigger(scale).DamageRatio, max.CreateTrigger(scale).DamageRatio));
 
+            // R-60: 기름. 피해는 없고 화상을 배로 받게 한다.
+            Register<OnHitOilEffect>(
+                (effect, scale) =>
+                {
+                    OilTrigger trigger = effect.CreateTrigger(scale);
+                    string where = trigger.Radius > 0f ? $"둘레 {TextUtil.Num(trigger.Radius, "0")}칸 " : string.Empty;
+                    return $"적중 시 {where}기름 {TextUtil.Num(trigger.Duration, "0")}초: 기름 묻은 로봇은 화상 피해 {TextUtil.Times(trigger.BurnMultiplier)}";
+                });
+
+            // R-61: 형광 표시. 모든 총에 듣는다.
+            Register<OnHitMarkEffect>(
+                (effect, scale) =>
+                {
+                    MarkTrigger trigger = effect.CreateTrigger(scale);
+                    return $"적중 시 형광 표시 {TextUtil.Num(trigger.Duration, "0")}초: 모든 총의 탄 피해 +{TextUtil.Percent(trigger.DamageBonus)}";
+                },
+                (min, max, scale) => PercentRange(min.CreateTrigger(scale).DamageBonus, max.CreateTrigger(scale).DamageBonus));
+
             // R-57: 불 번지기. 불은 붙이지 않는다.
             Register<OnHitSpreadBurnEffect>(
                 (effect, scale) => $"불타는 로봇을 맞히면 둘레 {TextUtil.Num(effect.CreateTrigger(scale).Radius, "0")}칸에 불이 번짐");
@@ -390,6 +409,8 @@ namespace TapedLoaded.App.Models
                         return "튕기거나 뚫을 때마다 피해 " + percent + " (쌓임)";
                     case GunStat.SlowedDamageBonus:
                         return "느려진 로봇에게 피해 " + percent;
+                    case GunStat.PelletDamageBonus:
+                        return "탄이 1발 늘 때마다 피해 +" + TextUtil.Num(modifier.Value, "0");
                     case GunStat.OverheatBlastRatio:
                         return $"과열되는 순간 둘레 {TextUtil.Num(Rules.OverheatBlastRadius, "0")}칸 증기 폭발: 열 용량의 {TextUtil.Num(modifier.Value * 100f, "0")}%";
                 }
@@ -557,6 +578,8 @@ namespace TapedLoaded.App.Models
             RegisterTrigger<CritExplosionTrigger>("치명 폭발");
             RegisterTrigger<KillBurstTrigger>("처치 폭발");
             RegisterTrigger<SpreadBurnTrigger>("불 번짐");
+            RegisterTrigger<OilTrigger>("기름");
+            RegisterTrigger<MarkTrigger>("형광 표시");
         }
 
         public void RegisterTrigger<TTrigger>(string name)
@@ -585,6 +608,12 @@ namespace TapedLoaded.App.Models
             if (stats.WallBounce > 0) lines.Add($"벽 튕김 {stats.WallBounce}");
             if (stats.RicochetDamageBonus > 0f) lines.Add($"튕기거나 뚫을 때마다 피해 +{TextUtil.Percent(stats.RicochetDamageBonus)}");
             if (stats.SlowedDamageBonus > 0f) lines.Add($"느려진 로봇에게 피해 +{TextUtil.Percent(stats.SlowedDamageBonus)}");
+            if (stats.PelletDamageBonus > 0f)
+            {
+                int extra = stats.ProjectileCount - 1;
+                lines.Add($"탄이 1발 늘 때마다 피해 +{TextUtil.Num(stats.PelletDamageBonus, "0")} · 지금 +{TextUtil.Num(stats.PelletDamageBonus * Math.Max(0, extra), "0")}" +
+                    (extra > 0 ? string.Empty : " (탄이 1발이라)"));
+            }
             if (stats.OverheatBlastRatio > 0f)
             {
                 lines.Add($"과열 순간 증기 폭발: 둘레 {TextUtil.Num(_parts.Rules.OverheatBlastRadius, "0")}칸에 {TextUtil.Num(stats.OverheatBlastDamage, "0")}" +
@@ -898,6 +927,12 @@ namespace TapedLoaded.App.Models
             if (b.Pierce != a.Pierce) lines.Add(CountLine("관통", a.Pierce, b.Pierce));
             if (b.Bounce != a.Bounce) lines.Add(CountLine("튕김", a.Bounce, b.Bounce));
             if (b.WallBounce != a.WallBounce) lines.Add(CountLine("벽 튕김", a.WallBounce, b.WallBounce));
+            if (Changed(a.PelletDamageBonus, b.PelletDamageBonus, 0.0001f))
+            {
+                string note = b.PelletDamageBonus > 0f && b.ProjectileCount <= 1 ? "(탄이 1발이라 0)" : string.Empty;
+                lines.Add(Line("탄 늘 때 피해", "+" + TextUtil.Num(a.PelletDamageBonus, "0"), "+" + TextUtil.Num(b.PelletDamageBonus, "0"), Trend(a.PelletDamageBonus, b.PelletDamageBonus), note));
+            }
+
             if (Changed(a.SlowedDamageBonus, b.SlowedDamageBonus, 0.0001f))
             {
                 lines.Add(Line("느려진 적 피해", "+" + TextUtil.Percent(a.SlowedDamageBonus), "+" + TextUtil.Percent(b.SlowedDamageBonus), Trend(a.SlowedDamageBonus, b.SlowedDamageBonus)));

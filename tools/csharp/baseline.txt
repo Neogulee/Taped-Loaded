@@ -20,6 +20,8 @@
 [member?] Scripts/Domain/Effects/OnHitChainEffect.cs: .MaxValue
 [member?] Scripts/Domain/Effects/OnHitExplosionEffect.cs: .Expect
 [member?] Scripts/Domain/Effects/OnHitKnockbackEffect.cs: .Expect
+[member?] Scripts/Domain/Effects/OnHitMarkEffect.cs: .Expect
+[member?] Scripts/Domain/Effects/OnHitOilEffect.cs: .Expect
 [member?] Scripts/Domain/Effects/OnHitSlowEffect.cs: .Expect
 [member?] Scripts/Domain/Effects/OnHitSoakEffect.cs: .Expect
 [member?] Scripts/Domain/Effects/OnHitSpreadBurnEffect.cs: .Expect

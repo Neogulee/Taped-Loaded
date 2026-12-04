@@ -67,6 +67,9 @@ namespace TapedLoaded.Domain.Stats
         /// <summary>과열되는 순간 둘레에 터지는 증기 폭발 피해, 열 용량에 대한 비율(R-55).</summary>
         public float OverheatBlastRatio => this[GunStat.OverheatBlastRatio];
 
+        /// <summary>탄이 1발 늘 때마다 더해지는 피해(R-59). 피해(<see cref="Damage"/>)에는 이미 들어 있다.</summary>
+        public float PelletDamageBonus => this[GunStat.PelletDamageBonus];
+
         /// <summary>증기 폭발 피해(R-55) = 열 용량 × 비율.</summary>
         public float OverheatBlastDamage => HeatCapacity * OverheatBlastRatio;
 

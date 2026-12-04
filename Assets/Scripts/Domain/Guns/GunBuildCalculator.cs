@@ -9,7 +9,7 @@ namespace TapedLoaded.Domain.Guns
 {
     /// <summary>
     /// 빌드 계산 절차를 한곳에 모은 순수 객체(Pure Fabrication).
-    /// 1) 기본 스탯과 보강(R-34)을 계산표에 넣고 2) 부품마다 효과를 적용하고 3) 계산한 뒤 4) 무게 페널티를 연사에 곱한다.
+    /// 1) 기본 스탯과 보강(R-34)을 계산표에 넣고 2) 부품마다 효과를 적용하고 3) 계산한 뒤 3½) 늘어난 탄만큼 피해를 더하고(R-59) 4) 무게 페널티를 연사에 곱한다.
     /// 5) 마지막으로 강해지는 탄의 평균 배율(R-31)을 구해 예상 DPS에 넣는다.
     /// 공격 방식(R-39)은 2)에서 먼저 붙인 방식 부품이 차지하고, 그 방식의 수정치 묶음도 2)에서 다른 부품과 같이 들어간다.
     /// 부품 효과는 같은 총의 다른 부품 수와 태그를 볼 수 있다(R-33). 붙인 순서와 상관없이 총 전체를 세고, 효과를 적용하는 부품 자신은 뺀다.
@@ -48,6 +48,14 @@ namespace TapedLoaded.Domain.Guns
             for (int s = 0; s < GunStatInfo.Count; s++)
             {
                 values[s] = sink.Sheet.Evaluate((GunStat)s);
+            }
+
+            // R-59: 탄이 늘어난 만큼 한 발 피해를 더한다. 탄 수가 다 정해진 뒤라야 셀 수 있어서 계산의 끝에서 한다.
+            float pelletBonus = values[(int)GunStat.PelletDamageBonus];
+            int extraPellets = MathUtil.RoundToInt(values[(int)GunStat.ProjectileCount]) - 1;
+            if (pelletBonus > 0f && extraPellets > 0)
+            {
+                values[(int)GunStat.Damage] = StatLimits.Clamp(GunStat.Damage, values[(int)GunStat.Damage] + pelletBonus * extraPellets);
             }
 
             float capacity = StatLimits.Clamp(GunStat.WeightCapacity, values[(int)GunStat.WeightCapacity]);

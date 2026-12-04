@@ -232,6 +232,15 @@ namespace TapedLoaded.Tests
                                 AssertWhole(part.Id, killBurst.DamageRatio * 100f, "처치 폭발 비율");
                                 AssertWhole(part.Id, killBurst.Radius, "처치 폭발 반경");
                                 break;
+                            case OnHitOilEffect oil:
+                                AssertWhole(part.Id, oil.Duration, "기름 시간");
+                                AssertWhole(part.Id, oil.BurnMultiplier, "기름 화상 배율");
+                                AssertWhole(part.Id, oil.Radius, "기름 반경");
+                                break;
+                            case OnHitMarkEffect mark:
+                                AssertWhole(part.Id, mark.Duration, "표시 시간");
+                                AssertWhole(part.Id, mark.DamageBonus * 100f, "표시 피해");
+                                break;
                             case OnHitSpreadBurnEffect spread:
                                 AssertWhole(part.Id, spread.Radius, "불 번짐 반경");
                                 break;

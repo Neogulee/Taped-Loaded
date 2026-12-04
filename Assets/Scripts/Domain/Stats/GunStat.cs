@@ -91,12 +91,18 @@ namespace TapedLoaded.Domain.Stats
         /// 0.9면 열 용량 100인 총이 과열될 때 둘레의 적에게 90.
         /// </summary>
         OverheatBlastRatio,
+
+        /// <summary>
+        /// 한 번에 나가는 탄이 1발 늘 때마다 더해지는 탄 피해(R-59). 빌드 계산의 마지막에 (탄 수 − 1)만큼 피해에 더한다.
+        /// 탄이 1발이면 아무 일도 없다. 분열 부품을 겹쳐 붙일수록 커진다.
+        /// </summary>
+        PelletDamageBonus,
     }
 
     public static class GunStatInfo
     {
         /// <summary>GunStat 항목 수. 열거형에 항목을 추가하면 같이 바꿔야 한다(테스트로 검증).</summary>
-        public const int Count = 26;
+        public const int Count = 27;
 
         /// <summary>치명타 기본 배율. 총 정의에 적지 않아도 이 값에서 시작한다.</summary>
         public const float DefaultCritMultiplier = 2f;

@@ -516,6 +516,9 @@ namespace TapedLoaded.Domain.Combat
             float slowedBonus = _guns[projectile.GunIndex].Build.Stats.SlowedDamageBonus;
             if (slowedBonus > 0f && enemy.SlowTimer > 0f) damage *= 1f + slowedBonus;
 
+            // R-61: 형광 표시된 적은 어느 총의 탄이든 더 아프다.
+            if (enemy.IsMarked) damage *= 1f + enemy.MarkDamageBonus;
+
             Vec2 hitPosition = enemy.Position;
             EnemyShield shield = enemy.Definition.Shield;
             bool blocked = shield != null && shield.Covers(enemy.Heading, projectile.Direction);
@@ -695,6 +698,26 @@ namespace TapedLoaded.Domain.Combat
                     }
                 }
 
+                if (enemy.OilTimer > 0f)
+                {
+                    enemy.OilTimer -= deltaTime;
+                    if (enemy.OilTimer <= 0f)
+                    {
+                        enemy.OilTimer = 0f;
+                        enemy.OilBurnMultiplier = 1f;
+                    }
+                }
+
+                if (enemy.MarkTimer > 0f)
+                {
+                    enemy.MarkTimer -= deltaTime;
+                    if (enemy.MarkTimer <= 0f)
+                    {
+                        enemy.MarkTimer = 0f;
+                        enemy.MarkDamageBonus = 0f;
+                    }
+                }
+
                 if (enemy.IsBurning && TickBurn(enemy, deltaTime)) continue;
 
                 // R-30: 행동이 가고 싶은 속도를 정하고(공격도 이때 한다), 둔화·밀어내기·밀치기·벽은 여기서 적용한다.
@@ -789,6 +812,9 @@ namespace TapedLoaded.Domain.Combat
         {
             if (enemy.BurnGunIndex >= 0) enemy.LastHitGun = enemy.BurnGunIndex;
             float damage = enemy.BurnDamagePerSecond * MathUtil.Min(deltaTime, enemy.BurnTimer);
+
+            // R-60: 기름 묻은 적은 더 세게 탄다.
+            if (enemy.IsOiled) damage *= MathUtil.Max(1f, enemy.OilBurnMultiplier);
             enemy.BurnTimer -= deltaTime;
             if (enemy.BurnTimer <= 0f)
             {
@@ -1014,6 +1040,20 @@ namespace TapedLoaded.Domain.Combat
             if (damagePerSecond >= enemy.BurnDamagePerSecond || enemy.BurnGunIndex < 0) enemy.BurnGunIndex = gunIndex;
             enemy.BurnDamagePerSecond = MathUtil.Max(enemy.BurnDamagePerSecond, damagePerSecond);
             enemy.BurnTimer = MathUtil.Max(enemy.BurnTimer, duration);
+        }
+
+        void IHitContext.ApplyOil(ICombatTarget target, float duration, float burnMultiplier)
+        {
+            if (!(target is Enemy enemy) || !enemy.IsAlive || duration <= 0f) return;
+            enemy.OilTimer = MathUtil.Max(enemy.OilTimer, duration);
+            enemy.OilBurnMultiplier = MathUtil.Max(enemy.OilBurnMultiplier, burnMultiplier);
+        }
+
+        void IHitContext.ApplyMark(ICombatTarget target, float duration, float damageBonus)
+        {
+            if (!(target is Enemy enemy) || !enemy.IsAlive || duration <= 0f) return;
+            enemy.MarkTimer = MathUtil.Max(enemy.MarkTimer, duration);
+            enemy.MarkDamageBonus = MathUtil.Max(enemy.MarkDamageBonus, damageBonus);
         }
 
         int IHitContext.SpreadBurn(ICombatTarget source, float radius, int gunIndex)
