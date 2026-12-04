@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using TapedLoaded.Domain.Body;
 using TapedLoaded.Domain.Common;
 using TapedLoaded.Domain.Effects;
 using TapedLoaded.Domain.Guns;
@@ -80,7 +81,8 @@ namespace TapedLoaded.Domain.Combat
             _waves = new WaveDirector(setup.Spawns, _rules, setup.StageIndex, rampSeconds);
             _eliteTimes = EliteTimesFor(setup, _rules);
 
-            Player = new PlayerAvatar(_rules.PlayerMaxHealth, _rules.PlayerMoveSpeed, _rules.PlayerRadius);
+            BodyBuild body = setup.Body;
+            Player = new PlayerAvatar(body.MaxHealth, body.MoveSpeed, _rules.PlayerRadius, body.Defense, body.RegenPerSecond, body.MagnetRadius);
 
             for (int i = 0; i < Loadout.GunCount; i++)
             {
@@ -169,6 +171,21 @@ namespace TapedLoaded.Domain.Combat
             for (int i = 0; i < _guns.Length; i++) _guns[i].RefreshBuild();
         }
 
+        /// <summary>
+        /// R-66: 전투 중 보상으로 방어구에 부품을 붙인 뒤 부른다. 최대 체력이 늘면 지금 체력도 같은 만큼 늘고, 줄면 새 최대치에 맞춘다.
+        /// </summary>
+        public void RefreshBody(BodyBuild body)
+        {
+            if (body == null) throw new ArgumentNullException(nameof(body));
+            float gained = body.MaxHealth - Player.MaxHealth;
+            Player.MaxHealth = body.MaxHealth;
+            if (Player.IsAlive) Player.Health = MathUtil.Clamp(Player.Health + MathUtil.Max(0f, gained), 1f, body.MaxHealth);
+            Player.MoveSpeed = body.MoveSpeed;
+            Player.Defense = body.Defense;
+            Player.RegenPerSecond = body.RegenPerSecond;
+            Player.MagnetRadius = body.MagnetRadius;
+        }
+
         /// <summary>적을 직접 내보낸다. 웨이브 외의 연출이나 테스트에서 쓴다. 벽 밖이면 벽 안으로 옮긴다.</summary>
         public Enemy SpawnEnemy(EnemyDefinition definition, Vec2 position)
         {
@@ -215,11 +232,24 @@ namespace TapedLoaded.Domain.Combat
             {
                 Player.InvulnerableTimer = MathUtil.Max(0f, Player.InvulnerableTimer - deltaTime);
             }
+
+            Regenerate(deltaTime);
+        }
+
+        /// <summary>R-66: 방어구의 재생. 최대 체력을 넘지 않고, 음수 재생은 체력을 1 밑으로 빼지 않는다.</summary>
+        private void Regenerate(float deltaTime)
+        {
+            float regen = Player.RegenPerSecond;
+            if (regen == 0f || !Player.IsAlive) return;
+            float health = Player.Health + regen * deltaTime;
+            if (regen > 0f) Player.Health = MathUtil.Min(Player.MaxHealth, health);
+            else if (Player.Health > 1f) Player.Health = MathUtil.Max(1f, health);
         }
 
         private void HurtPlayer(float amount)
         {
             if (amount <= 0f || Player.IsInvulnerable || !Player.IsAlive) return;
+            amount *= BodyRules.DamageTakenMultiplier(Player.Defense);
             Player.Health = MathUtil.Max(0f, Player.Health - amount);
             Player.InvulnerableTimer = _rules.PlayerInvulnerableSeconds;
             _events.Add(CombatEvent.At(CombatEventType.PlayerHurt, Player.Position, amount));
@@ -978,7 +1008,7 @@ namespace TapedLoaded.Domain.Combat
 
         private void UpdatePickups(float deltaTime)
         {
-            float magnetSquared = _rules.MagnetRadius * _rules.MagnetRadius;
+            float magnetSquared = Player.MagnetRadius * Player.MagnetRadius;
             float pickupSquared = _rules.PickupRadius * _rules.PickupRadius;
             for (int i = 0; i < _pickups.Count; i++)
             {

@@ -488,6 +488,58 @@ classDiagram
 - **고물상은 방이 아니라 스테이지 사이에 연다(R-38).** `RunSession`이 스테이지 사이 진열대를 들고 있다가 `ChooseRoute`에서 버린다. 그래서 상점 화면을 몇 번 열고 닫아도 `OpenShop`이 같은 `Shop`을 돌려주고(나갔다 들어오는 것으로 물건을 다시 뽑을 수 없다), 지난 진열대로 사려는 호출은 `TryBuyPart`가 `InvalidSelection`으로 막는다. 들를 수 있는지(`CanVisitShop`)도 런이 정하고, 작업대 화면은 그 값으로 버튼을 켤지만 정한다. 방 종류에서 상점을 빼서 경로·전투 준비·클리어 보상에 있던 "상점 방이면" 분기가 모두 없어졌다.
 - **보강도 결제와 변경을 한 번에(R-34).** `RunSession.TryReinforce`가 값(그 총의 보강 횟수로 정해짐)을 치르고 `Gun.Reinforce`를 부른다. 고철이 모자라면 아무것도 바꾸지 않고 `NotEnoughScrap`을 돌려준다.
 
+### 3.1 방어구(R-66)
+
+```mermaid
+classDiagram
+    direction LR
+    class Armor {
+        +Parts
+        +Reinforcements
+        +Build BodyBuild
+        +Attach(part)
+        +PreviewWith(part) BodyBuild
+        +Reinforce()
+    }
+    class BodyContribution {
+        <<value>>
+        +Health
+        +Defense
+        +RegenPerSecond
+        +MoveSpeedRatio
+        +MagnetRatio
+        +Capacity
+        +Of(part, rules)$
+    }
+    class BodyBuild {
+        +MaxHealth
+        +Defense
+        +RegenPerSecond
+        +MoveSpeed
+        +MagnetRadius
+        +LoadRatio
+        +Calculate(parts, combat, rules, reinforcements)$
+    }
+    class BodyRules {
+        +환산 비율
+        +DrawbackScale
+        +BaseWeightCapacity
+        +DamageTakenMultiplier(defense)$
+    }
+    RunSession *-- Armor
+    Armor --> BodyBuild : 계산
+    BodyBuild ..> BodyContribution : 부품마다 더함
+    BodyContribution ..> PartInstance : 효과를 통로에 적용
+    CombatSetup --> BodyBuild : Body
+    CombatWorld ..> BodyBuild : PlayerAvatar를 만든다
+```
+
+- **바꾸는 규칙은 부품 효과를 몰라도 된다.** `BodyContribution.Of`는 부품의 굴린 효과를 "부품을 모르는 통로"(`IBuildSink`만 구현)에 적용한다. 그래서 공격 방식(R-39)과 부품 조건(R-33)은 원래 계약대로 저절로 꺼지고, 적중 효과는 통로가 버린다. 새 효과 종류가 생겨도 방어구 코드는 그대로다(OCP).
+- **부품마다 정해진다.** 변화량은 시작 총 기준 계산표(`BodyRules.Reference*`)에서 잰다. 어느 총에 붙였을지와 상관이 없어서, 방어구 몫은 붙인 순서와 상관없이 그냥 더한다.
+- **총과 같은 모양.** `Armor`는 `Gun`처럼 부품·보강 횟수를 들고 빌드를 캐시하고 `PreviewWith`로 미리보기를 낸다. 결제와 변경은 `RunSession.TakeRewardToArmor`, `TryAttachFromBagToArmor`, `TryReinforceArmor`가 한 번에 한다. 화면은 붙일 곳을 번호로 다루고, 방어구는 `RunSession.ArmorSlot`(3)이다. 흐름 상태(`RewardState`, `WorkbenchState`)가 번호를 보고 총/방어구 행동을 고른다.
+- **전투는 몸 능력치만 안다.** `CombatSetup.Body`(없으면 맨몸)가 `PlayerAvatar`의 최대 체력·방어력·재생·이속·줍는 범위를 정한다. 피해는 `HurtPlayer` 한곳에서 방어력을 곱하고, 재생은 플레이어를 움직인 뒤 더한다. 전투 중 보상으로 방어구가 바뀌면 `CombatState.OnUncovered`가 `CombatWorld.RefreshBody`를 부른다.
+- **화면은 방어구를 네 번째 칸으로 그린다.** `ArmorTextFormatter`가 방어구를 `GunCardViewModel`·`GunPreviewViewModel`과 같은 모양으로 만들어서(기초 능력치 자리에 몸 능력치 다섯) 보상·작업대·고물상·총 정보가 칸 수만 늘려 그대로 그린다.
+
 ## 4. 애플리케이션 계층
 
 ```mermaid
@@ -1066,6 +1118,7 @@ sequenceDiagram
 | R-39 두 번째 방식 부품 | `BuiltInParts.Flamethrower`(사거리 −6을 묶음 안에) | `FireModeTests.GasTorch_SecondOneOnTheSameGun_DoesNotCutTheRangeAgain` |
 | R-49 바뀌는 것은 고르는 화면에, 전부는 총 정보에, 값만 색칠 | `GunTextFormatter.CreatePreview`(`BasicChanges`·`SpecialChanges`), `GunTextFormatter.CreateCard`(`BasicStats` 여섯·`SpecialLines` 기본값에서 달라진 것·`SummaryText`, 과열 풀리는 열 줄), `GunStatLineViewModel`, `ImGuiDraw.PreviewBody`·`BasicStatGrid`·`StatLineText`·`ColorNumbers`·`EffectLine`·`GunSummary`, `RewardScreen`, `GunInfoScreen`, `HudScreen`·`StageSelectScreen`·`WorkbenchScreen`(DPS 없음) | `TextFormattingTests.GunPreview_ShowsBeforeAndAfter`(바뀐 피해만·관통은 특수로), `GunCard_NamesHitEffects_AndThePreviewAddsTheNewOne`(총 정보 기초 여섯·관통 0은 없음), `GunCard_ExplainsSpecialShots_*`, `GunCard_ShowsPartConditions_AndPreviewWarnsWhenOneSwitchesOff`, `FireModeTests.Texts_*`, `ScreenModelFactoryTests.Workbench_PreviewsEveryBagPartOnEveryGun`. 색칠은 목업과 Unity로 본다 |
 | R-50 실제로 준 피해(총마다, 총 정보에서만) | `CombatWorld.ApplyDamage`(총 자리 받음)·`DamageDealtBy`, `Enemy.BurnGunIndex`, `RunStatistics.DamageDealtBy`·`AddGunDamage`, `RunSession.RecordCombat`, `GameFlow.LiveCombatWorld`·`ToggleGunInfo`(결과 화면에서도), `GunInfoState.Enter`, `ScreenModelFactory.CreateGunInfo`(진행 중 전투 더함), `GunDamageViewModel`, `GunInfoScreen.DrawDamage`(몫 막대) | `CombatWorldTests.DamageDealtBy_CountsEachGunSeparately`, `DamageDealtBy_CountsBurnForTheGunThatLitIt`, `DamageDealtBy_LeavesOutOverkill`, `RunSessionTests.RecordCombat_AddsUpDamageByGun`, `ScreenModelFactoryTests.GunInfo_ShowsEachGunsRunDamageAndShare`, `GunInfo_AddsDamageOfTheFightInProgress`, `Result_LeavesGunDamageToGunInfo`, `GameFlowTests.PlayerDeath_ShowsDefeat`(결과 화면에서 총 정보 열고 닫기). 화면 배치는 Unity로 본다 |
+| R-66 방어구 | `Armor`, `BodyContribution`, `BodyBuild`, `BodyRules`, `RunSession.Armor`·`ArmorSlot`·`TakeRewardToArmor`·`TryAttachFromBagToArmor`·`TryReinforceArmor`, `CombatSetup.Body`, `PlayerAvatar`(방어력·재생·줍는 범위), `CombatWorld.HurtPlayer`·`Regenerate`·`RefreshBody`, `CombatState.OnUncovered`, `RewardState`·`WorkbenchState`(번호 3), `ArmorTextFormatter`, `ScreenModelFactory.CreatePreviews`·`CreateGunAndArmorCards`·`CreateReinforceOptions`, `RewardScreen`·`WorkbenchScreen`(4칸), 생존 측정 `ci/TapedLoaded.Balance/Survival.cs`·`KiteBot.cs` | `ArmorTests`(13개), `ScreenModelFactoryTests.Workbench_PreviewsEveryBagPartOnEveryGun`·`Shop_PreviewsUnsoldParts_AndDropsThePreviewOnceSold`, `GameFlowTests`(총 정보 4칸) |
 | 효과음(요구사항 규칙 21, NFR-07) | `SoundCue`, `ISoundEffects`, `SilentSoundEffects`, `GameStateBase.PlayResult`, 상태 객체들, `CombatViewGroup`, `CombatEventType.GunFired`, `SoundSynth`, `SoundBank`, `SfxPlayer`, `SoftClipper`, `CombatAudio`, `FlowSounds` | `GameFlowTests.Sounds_FollowWhatHappened_FromRouteToReward`, 흐름 테스트마다 마지막 신호 확인(거절·클리어·보강·패배·사기·승리), `GameFlowTests.CombatViewGroup_PassesEveryCallToEachView`, `CombatWorldTests.GunFired_ComesOncePerVolley_WithTheVolleyDamage`. 소리 자체는 같은 계산을 파이썬으로 돌려 들어 보고 확인했다(유니티 테스트 없음) |
 | R-37 AI 그림 | `ArtLibrary`(`Get`, 모습 여럿 `GetLook`, `GetTile`, 그림자 `ShadowOf`), `ArtShadow`(그림을 재서 만든 픽셀 그림자), `GunSkins`(테이프만 칠한 총 그림), `GunMount.Aim`(겨눈 방향), `CombatRenderer`(그림·도형 고르기, 총·바닥 색 곱하기, 좌우 뒤집기, 잡동사니 모습 고르기, `DrawShadow`), `GameBootstrapper`, `tools/art/` | `ArtAssetTests.EveryEnemy_AndThePlayerSide_HaveArt`(id마다 그림 파일이 있다), `Junk_HasSeveralLooks`(잡동사니 모습이 둘 이상이다), `ArtTextures_ImportWithTheirOwnPixels`(2의 거듭제곱 맞추기·밉맵·압축 없이 점 필터로 들인다). 보이는 모양·크기·그리는 순서와 그림자의 크기·자리·진하기는 플레이로 확인 |
 | R-40 도트 규칙과 손맛 연출 | `CombatRenderer`(`WorldPixelsPerUnit`, `ArtSize`, `Snap`, `ApplyCamera`·`Shake`, 걸음·들썩임, `FlashOf`·`IsFlashing`으로 번쩍임, `DrawBurn`·`HeatOf`로 불타는 적, 파티클, `HitNumberKind`, `DamageNumbers`(피해 숫자), `ScatterDecals`, 벽 타일, 비네트), `ArtLibrary.FlashOf`·`HeatOf`, `SpriteFactory`(`Disc`, 도트 원·고리, `Pixel`, `Vignette`), `tools/art/recipes.py`(32px 기준) | `CombatWorldTests.Burn_DoesNotKeepTheEnemyFlashing`(화상으로는 번쩍이지 않는다). 나머지는 Unity 화면 코드라 테스트 없음. `ArtAssetTests`가 새 그림(`wall`, `decal-*`)의 들이는 설정도 본다. 도트 크기·떨림·연출 세기는 플레이로 확인 |

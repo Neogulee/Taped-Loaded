@@ -7,7 +7,7 @@ namespace TapedLoaded.App.Flow
 {
     /// <summary>
     /// UC-03 전투하기. 화면 프레임과 상관없이 고정 시간 간격으로 전투 세계를 돌린다(결정성).
-    /// 보상 게이지가 차면 보상 상태를 위에 얹고, 돌아오면 바뀐 빌드를 전투에 반영한다.
+    /// 보상 게이지가 차면 보상 상태를 위에 얹고, 돌아오면 바뀐 빌드(총과 방어구, R-66)를 전투에 반영한다.
     /// </summary>
     public sealed class CombatState : GameStateBase
     {
@@ -45,6 +45,7 @@ namespace TapedLoaded.App.Flow
         public override void OnUncovered()
         {
             _world.RefreshGunBuilds();
+            _world.RefreshBody(Run.Armor.Build);
             RenderHud();
         }
 
