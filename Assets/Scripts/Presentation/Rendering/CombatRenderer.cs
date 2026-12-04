@@ -97,6 +97,8 @@ namespace TapedLoaded.Presentation.Rendering
         private const float DripsPerSecondPerUnit = 5f;
 
         private static readonly Color WetTint = new Color(0.45f, 0.85f, 0.95f);
+        private static readonly Color OilTint = new Color(0.55f, 0.42f, 0.18f);
+        private static readonly Color MarkTint = new Color(0.85f, 1f, 0.2f);
         private static readonly Color SteamColor = new Color(0.92f, 0.95f, 1f, 0.75f);
         private static readonly Color BurnSpreadColor = new Color(1f, 0.45f, 0.1f, 0.35f);
         private static readonly Color DripColor = new Color(0.55f, 0.85f, 1f, 0.9f);
@@ -603,6 +605,10 @@ namespace TapedLoaded.Presentation.Rendering
 
                 if (enemy.SlowTimer > 0f) color = Color.Lerp(color, SlowTint, 0.4f);
                 if (enemy.IsWet) color = Color.Lerp(color, WetTint, 0.3f);
+                if (enemy.IsOiled) color = Color.Lerp(color, OilTint, 0.35f);
+
+                // R-61: 형광 표시는 형광 연두로 천천히 깜빡여서 "여기를 노려라"가 보인다.
+                if (enemy.IsMarked) color = Color.Lerp(color, MarkTint, 0.25f + 0.2f * Mathf.PingPong(Time.time * 3f, 1f));
                 if (enemy.IsBurning && art == null) color = Color.Lerp(color, BurnTint, 0.35f + 0.25f * Mathf.PingPong(Time.time * 6f, 1f));
 
                 Sprite drawn = art;

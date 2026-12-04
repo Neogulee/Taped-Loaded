@@ -167,9 +167,19 @@ classDiagram
     IRollableEffect <|.. OnHitKnockbackEffect
     IRollableEffect <|.. PerTagStatEffect
     IRollableEffect <|.. LeanBuildEffect
+    IRollableEffect <|.. PerWeightStatEffect
+    IRollableEffect <|.. PerDistinctTagEffect
+    IRollableEffect <|.. OnHitSoakEffect
+    IRollableEffect <|.. OnHitOilEffect
+    IRollableEffect <|.. OnHitMarkEffect
+    IRollableEffect <|.. OnHitSpreadBurnEffect
+    IRollableEffect <|.. OnCritExplosionEffect
+    IRollableEffect <|.. OnKillBurstEffect
     IBuildSink <|-- IPartBuildSink
     PerTagStatEffect ..> IPartBuildSink : 다른 부품의 태그를 센다
     LeanBuildEffect ..> IPartBuildSink : 다른 부품 수를 본다
+    PerWeightStatEffect ..> IPartBuildSink : 다른 부품 무게를 센다
+    PerDistinctTagEffect ..> IPartBuildSink : 태그 가짓수를 센다
     IPartEffect <|.. FireModeEffect
     FireModeEffect ..> IPartBuildSink : 공격 방식을 차지한다
     IWeightPenaltyCurve <|.. QuadraticOverloadPenalty
@@ -192,6 +202,10 @@ classDiagram
 - **평균 강화 배율은 열 흐름을 발 단위로 센다.** `ShotBoostEstimate`는 `GunMount`와 같은 열 규칙(발당 열기, 냉각, 과열·회복 비율, 과열 중 냉각 배율)으로 "식은 총으로 30초 계속 쏠 때"를 식으로 푼다. 시뮬레이션을 돌리지 않으므로 미리보기를 여러 개 만들어도 싸다. 대신 식이 실제와 어긋나지 않게 `SpecialPartTests.HeatBonusEstimate_MatchesFiringTheMountFor30Seconds`가 진짜 `GunMount`를 1/60초로 돌린 평균과 5% 안에서 맞는지 본다. 과열시키는 발이 딱 떨어지지 않아 평균 반 발 늦게 오는 것까지 넣었다.
 - **같은 총의 부품을 보는 효과는 넓힌 통로를 쓴다(R-33).** `PerTagStatEffect`·`LeanBuildEffect`는 `IBuildSink`가 `IPartBuildSink`이면 다른 부품 수·태그를 세고, 아니면 아무것도 하지 않는다. 계산기는 부품마다 효과를 적용하기 전에 지금 몇 번째 부품인지(`Applying`)를 통로에 적어 두고, 통로는 그 자리만 빼고 부품 목록 전체를 센다. 그래서 자기 자신은 세지 않고, 같은 부품 둘은 서로를 세고, 붙인 순서는 결과를 바꾸지 않는다. 기존 효과와 `IBuildSink`는 바뀌지 않았다(OCP, ISP).
 - **공격 방식은 탄의 성질을 한꺼번에 바꾸는 효과다(R-39).** 화염 방사는 전투에 새 공격 판정(원뿔·광선)을 만들지 않고, 탄을 짧고 느리고 굵게 만들어 쉼 없이 쏘게 하는 수정치 묶음(`FireModeEffect.Modifiers`)이다. 그래서 `CombatWorld`·적중 효과·예상 DPS·강해지는 탄은 하나도 바뀌지 않았고, 다른 부품이 모두 그대로 섞인다(빨대는 불길을 늘리고, +자 배관은 세 갈래로, 고무 타이어는 벽에 튀는 불꽃으로). 진짜 원뿔 판정을 만들면 탄속·관통·튕김·탄 수 부품이 그 총에서 아무 일도 안 하고, "한 발" 기준 부품(태엽·압력솥 추)과 적중 효과의 빈도를 다시 정해야 해서 이쪽을 골랐다. 방식은 `IPartBuildSink.TryClaimFireMode`로 먼저 붙인 부품이 차지하고(효과는 붙인 차례대로 적용된다), 결과는 `GunBuild.FireMode`에 담긴다. 화면(`CombatRenderer`·`CombatAudio`)은 이 값만 보고 탄을 불길로 그리고 낮고 작은 총소리를 낸다. 카드 한 줄에는 묶음의 앞 몇 개(`ShownOnCard`)만 적고, 나머지는 미리보기와 총 정보에 숫자로 보인다(R-24, R-25). 총 카드와 미리보기는 꺼진 방식 부품을 고무 패킹처럼 "꺼짐"·"안 켜짐"으로 적는다.
+- **엮어야 값이 나는 효과는 셋 중 하나로 들어간다(R-50~61).** 새 계산 단계를 만들지 않고 이미 있는 통로에 끼웠다. ① 같은 총을 보는 효과는 `IPartBuildSink`에 셀 거리만 더했다(`OtherPartWeight`, `CountOtherDistinctTags`): 역기 원판, 짝짝이 양말. ② 적에게 상태를 남기는 효과는 적중 효과 + `IHitContext`의 새 능력(`ApplyWet`·`ApplyOil`·`ApplyMark`·`SpreadBurn`·`DealShockDamage`)이다: 분무기, 식용유, 형광펜, 풀무. 상태는 화상·둔화처럼 `Enemy` 필드이고 `CombatWorld`가 시간을 흘리며, 거두는 쪽(연쇄 피해·화상 틱·탄 피해)이 상태를 보고 곱한다. 그래서 상태를 건 총과 거두는 총이 달라도 된다. ③ 탄의 피해 흐름에 끼는 것은 스탯이다: 튕길수록 피해(`Projectile.Ricochet`), 느려진 적 피해(`CombatWorld.Hit`), 증기 폭발(`UpdateGuns`의 과열 순간), 탄이 늘수록 피해(`GunBuildCalculator`의 계산 끝). 스탯이라 미리보기·총 정보·범위 굴림·한도를 그대로 탄다.
+- **탄이 늘수록 피해는 계산의 끝에서 더한다(R-59).** 탄 수는 모든 수정치를 계산해야 정해지므로, `PelletDamageBonus`는 계산표(`StatSheet`)에 넣는 수정치로는 못 쓰고 계산기가 평가가 끝난 뒤 (탄 수 − 1)배를 피해에 더한다(무게 페널티 앞). 화염 방사의 ÷7은 그 앞에 걸린다.
+- **처치 효과는 미뤄서 처리한다(R-54).** `Kill`은 탄 처리·폭발·화상 틱·증기 폭발 어디에서든 불리고, 처치 효과는 다시 검색하고 피해를 준다. 그 자리에서 부르면 검색 버퍼를 쓰는 도중에 같은 버퍼를 또 쓰게 된다. 그래서 `Kill`은 `KillInfo`를 대기열에 넣기만 하고, `Step`이 사격·탄·적 행동 뒤에 `ResolveKills`로 비운다. 처리 중에 부서진 적은 대기열 끝에 붙어 같은 루프에서 처리되므로 연쇄가 한 스텝 안에 끝난다. 누가 부쉈는지는 피해를 줄 때마다 `Enemy.LastHitGun`을 적어 둬서 안다(화상은 불을 붙인 총 `BurnGunIndex`). 처치 효과는 따로 빌드 통로를 만들지 않고 적중 효과 목록에 `IKillTrigger`도 구현한 트리거로 들어간다(`KillBurstTrigger.OnHit`은 비어 있다). 그래서 `IBuildSink`와 `GunBuild`는 그대로다.
+- **켜지지 않는 공격 방식은 부작용도 없다(R-39 고침).** 가스 토치의 사거리 −6을 부작용 줄에서 방식 묶음으로 옮겼다. 부작용 줄일 때는 방식이 안 켜진 두 번째 토치도 사거리를 깎아 사거리 1인 총이 됐다(짝 측정 `가스 토치 ×2 = ×0.00`). 카드 한 줄에 사거리까지 4개를 적는다(`ShownOnCard` 3 → 4).
 - **붙인 부품은 떼지 않는다(v0.2).** 드라이버(`ToolKit`), `Gun.DetachAt`, `RunSession`의 떼기·드라이버 사기, 결과값 `NoScrewdriver`를 모두 지웠다. 고장처럼 데이터로 끌 수 있는 엔진 규칙(2절)과 달리 떼기는 화면·결제·불변식(I-04)에 걸친 플레이어 행동이라, 남겨 두면 지킬 코드만 늘어난다. 다시 넣는다면 3절의 원칙대로 결제와 변경을 한 번에 하는 `RunSession` 메서드 하나로 넣는다.
 - **보강은 계산표의 기본값 쪽이다(R-34).** `Gun.Reinforcements`만큼 적재 한도 고정값을 부품보다 먼저 넣는다. 횟수는 총이 들고, 값 치르기는 `RunSession`이 한다(3절). 보강하면 `Version`이 올라 빌드를 새로 받는다.
 
@@ -954,6 +968,12 @@ sequenceDiagram
 2. 설명기를 등록하고, 총 카드에 지금 상태를 보여 줄 필요가 있으면 `GunTextFormatter.AddConditionLines`에 한 갈래를 더한다.
 3. 계산기는 바꾸지 않는다. 지금 적용 중인 부품을 뺀 나머지를 세는 통로를 이미 준다.
 
+### 적에게 상태를 남기고 다른 총이 거두는 효과 추가(예: 독 → 폭발 피해 배로)
+
+1. 상태를 거는 쪽: `OnHitSoakEffect`처럼 적중 효과를 만들고, `IHitContext`에 `ApplyX(target, 시간, 배율)`을 더한다. `Enemy`에 남은 시간·배율 필드를 두고 `Reset`에서 지우고, `CombatWorld.UpdateEnemies`에서 시간을 흘린다(젖음·기름·표시 참고). 이미 걸려 있으면 더 긴 시간·더 큰 배율을 남긴다.
+2. 거두는 쪽: 그 피해가 들어가는 한 곳에서만 곱한다(전기 연쇄는 `DealShockDamage`, 화상은 `TickBurn`, 탄은 `Hit`). 그래야 어느 총이 걸었든 듣는다.
+3. 화면: `CombatRenderer`가 상태를 색이나 작은 입자로 보여 준다(젖음은 물방울, 표시·기름은 아직 색 없음).
+
 ### 새 태그 추가
 
 `PartTag`에 값을 더하면 `UiText.TagName`(태그 이름)과 `UiText.GunNoun`(그 태그가 가장 많을 때의 총 이름, R-35)에 한 줄씩 더한다. 총 이름을 빠뜨리면 `GunNamingTests.EveryTag_HasAGunNoun`이 실패한다.
@@ -1026,6 +1046,20 @@ sequenceDiagram
 | R-46 자폭 | `KamikazeBehavior`, `IEnemyContext.SelfDestruct`, `CombatEventType.EnemyExploded`, `CombatRenderer`(붉은 고리·파편·흔들림), `CombatAudio`(낮은 폭발), `BuiltInEnemies.Microwave` | `EnemyBehaviorTests.Kamikaze_TicksThenBlows_HurtingThePlayerAndNeighbors_WithoutJunk` |
 | R-47 고침 | `HealerBehavior`, `IEnemyContext.HealAllies`, `CombatEventType.EnemyHealed`, `CombatRenderer`(초록 고리), `BuiltInEnemies.WirelessCharger` | `EnemyBehaviorTests.Healer_PulseMendsNearbyAllies_ButNotBossesOrFarOnes` |
 | R-48 바닥 위험 지대 | `FloorHazard`, `TrailBehavior`, `IEnemyContext.LeaveHazard`, `CombatWorld.UpdateHazards`, `CombatRules.MaxHazards`, `CombatRenderer.DrawHazards`, `BuiltInEnemies.Iron` | `EnemyBehaviorTests.Trail_LeavesHotPatches_ThatHurtThePlayer_AndCoolDown` |
+| R-50 튕길수록 세지는 탄 | `GunStat.RicochetDamageBonus`, `Projectile.ArmRicochet`·`Ricochet`, `CombatWorld.Hit`·`BounceOffWall`, `BuiltInParts.SuperBall` | `SynergyPartTests.Ricochet_EachPierceAddsTheBonusToLaterHits`, `Ricochet_CountsBouncesToOtherEnemies_AndScalesWithTheCrit` |
+| R-51 젖음 | `OnHitSoakEffect`, `SoakTrigger`, `IHitContext.ApplyWet`·`DealShockDamage`, `ChainTrigger`, `Enemy.WetTimer`, `CombatEventType.WetShock`, `CombatRenderer`(물방울·고리), `BuiltInParts.SprayBottle` | `SynergyPartTests.Soak_WetsTheHitEnemy_ForItsDuration`, `Soak_AlsoWetsNeighboursWithinItsRadius`, `WetEnemies_TakeDoubleChainDamage_WhoeverWettedThem` |
+| R-52 무게를 힘으로 | `PerWeightStatEffect`, `IPartBuildSink.OtherPartWeight`, `GunTextFormatter`(조건 줄), `BuiltInParts.BarbellPlate` | `SynergyPartTests.PerWeight_*` |
+| R-53 치명타 폭발 | `OnCritExplosionEffect`, `CritExplosionTrigger`, `BuiltInParts.Matchbox` | `SynergyPartTests.CritExplosion_BlowsUpOnlyOnCriticalHits` |
+| R-54 처치 효과(연쇄) | `IKillTrigger`, `KillInfo`, `OnKillBurstEffect`, `KillBurstTrigger`, `Enemy.LastHitGun`, `CombatWorld.QueueKillTriggers`·`ResolveKills`, `BuiltInParts.Popcorn` | `SynergyPartTests.KillBurst_ChainsThroughWeakNeighbours_ButStopsAtTheEdgeOfItsRadius`, `KillBurst_OnlyFiresForTheGunThatLandedTheLastDamage` |
+| R-55 증기 폭발 | `GunStat.OverheatBlastRatio`, `GunStats.OverheatBlastDamage`, `GunRules.OverheatBlastRadius`, `CombatWorld.SteamBlast`, `CombatEventType.SteamBlast`, `BuiltInParts.SteamValve` | `SynergyPartTests.SteamBlast_HitsEnemiesAroundThePlayer_WhenTheGunOverheats` |
+| R-56 느려진 적에게 더 아프게 | `GunStat.SlowedDamageBonus`, `CombatWorld.Hit`, `BuiltInParts.IcePick` | `SynergyPartTests.SlowedBonus_AddsDamage_OnlyWhileTheEnemyIsSlowed` |
+| R-57 불 번지기 | `OnHitSpreadBurnEffect`, `SpreadBurnTrigger`, `IHitContext.SpreadBurn`, `CombatEventType.BurnSpread`, `BuiltInParts.Bellows` | `SynergyPartTests.SpreadBurn_CopiesTheTargetsBurnToNeighbours` |
+| R-58 태그 가짓수 | `PerDistinctTagEffect`, `IPartBuildSink.CountOtherDistinctTags`, `GunTextFormatter`(조건 줄), `BuiltInParts.OddSocks` | `SynergyPartTests.PerDistinctTag_CountsEachOtherTagOnce` |
+| R-59 탄이 늘수록 한 발이 세게 | `GunStat.PelletDamageBonus`, `GunBuildCalculator`(계산 끝), `BuiltInParts.Funnel` | `SynergyPartTests.PelletBonus_AddsDamagePerExtraProjectile_AndNothingForASingleShot` |
+| R-60 기름 | `OnHitOilEffect`, `OilTrigger`, `IHitContext.ApplyOil`, `Enemy.OilTimer`, `CombatWorld.TickBurn`, `BuiltInParts.CookingOil` | `SynergyPartTests.OiledEnemies_BurnTwiceAsHard`, `Oil_CoatsTheTargetAndNeighboursWithinItsRadius` |
+| R-61 형광 표시 | `OnHitMarkEffect`, `MarkTrigger`, `IHitContext.ApplyMark`, `Enemy.MarkTimer`, `CombatWorld.Hit`, `BuiltInParts.Highlighter` | `SynergyPartTests.Mark_MakesTheEnemyTakeMoreBulletDamage_FromEveryGun` |
+| R-50~61 문구 | `PartTextFormatter`(설명기), `GunTextFormatter`(트리거 이름·특수 줄·미리보기 줄) | `SynergyPartTests.Texts_DescribeTheNewEffects`, `ContentTests.EveryEffectType_HasADescription`, `ContentTests.EveryShownNumber_IsAWholeNumber` |
+| R-39 두 번째 방식 부품 | `BuiltInParts.Flamethrower`(사거리 −6을 묶음 안에) | `FireModeTests.GasTorch_SecondOneOnTheSameGun_DoesNotCutTheRangeAgain` |
 | R-49 바뀌는 것은 고르는 화면에, 전부는 총 정보에, 값만 색칠 | `GunTextFormatter.CreatePreview`(`BasicChanges`·`SpecialChanges`), `GunTextFormatter.CreateCard`(`BasicStats` 여섯·`SpecialLines` 기본값에서 달라진 것·`SummaryText`, 과열 풀리는 열 줄), `GunStatLineViewModel`, `ImGuiDraw.PreviewBody`·`BasicStatGrid`·`StatLineText`·`ColorNumbers`·`EffectLine`·`GunSummary`, `RewardScreen`, `GunInfoScreen`, `HudScreen`·`StageSelectScreen`·`WorkbenchScreen`(DPS 없음) | `TextFormattingTests.GunPreview_ShowsBeforeAndAfter`(바뀐 피해만·관통은 특수로), `GunCard_NamesHitEffects_AndThePreviewAddsTheNewOne`(총 정보 기초 여섯·관통 0은 없음), `GunCard_ExplainsSpecialShots_*`, `GunCard_ShowsPartConditions_AndPreviewWarnsWhenOneSwitchesOff`, `FireModeTests.Texts_*`, `ScreenModelFactoryTests.Workbench_PreviewsEveryBagPartOnEveryGun`. 색칠은 목업과 Unity로 본다 |
 | 효과음(요구사항 규칙 21, NFR-07) | `SoundCue`, `ISoundEffects`, `SilentSoundEffects`, `GameStateBase.PlayResult`, 상태 객체들, `CombatViewGroup`, `CombatEventType.GunFired`, `SoundSynth`, `SoundBank`, `SfxPlayer`, `SoftClipper`, `CombatAudio`, `FlowSounds` | `GameFlowTests.Sounds_FollowWhatHappened_FromRouteToReward`, 흐름 테스트마다 마지막 신호 확인(거절·클리어·보강·패배·사기·승리), `GameFlowTests.CombatViewGroup_PassesEveryCallToEachView`, `CombatWorldTests.GunFired_ComesOncePerVolley_WithTheVolleyDamage`. 소리 자체는 같은 계산을 파이썬으로 돌려 들어 보고 확인했다(유니티 테스트 없음) |
 | R-37 AI 그림 | `ArtLibrary`(`Get`, 모습 여럿 `GetLook`, `GetTile`, 그림자 `ShadowOf`), `ArtShadow`(그림을 재서 만든 픽셀 그림자), `GunSkins`(테이프만 칠한 총 그림), `GunMount.Aim`(겨눈 방향), `CombatRenderer`(그림·도형 고르기, 총·바닥 색 곱하기, 좌우 뒤집기, 잡동사니 모습 고르기, `DrawShadow`), `GameBootstrapper`, `tools/art/` | `ArtAssetTests.EveryEnemy_AndThePlayerSide_HaveArt`(id마다 그림 파일이 있다), `Junk_HasSeveralLooks`(잡동사니 모습이 둘 이상이다), `ArtTextures_ImportWithTheirOwnPixels`(2의 거듭제곱 맞추기·밉맵·압축 없이 점 필터로 들인다). 보이는 모양·크기·그리는 순서와 그림자의 크기·자리·진하기는 플레이로 확인 |
