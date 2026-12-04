@@ -374,6 +374,20 @@ namespace TapedLoaded.Tests
             Assert.AreEqual(10f, hot.Build.Stats.Damage, 1e-4f);
         }
 
+        [Test]
+        public void LateDamageBonuses_GoBeforeMultipliers_LikeOtherFlatDamage()
+        {
+            // 피해 ×0.5(배수)가 있는 총: 열 여유 +5는 배수 앞에 들어가서 (10 + 5) × 0.5 = 7.5. 끝에 더하면 10 × 0.5 + 5 = 10이 된다.
+            var gun = new Gun(TestData.Gun(damage: 10f, fireRate: 2f, heatPerShot: 5f, cooling: 20f), _rules);
+            gun.Attach(TestData.Instance(TestData.Part("half", benefits: new IPartEffect[]
+            {
+                new StatEffect(StatModifier.Flat(GunStat.HeadroomDamageBonus, 1f)),
+                new StatEffect(StatModifier.Multiply(GunStat.Damage, 0.5f)),
+            })));
+
+            Assert.AreEqual(7.5f, gun.Build.Stats.Damage, 1e-4f);
+        }
+
         // ───────── R-63: 밀려난 적이 부딪히면 둘 다 아프다 ─────────
 
         [Test]

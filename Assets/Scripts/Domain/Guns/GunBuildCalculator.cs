@@ -51,12 +51,10 @@ namespace TapedLoaded.Domain.Guns
             }
 
             // R-59: 탄이 늘어난 만큼 한 발 피해를 더한다. 탄 수가 다 정해진 뒤라야 셀 수 있어서 계산의 끝에서 한다.
+            float lateDamage = 0f;
             float pelletBonus = values[(int)GunStat.PelletDamageBonus];
-            int extraPellets = MathUtil.RoundToInt(values[(int)GunStat.ProjectileCount]) - 1;
-            if (pelletBonus > 0f && extraPellets > 0)
-            {
-                values[(int)GunStat.Damage] = StatLimits.Clamp(GunStat.Damage, values[(int)GunStat.Damage] + pelletBonus * extraPellets);
-            }
+            int extraPellets = (int)StatLimits.Clamp(GunStat.ProjectileCount, values[(int)GunStat.ProjectileCount]) - 1;
+            if (pelletBonus > 0f && extraPellets > 0) lateDamage += pelletBonus * extraPellets;
 
             float capacity = StatLimits.Clamp(GunStat.WeightCapacity, values[(int)GunStat.WeightCapacity]);
             float loadRatio = totalWeight / capacity;
@@ -70,7 +68,16 @@ namespace TapedLoaded.Domain.Guns
             {
                 float headroom = values[(int)GunStat.CoolingRate] - values[(int)GunStat.HeatPerShot] * values[(int)GunStat.FireRate];
                 int steps = headroom > 0f ? MathUtil.FloorToInt(headroom / rules.HeadroomStep + 1e-4f) : 0;
-                if (steps > 0) values[(int)GunStat.Damage] = StatLimits.Clamp(GunStat.Damage, values[(int)GunStat.Damage] + headroomBonus * steps);
+                if (steps > 0) lateDamage += headroomBonus * steps;
+            }
+
+            // 늦게 정해지는 피해(R-59, R-62)는 다른 부품의 피해 고정값과 같은 자리(배수 앞)에 넣고 다시 계산한다.
+            // 그래서 화염 방사의 피해 ÷7 같은 배수도 똑같이 걸린다. 끝에 그냥 더했더니 초당 9.6번 쏘는 화염 방사에서
+            // 한 발마다 통째로 붙어 드라이아이스 + 가스 토치가 ×5.9가 됐다(짝 측정).
+            if (lateDamage > 0f)
+            {
+                sink.Sheet.Add(StatModifier.Flat(GunStat.Damage, lateDamage));
+                values[(int)GunStat.Damage] = sink.Sheet.Evaluate(GunStat.Damage);
             }
 
             var stats = new GunStats(values);
