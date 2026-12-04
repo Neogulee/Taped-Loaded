@@ -63,7 +63,7 @@ namespace TapedLoaded.Presentation.Rendering
 
         private static readonly Color32 Outline = new Color32(0x18, 0x14, 0x25, 255);
         private static readonly Color32 Fill = new Color32(255, 255, 255, 255);
-        private static readonly Color32 Clear = new Color32(255, 255, 255, 0);
+        private static readonly Color32 Transparent = new Color32(255, 255, 255, 0);
 
         private readonly Sprite[] _digits = new Sprite[10];
         private readonly int[] _digitWidths = new int[10];
@@ -270,7 +270,7 @@ namespace TapedLoaded.Presentation.Rendering
                         continue;
                     }
 
-                    pixels[index] = TouchesFill(filled, w, h, x, y) ? Outline : Clear;
+                    pixels[index] = TouchesFill(filled, w, h, x, y) ? Outline : Transparent;
                 }
             }
 
