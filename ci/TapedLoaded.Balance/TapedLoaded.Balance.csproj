@@ -13,6 +13,7 @@
   </PropertyGroup>
   <ItemGroup>
     <None Update="focus.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="builds.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../TapedLoaded.Domain/TapedLoaded.Domain.csproj" />

@@ -52,7 +52,8 @@ namespace TapedLoaded.Balance
                 var focus = new HashSet<string>(File.Exists(focusPath)
                     ? File.ReadAllLines(focusPath).Select(l => l.Split('#')[0].Trim()).Where(l => l.Length > 0)
                     : Enumerable.Empty<string>());
-                string report = PairReport.Build(parts.All, rules, scenarios, PairSeeds, focus);
+                string report = PairReport.Build(parts.All, rules, scenarios, PairSeeds, focus)
+                    + BuildReport.Build(parts.All, rules, scenarios, PairSeeds, Path.Combine(AppContext.BaseDirectory, "builds.txt"));
                 Console.Write(report);
                 if (args.Length > 1) File.WriteAllText(args[1], report, new UTF8Encoding(false));
                 return 0;
@@ -76,26 +77,37 @@ namespace TapedLoaded.Balance
         private static float[] Measure(PartDefinition part, GunRules rules, Scenario[] scenarios) =>
             Measure(part == null ? Array.Empty<PartDefinition>() : new[] { part }, rules, scenarios, Seeds);
 
-        /// <summary>부품 여럿을 붙인 순서대로 같은 총에 붙이고 장면마다 씨앗 평균 DPS를 잰다.</summary>
-        internal static float[] Measure(PartDefinition[] parts, GunRules rules, Scenario[] scenarios, int seeds)
+        /// <summary>부품 여럿을 붙인 순서대로 같은 총에 붙이고 장면마다 씨앗 평균 DPS를 잰다. 나머지 두 자루는 빈 총이다.</summary>
+        internal static float[] Measure(PartDefinition[] parts, GunRules rules, Scenario[] scenarios, int seeds) =>
+            MeasureGuns(rules, scenarios, seeds, () => new[] { Equipped(parts, rules), new Gun(EmptyGun(), rules), new Gun(EmptyGun(), rules) });
+
+        /// <summary>시작 총 셋에 각자 부품을 붙이고(빌드 측정) 장면마다 씨앗 평균 DPS를 잰다.</summary>
+        internal static float[] MeasureLoadout(PartDefinition[][] guns, GunRules rules, Scenario[] scenarios, int seeds) =>
+            MeasureGuns(rules, scenarios, seeds, () => new[] { Equipped(guns[0], rules), Equipped(guns[1], rules), Equipped(guns[2], rules) });
+
+        private static float[] MeasureGuns(GunRules rules, Scenario[] scenarios, int seeds, Func<Gun[]> makeGuns)
         {
             var result = new float[scenarios.Length];
             for (int s = 0; s < scenarios.Length; s++)
             {
                 float total = 0f;
-                for (int seed = 1; seed <= seeds; seed++) total += RunOnce(parts, rules, scenarios[s], seed);
+                for (int seed = 1; seed <= seeds; seed++) total += RunOnce(new Loadout(makeGuns()), rules, scenarios[s], seed);
                 result[s] = total / seeds;
             }
 
             return result;
         }
 
-        private static float RunOnce(PartDefinition[] parts, GunRules rules, Scenario scenario, int seed)
+        /// <summary>노란 고물총에 부품을 순서대로 붙인다(굴림은 가운데).</summary>
+        private static Gun Equipped(PartDefinition[] parts, GunRules rules)
         {
             var gun = new Gun(BuiltInGuns.JunkGun("junk_gun_yellow", "노란", "#F2C94C"), rules);
             for (int i = 0; i < parts.Length; i++) gun.Attach(new PartInstance(i + 1, parts[i], new MiddleRandom()));
-            var loadout = new Loadout(new[] { gun, new Gun(EmptyGun(), rules), new Gun(EmptyGun(), rules) });
+            return gun;
+        }
 
+        private static float RunOnce(Loadout loadout, GunRules rules, Scenario scenario, int seed)
+        {
             var combatRules = new CombatRules { SeparationStrength = 0f };
             if (scenario.ArenaHalfSize.X > 0f)
             {

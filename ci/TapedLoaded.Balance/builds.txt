@@ -1,0 +1,26 @@
+# 빌드 측정(BuildReport.cs): 이름 | 1번 총 | 2번 총 | 3번 총. 부품 id는 쉼표로. # 뒤는 주석.
+# 같은 자리에 시너지 부품 하나만 바꾼 빌드를 짝으로 두어, 그 부품이 빌드에서 얼마나 보태는지 본다.
+기준: 숫자 부품 | spring, hex_nut, lighter | spring, hex_nut, lighter | spring, hex_nut, lighter
+몰빵: 기준을 한 총에 | spring, hex_nut, lighter, spring, hex_nut, lighter, spring, hex_nut, lighter | |
+전기 + 젖음(다른 총) | spray_bottle, fork, toothpick | battery, copper_wire, power_strip | battery, copper_wire, power_strip
+전기만 | spring, fork, toothpick | battery, copper_wire, power_strip | battery, copper_wire, power_strip
+불 + 기름·풀무 | cooking_oil, fork, toothpick | lighter, bellows, hex_nut | lighter, bellows, hex_nut
+불만 | spring, fork, toothpick | lighter, spring, hex_nut | lighter, spring, hex_nut
+분열 + 깔때기 | fork, shower_head, funnel | fork, shower_head, funnel | fork, shower_head, funnel
+분열만 | fork, shower_head, spring | fork, shower_head, spring | fork, shower_head, spring
+치명 + 성냥갑 | dice, glasses, matchbox | dice, glasses, matchbox | dice, glasses, matchbox
+치명만 | dice, glasses, razor_blade | dice, glasses, razor_blade | dice, glasses, razor_blade
+무게 + 역기 | barbell_plate, hex_nut, bike_rack | barbell_plate, hex_nut, bike_rack | barbell_plate, hex_nut, bike_rack
+무게만 | hex_nut, magnifier, bike_rack | hex_nut, magnifier, bike_rack | hex_nut, magnifier, bike_rack
+튕김 + 탱탱볼 | super_ball, rubber_band, toothpick | super_ball, rubber_band, toothpick | super_ball, rubber_band, toothpick
+튕김만 | ping_pong_ball, rubber_band, toothpick | ping_pong_ball, rubber_band, toothpick | ping_pong_ball, rubber_band, toothpick
+둔화 + 얼음 송곳(다른 총) | glue, chewing_gum, fork | ice_pick, hex_nut, spring | ice_pick, hex_nut, spring
+둔화만 | glue, chewing_gum, fork | lighter, hex_nut, spring | lighter, hex_nut, spring
+표시 + 형광펜(다른 총) | highlighter, spring, rubber_gasket | hex_nut, magnifier, wind_up_key | hex_nut, magnifier, wind_up_key
+표시 없이 | lighter, spring, rubber_gasket | hex_nut, magnifier, wind_up_key | hex_nut, magnifier, wind_up_key
+열 + 증기 밸브 | steam_valve, butane_can, thermostat | steam_valve, butane_can, thermostat | steam_valve, butane_can, thermostat
+열만 | spring, butane_can, thermostat | spring, butane_can, thermostat | spring, butane_can, thermostat
+처치 + 팝콘 | popcorn, hex_nut, toothpick | popcorn, hex_nut, toothpick | popcorn, hex_nut, toothpick
+처치 없이 | lighter, hex_nut, toothpick | lighter, hex_nut, toothpick | lighter, hex_nut, toothpick
+섞기 + 양말 | odd_socks, sewing_needle, chili_flakes, compass | odd_socks, sewing_needle, chili_flakes, compass | odd_socks, sewing_needle, chili_flakes, compass
+섞기만 | spring, sewing_needle, chili_flakes, compass | spring, sewing_needle, chili_flakes, compass | spring, sewing_needle, chili_flakes, compass
