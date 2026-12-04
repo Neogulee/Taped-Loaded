@@ -263,8 +263,23 @@ namespace TapedLoaded.Domain.Combat
             _waves.Tick(deltaTime, Elapsed, _enemies.Count, _rules.MaxAliveEnemies, _random, _spawnBuffer);
             for (int i = 0; i < _spawnBuffer.Count; i++)
             {
-                SpawnEnemy(_spawnBuffer[i], PickSpawnPoint(_spawnBuffer[i].Radius));
+                EnemyDefinition definition = _spawnBuffer[i];
+                // R-67: 종류별 상한에 닿았으면 이번 자리는 건너뛴다(다시 뽑지 않는다).
+                if (definition.MaxAlive > 0 && CountAlive(definition) >= definition.MaxAlive) continue;
+                SpawnEnemy(definition, PickSpawnPoint(definition.Radius));
             }
+        }
+
+        /// <summary>이 종류로 살아 있는 적의 수(R-67).</summary>
+        private int CountAlive(EnemyDefinition definition)
+        {
+            int count = 0;
+            for (int i = 0; i < _enemies.Count; i++)
+            {
+                if (_enemies[i].IsAlive && ReferenceEquals(_enemies[i].Definition, definition)) count++;
+            }
+
+            return count;
         }
 
         /// <summary>

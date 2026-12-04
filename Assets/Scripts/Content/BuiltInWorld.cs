@@ -46,11 +46,13 @@ namespace TapedLoaded.Content
                 shield: new EnemyShield(arcDegrees: 140f, damageTaken: 0.2f));
             Sprinkler = new EnemyDefinition("sprinkler", "스프링클러", "#4F8FBF",
                 maxHealth: 22f, moveSpeed: 2.6f, radius: 0.36f, contactDamage: 7f, junkValue: 2,
-                behavior: new AmbushBehavior());
+                behavior: new AmbushBehavior(),
+                maxAlive: 3);
 
             // 둘째 묶음(R-46~48). 전자레인지는 코앞에서 "띵" 하고 터지고(자폭, 휘말린 적도 부서진다),
             // 무선 충전기는 거리를 두고 둘레의 적을 고치고(먼저 노릴 적), 다리미는 지나간 자리에 뜨거운 자국을 남기고(바닥 위험),
             // 세탁기는 질기고 느리며 탈수하듯 탄을 나선으로 뿜는다.
+            // 탄을 많이 뿌리는 스프링클러(한 번에 16발)와 세탁기(한 번에 약 40발)는 한꺼번에 3마리, 2마리까지만 나온다(R-67).
             Microwave = new EnemyDefinition("microwave", "전자레인지", "#D8D2C4",
                 maxHealth: 18f, moveSpeed: 2.4f, radius: 0.4f, contactDamage: 6f, junkValue: 2,
                 behavior: new KamikazeBehavior());
@@ -62,7 +64,8 @@ namespace TapedLoaded.Content
                 behavior: new TrailBehavior());
             Washer = new EnemyDefinition("washer", "세탁기", "#9DB4C0",
                 maxHealth: 80f, moveSpeed: 1.0f, radius: 0.6f, contactDamage: 12f, junkValue: 5,
-                behavior: new SpinnerBehavior());
+                behavior: new SpinnerBehavior(),
+                maxAlive: 2);
 
             // 보스 셋. 마지막 스테이지에서 하나가 무작위로 나온다.
             RobotDog = new EnemyDefinition("robot_dog", "로봇 경비견", "#E08A3C",

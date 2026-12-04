@@ -18,13 +18,15 @@ namespace TapedLoaded.Domain.Combat
             bool isBoss = false,
             EnemyShield shield = null,
             EnemyDefinition splitInto = null,
-            int splitCount = 0)
+            int splitCount = 0,
+            int maxAlive = 0)
         {
             if (string.IsNullOrEmpty(id)) throw new ArgumentException("id가 비었습니다.", nameof(id));
             if (maxHealth <= 0f) throw new ArgumentOutOfRangeException(nameof(maxHealth));
             if (radius <= 0f) throw new ArgumentOutOfRangeException(nameof(radius));
             if (splitCount < 0) throw new ArgumentOutOfRangeException(nameof(splitCount));
             if (splitInto == null && splitCount > 0) throw new ArgumentException("나뉠 적이 없는데 조각 수가 있습니다.", nameof(splitCount));
+            if (maxAlive < 0) throw new ArgumentOutOfRangeException(nameof(maxAlive));
 
             Id = id;
             DisplayName = displayName ?? id;
@@ -39,6 +41,7 @@ namespace TapedLoaded.Domain.Combat
             Shield = shield;
             SplitInto = splitInto;
             SplitCount = splitInto != null ? splitCount : 0;
+            MaxAlive = maxAlive;
         }
 
         public string Id { get; }
@@ -71,6 +74,12 @@ namespace TapedLoaded.Domain.Combat
 
         /// <summary>부서질 때 튀어나오는 <see cref="SplitInto"/>의 수.</summary>
         public int SplitCount { get; }
+
+        /// <summary>
+        /// 웨이브로 한꺼번에 살아 있을 수 있는 이 종류의 수(R-67). 0이면 제한 없다.
+        /// 탄을 많이 뿌리는 적이 쌓여 화면이 탄막이 되지 않게 한다. 엘리트(R-36)·부하 소환·분열은 이 제한을 보지 않는다.
+        /// </summary>
+        public int MaxAlive { get; }
 
         public override string ToString() => Id;
     }

@@ -445,6 +445,50 @@ namespace TapedLoaded.Tests
             Assert.AreEqual(enemy.MaxHealth, enemy.Health, 1e-3f);
         }
 
+        [Test]
+        public void WaveSpawns_StopAtPerKindCap_WhileOthersKeepComing()
+        {
+            // R-67: 종류별 상한이 있는 적은 웨이브로 그 수를 넘게 살아 있지 않다. 상한이 없는 적은 계속 나온다.
+            var capped = new EnemyDefinition("capped", "상한 있는 적", "#FFFFFF", 1000f, 0f, 0.3f, 0f, 1, maxAlive: 2);
+            var free = new EnemyDefinition("free", "상한 없는 적", "#FFFFFF", 1000f, 0f, 0.3f, 0f, 1);
+            var spawns = new SpawnTable(new[] { new SpawnEntry(capped, 3f), new SpawnEntry(free, 1f) }, 0.1f, 3, 3);
+            var setup = new CombatSetup(TestData.Loadout(_gunRules), spawns, StageGoal.Survive(999f), 0,
+                TestData.QuietCombatRules(), _gunRules);
+            var world = new CombatWorld(setup, new SplitMix64Random(67));
+
+            int maxCapped = 0;
+            for (int step = 0; step < (int)(5f / TestData.Step); step++)
+            {
+                world.Step(TestData.Step, new CombatInput(Vec2.Zero));
+                int alive = 0;
+                foreach (Enemy enemy in world.Enemies)
+                {
+                    if (enemy.IsAlive && ReferenceEquals(enemy.Definition, capped)) alive++;
+                }
+
+                maxCapped = Math.Max(maxCapped, alive);
+            }
+
+            int freeAlive = 0;
+            foreach (Enemy enemy in world.Enemies)
+            {
+                if (enemy.IsAlive && ReferenceEquals(enemy.Definition, free)) freeAlive++;
+            }
+
+            Assert.AreEqual(2, maxCapped, "상한까지는 나오고 넘지는 않는다");
+            Assert.Greater(freeAlive, 10, "상한 없는 적은 계속 나온다");
+        }
+
+        [Test]
+        public void BuiltInContent_HeavyShooters_AreCapped()
+        {
+            // R-67: 탄을 많이 뿌리는 스프링클러·세탁기는 한꺼번에 나오는 수가 정해져 있다.
+            var enemies = new BuiltInEnemies();
+            Assert.AreEqual(3, enemies.Sprinkler.MaxAlive);
+            Assert.AreEqual(2, enemies.Washer.MaxAlive);
+            Assert.AreEqual(0, enemies.SecurityBot.MaxAlive, "한 발씩 쏘는 경비 로봇은 그대로");
+        }
+
         /// <summary>실제 콘텐츠로 한 스테이지를 끝까지 돌려도 예외 없이 끝나는지 보는 연기 테스트.</summary>
         [Test]
         public void BuiltInContent_FirstStage_RunsToCompletion()
