@@ -167,12 +167,12 @@ namespace TapedLoaded.Tests
 
             CombatRooms = new[]
             {
-                Room("room_1", PartA),
-                Room("room_2", PartB),
-                Room("room_3", PartC),
+                Room("room_1"),
+                Room("room_2"),
+                Room("room_3"),
             };
 
-            BossRooms = new[] { new RoomDefinition("boss_room", "보스 방", string.Empty, RoomKind.Boss, LootTable.Empty, SpawnTable.None, Boss) };
+            BossRooms = new[] { new RoomDefinition("boss_room", "보스 방", string.Empty, RoomKind.Boss, SpawnTable.None, Boss) };
         }
 
         public PartDefinition PartA { get; }
@@ -199,9 +199,8 @@ namespace TapedLoaded.Tests
 
         public IReadOnlyList<RoomDefinition> BossRooms { get; }
 
-        private static RoomDefinition Room(string id, PartDefinition favorite) =>
-            new RoomDefinition(id, id, string.Empty, RoomKind.Combat,
-                new LootTable(new[] { new LootEntry(favorite, 1f) }), SpawnTable.None);
+        private static RoomDefinition Room(string id) =>
+            new RoomDefinition(id, id, string.Empty, RoomKind.Combat, SpawnTable.None);
     }
 
     /// <summary>항상 같은 값을 내는 난수. 확률 분기를 강제로 타게 할 때 쓴다.</summary>

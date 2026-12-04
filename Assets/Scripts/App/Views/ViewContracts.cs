@@ -19,18 +19,6 @@ namespace TapedLoaded.App.Views
         bool WasGunInfoPressed();
     }
 
-    public interface IStageSelectView
-    {
-        void Show(StageSelectViewModel model, IStageSelectListener listener);
-
-        void Hide();
-    }
-
-    public interface IStageSelectListener
-    {
-        void OnChooseRoute(int index);
-    }
-
     /// <summary>전투 장면. 전투 세계를 읽어서 그리거나 소리를 낸다. 세계를 바꾸지는 않는다.</summary>
     public interface ICombatView
     {
@@ -232,7 +220,6 @@ namespace TapedLoaded.App.Views
     public sealed class GameViews
     {
         public GameViews(
-            IStageSelectView stageSelect,
             ICombatView combat,
             IHudView hud,
             IRewardView reward,
@@ -242,7 +229,6 @@ namespace TapedLoaded.App.Views
             IGunInfoView gunInfo,
             ISoundEffects sounds = null)
         {
-            StageSelect = stageSelect ?? throw new ArgumentNullException(nameof(stageSelect));
             Combat = combat ?? throw new ArgumentNullException(nameof(combat));
             Hud = hud ?? throw new ArgumentNullException(nameof(hud));
             Reward = reward ?? throw new ArgumentNullException(nameof(reward));
@@ -252,8 +238,6 @@ namespace TapedLoaded.App.Views
             GunInfo = gunInfo ?? throw new ArgumentNullException(nameof(gunInfo));
             Sounds = sounds ?? SilentSoundEffects.Instance;
         }
-
-        public IStageSelectView StageSelect { get; }
 
         public ICombatView Combat { get; }
 

@@ -49,7 +49,7 @@ namespace TapedLoaded.App.Flow
         public void OnContinue()
         {
             Sounds.Play(SoundCue.Confirm);
-            Flow.ChangeState(new StageSelectState(Flow));
+            Flow.EnterNextStage();
         }
 
         private void Handle(RunActionResult result, SoundCue success)

@@ -156,7 +156,7 @@ namespace TapedLoaded.Tests
         public void Shop_SellsDistinctParts_AndPreventsDoubleBuying()
         {
             RunSession run = NewRun(100);
-            run.ChooseRoute(0);
+            run.EnterNextStage();
             run.CompleteCurrentStage();
             int scrap = run.Wallet.Scrap;
             Shop shop = run.OpenShop();
@@ -175,12 +175,12 @@ namespace TapedLoaded.Tests
         public void Shop_OpensOnlyBetweenStages_AndKeepsItsStockUntilTheNextRoom()
         {
             // R-38: 첫 스테이지 전과 방 안에서는 닫혀 있고, 스테이지를 끝내면 열린다.
-            // 다음 방을 고를 때까지는 같은 진열대이고, 그 뒤에는 새로 채운다. 지난 진열대로는 살 수 없다.
+            // 다음 방에 들어갈 때까지는 같은 진열대이고, 그 뒤에는 새로 채운다. 지난 진열대로는 살 수 없다.
             RunSession run = NewRun(100);
             Assert.IsFalse(run.CanVisitShop, "첫 스테이지 전");
             Assert.Throws<InvalidOperationException>(() => run.OpenShop());
 
-            run.ChooseRoute(0);
+            run.EnterNextStage();
             Assert.IsFalse(run.CanVisitShop, "방 안");
             run.CompleteCurrentStage();
             Assert.IsTrue(run.CanVisitShop, "스테이지를 끝낸 뒤");
@@ -190,8 +190,8 @@ namespace TapedLoaded.Tests
             Assert.AreSame(first, run.OpenShop(), "나갔다 들어와도 같은 진열대");
             Assert.IsTrue(run.OpenShop().Items[0].IsSold);
 
-            run.ChooseRoute(0);
-            Assert.AreEqual(RunActionResult.InvalidSelection, run.TryBuyPart(first, 1), "방을 고르면 지난 진열대는 닫힌다");
+            run.EnterNextStage();
+            Assert.AreEqual(RunActionResult.InvalidSelection, run.TryBuyPart(first, 1), "다음 방에 들어가면 지난 진열대는 닫힌다");
             run.CompleteCurrentStage();
             Shop second = run.OpenShop();
             Assert.AreNotSame(first, second);
@@ -221,60 +221,111 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
-        public void Route_OffersOnlyCombatRoomsUntilTheBoss()
+        public void Route_PicksCombatRoomsUntilTheBoss_NeverTheSameRoomTwiceInARow()
         {
-            // R-38: 상점은 방이 아니라 스테이지 사이에 들르므로, 보스 전까지 후보는 모두 전투 방이다.
+            // R-68: 방은 런이 정한다. 보스 전까지는 전투 방이고, 바로 앞 방은 다시 나오지 않는다.
+            // R-38: 상점은 방이 아니라 스테이지 사이에 들른다.
+            var seen = new HashSet<string>();
             for (ulong seed = 1; seed <= 20; seed++)
             {
                 var run = new RunSession(_catalog, TestData.RichRules(), seed);
+                string previous = null;
                 while (!run.Rules.Map.IsBossStage(run.StageIndex))
                 {
-                    IReadOnlyList<StageNode> options = run.GetRouteOptions();
-                    Assert.AreEqual(run.Rules.Map.OptionsPerStage, options.Count, $"seed {seed}, stage {run.StageIndex}");
-                    Assert.IsTrue(options.All(node => node.Kind == RoomKind.Combat), $"seed {seed}, stage {run.StageIndex}");
-                    run.ChooseRoute(0);
+                    StageNode next = run.NextNode;
+                    Assert.AreEqual(RoomKind.Combat, next.Kind, $"seed {seed}, stage {run.StageIndex}");
+                    Assert.AreEqual(run.StageIndex, next.StageIndex);
+                    Assert.AreNotEqual(previous, next.Room.Id, $"seed {seed}, stage {run.StageIndex}");
+                    seen.Add(next.Room.Id);
+                    previous = next.Room.Id;
+
+                    Assert.AreEqual(RunActionResult.Success, run.EnterNextStage());
                     run.CompleteCurrentStage();
                 }
             }
+
+            Assert.AreEqual(_catalog.CombatRooms.Count, seen.Count, "전투 방은 모두 나온다");
         }
 
         [Test]
-        public void Route_LastStageIsBossOnly_AndClearingItWins()
+        public void Route_NextRoomIsFixedBeforeEntering_AndEnteringTwiceIsRejected()
+        {
+            // R-68: 다음 방은 미리 정해져 있어서 작업대에서 보여 준 방에 그대로 들어간다. 고물상이 난수를 써도 바뀌지 않는다.
+            RunSession run = NewRun(100);
+            run.EnterNextStage();
+            Assert.IsNull(run.NextNode, "방 안에서는 다음 방이 없다");
+            run.CompleteCurrentStage();
+
+            StageNode next = run.NextNode;
+            Assert.AreSame(next, run.NextNode);
+            run.OpenShop();
+            Assert.AreSame(next, run.NextNode, "고물상을 채워도 다음 방은 그대로");
+
+            Assert.AreEqual(RunActionResult.Success, run.EnterNextStage());
+            Assert.AreSame(next, run.CurrentNode);
+            Assert.AreEqual(RunActionResult.AlreadyResolved, run.EnterNextStage(), "방 안에서 또 들어갈 수 없다");
+            Assert.AreSame(next, run.CurrentNode);
+        }
+
+        [Test]
+        public void Route_SkipsOnlyThePreviousRoom_AndPicksTheOthersEvenly()
+        {
+            // R-68: 바로 앞 방만 빼고 남은 방은 고르게 나온다. 방이 하나뿐이면 그 방이 또 나온다.
+            var generator = new RouteGenerator(new MapRules());
+            IReadOnlyList<RoomDefinition> rooms = _catalog.CombatRooms;
+            var counts = new Dictionary<string, int>();
+            for (ulong seed = 1; seed <= 300; seed++)
+            {
+                StageNode node = generator.PickNext(0, rooms, _catalog.BossRooms, rooms[0], new SplitMix64Random(seed));
+                counts.TryGetValue(node.Room.Id, out int count);
+                counts[node.Room.Id] = count + 1;
+            }
+
+            Assert.IsFalse(counts.ContainsKey(rooms[0].Id), "바로 앞 방은 다시 나오지 않는다");
+            Assert.Greater(counts[rooms[1].Id], 100);
+            Assert.Greater(counts[rooms[2].Id], 100);
+
+            var single = new[] { rooms[0] };
+            Assert.AreSame(rooms[0], generator.PickNext(0, single, null, rooms[0], new SplitMix64Random(1)).Room);
+        }
+
+        [Test]
+        public void Route_LastStageIsTheBoss_AndClearingItWins()
         {
             GameRules rules = TestData.RichRules();
             rules.Map.TotalStages = 2;
             var run = new RunSession(_catalog, rules, 3);
 
-            run.ChooseRoute(0);
+            run.EnterNextStage();
             run.CompleteCurrentStage();
 
             Assert.AreEqual(1, run.StageIndex);
-            Assert.AreEqual(1, run.GetRouteOptions().Count);
-            Assert.AreEqual(RoomKind.Boss, run.GetRouteOptions()[0].Kind);
+            Assert.AreEqual(RoomKind.Boss, run.NextNode.Kind);
 
-            run.ChooseRoute(0);
+            run.EnterNextStage();
             run.CompleteCurrentStage();
             Assert.AreEqual(RunStatus.Victory, run.Status);
+            Assert.IsNull(run.NextNode, "런이 끝나면 다음 방이 없다");
         }
 
         [Test]
         public void Route_BossStage_PicksOneBossRoomAtRandom()
         {
-            // R-17: 마지막 스테이지에는 보스 방 하나만 나오고, 어느 보스인지는 런마다 무작위다.
+            // R-17: 마지막 스테이지에는 보스 방 하나가 나오고, 어느 보스인지는 런마다 무작위다.
             var generator = new RouteGenerator(new MapRules { TotalStages = 1 });
             var rooms = new[]
             {
-                new RoomDefinition("a", "a", string.Empty, RoomKind.Boss, LootTable.Empty, SpawnTable.None, _catalog.Boss),
-                new RoomDefinition("b", "b", string.Empty, RoomKind.Boss, LootTable.Empty, SpawnTable.None, _catalog.Boss),
-                new RoomDefinition("c", "c", string.Empty, RoomKind.Boss, LootTable.Empty, SpawnTable.None, _catalog.Boss),
+                new RoomDefinition("a", "a", string.Empty, RoomKind.Boss, SpawnTable.None, _catalog.Boss),
+                new RoomDefinition("b", "b", string.Empty, RoomKind.Boss, SpawnTable.None, _catalog.Boss),
+                new RoomDefinition("c", "c", string.Empty, RoomKind.Boss, SpawnTable.None, _catalog.Boss),
             };
 
             var seen = new HashSet<string>();
             for (ulong seed = 1; seed <= 40; seed++)
             {
-                List<StageNode> nodes = generator.Generate(0, _catalog.CombatRooms, rooms, new SplitMix64Random(seed));
-                Assert.AreEqual(1, nodes.Count);
-                seen.Add(nodes[0].Room.Id);
+                StageNode node = generator.PickNext(0, _catalog.CombatRooms, rooms, _catalog.CombatRooms[0], new SplitMix64Random(seed));
+                Assert.AreEqual(RoomKind.Boss, node.Kind);
+                seen.Add(node.Room.Id);
             }
 
             Assert.AreEqual(3, seen.Count);
@@ -284,7 +335,7 @@ namespace TapedLoaded.Tests
         public void CompleteStage_PaysClearReward()
         {
             RunSession run = NewRun(0);
-            run.ChooseRoute(0);
+            run.EnterNextStage();
             int reward = run.Rules.Economy.StageClearReward(0);
 
             Assert.AreEqual(reward, run.CompleteCurrentStage());
@@ -297,12 +348,10 @@ namespace TapedLoaded.Tests
             RunSession a = new RunSession(_catalog, TestData.RichRules(), 42);
             RunSession b = new RunSession(_catalog, TestData.RichRules(), 42);
 
-            CollectionAssert.AreEqual(
-                a.GetRouteOptions().Select(n => n.Room.Id).ToArray(),
-                b.GetRouteOptions().Select(n => n.Room.Id).ToArray());
+            Assert.AreEqual(a.NextNode.Room.Id, b.NextNode.Room.Id);
 
-            a.ChooseRoute(0);
-            b.ChooseRoute(0);
+            a.EnterNextStage();
+            b.EnterNextStage();
             a.AddJunk(8);
             b.AddJunk(8);
             CollectionAssert.AreEqual(

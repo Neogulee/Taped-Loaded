@@ -54,7 +54,6 @@ namespace TapedLoaded.Presentation
 
             // 전투는 그림과 소리 두 뷰가 같은 이벤트를 받는다.
             var views = new GameViews(
-                _ui.StageSelect,
                 new CombatViewGroup(combatRenderer, new CombatAudio(sound)),
                 _ui.Hud,
                 _ui.Reward,

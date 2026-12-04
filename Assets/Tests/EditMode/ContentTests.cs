@@ -84,29 +84,14 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
-        public void EveryCombatRoom_HasLootAndSpawns()
+        public void EveryCombatRoom_HasSpawns()
         {
-            Assert.GreaterOrEqual(_catalog.CombatRooms.Count, 3, "방 후보 3개를 채울 만큼 있어야 한다");
+            // R-68: 바로 앞 방이 다시 나오지 않으려면 전투 방이 둘 이상 있어야 한다. 방은 나오는 적과 바닥으로만 다르다.
+            Assert.GreaterOrEqual(_catalog.CombatRooms.Count, 2);
             foreach (RoomDefinition room in _catalog.CombatRooms)
             {
                 Assert.AreEqual(RoomKind.Combat, room.Kind, room.Id);
-                Assert.Greater(room.Loot.Entries.Count, 0, room.Id);
                 Assert.IsFalse(room.Spawns.IsEmpty, room.Id);
-                foreach (var entry in room.Loot.Entries)
-                {
-                    CollectionAssert.Contains(_catalog.Parts.ToList(), entry.Part, $"{room.Id}의 루트가 부품 목록에 없다");
-                }
-            }
-        }
-
-        [Test]
-        public void EveryPart_IsFavoredBySomeCombatRoom()
-        {
-            // 방 고르기가 빌드 선택이 되려면(규칙 11) 어떤 부품이든 노릴 수 있는 방이 하나는 있어야 한다.
-            foreach (PartDefinition part in _catalog.Parts)
-            {
-                bool favored = _catalog.CombatRooms.Any(room => room.Loot.WeightOf(part) > 0f);
-                Assert.IsTrue(favored, $"{part.Id}가 어느 방 루트 테이블에도 없다");
             }
         }
 

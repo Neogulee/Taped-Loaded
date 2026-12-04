@@ -494,7 +494,7 @@ namespace TapedLoaded.Tests
         public void BuiltInContent_FirstStage_RunsToCompletion()
         {
             var run = new RunSession(new BuiltInContentCatalog(), GameRules.CreateDefault(), 2026);
-            run.ChooseRoute(0);
+            run.EnterNextStage();
             var world = new CombatWorld(run.CreateCombatSetup(), run.CreateCombatRandom());
             int steps = (int)(run.Rules.Map.StageDurationSeconds / TestData.Step) + 10;
 

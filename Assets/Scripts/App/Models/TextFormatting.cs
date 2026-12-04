@@ -4,7 +4,6 @@ using System.Globalization;
 using TapedLoaded.Domain.Effects;
 using TapedLoaded.Domain.Economy;
 using TapedLoaded.Domain.Guns;
-using TapedLoaded.Domain.Map;
 using TapedLoaded.Domain.Parts;
 using TapedLoaded.Domain.Runs;
 using TapedLoaded.Domain.Stats;
@@ -61,16 +60,6 @@ namespace TapedLoaded.App.Models
                 case RunActionResult.AlreadyResolved: return "이미 처리했어요.";
                 case RunActionResult.SoldOut: return "이미 팔렸어요.";
                 default: return result.ToString();
-            }
-        }
-
-        public static string KindLabel(RoomKind kind)
-        {
-            switch (kind)
-            {
-                case RoomKind.Combat: return "전투";
-                case RoomKind.Boss: return "보스";
-                default: return kind.ToString();
             }
         }
 

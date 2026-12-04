@@ -233,7 +233,7 @@ namespace TapedLoaded.Tests
             for (int g = 0; g < Loadout.GunCount; g++) Assert.IsFalse(run.Loadout[g].Contains(chosen));
             Assert.AreEqual(0, run.PendingRewards);
 
-            run.ChooseRoute(0);
+            run.EnterNextStage();
             CombatSetup setup = run.CreateCombatSetup();
             Assert.AreSame(run.Armor.Build, setup.Body);
         }

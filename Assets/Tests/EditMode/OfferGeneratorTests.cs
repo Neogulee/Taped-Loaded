@@ -7,7 +7,7 @@ using TapedLoaded.Domain.Rewards;
 
 namespace TapedLoaded.Tests
 {
-    /// <summary>R-11: 보상 후보 생성. R-18: 희귀도 가중치.</summary>
+    /// <summary>R-11: 보상 후보 생성. R-18: 희귀도 가중치. 방 편향은 없다(R-68).</summary>
     public sealed class OfferGeneratorTests
     {
         private TestCatalog _catalog;
@@ -24,29 +24,22 @@ namespace TapedLoaded.Tests
 
             for (int i = 0; i < 50; i++)
             {
-                List<PartInstance> offer = generator.Generate(Request(LootTable.Empty), minter, random);
+                List<PartInstance> offer = generator.Generate(Request(), minter, random);
                 Assert.AreEqual(3, offer.Count);
                 Assert.AreEqual(3, offer.Select(p => p.Definition).Distinct().Count());
             }
         }
 
         [Test]
-        public void RoomBias_FavorsRoomParts()
+        public void Weight_IsOnlyTheRarityDropWeight()
         {
-            var generator = new OfferGenerator(new RewardRules { RoomBias = 50f });
-            var minter = new PartMinter();
-            var random = new SplitMix64Random(13);
-            var room = new LootTable(new[] { new LootEntry(_catalog.PartF, 1f) });
+            // R-11, R-68: 방마다 잘 나오는 부품이 없다. 뽑힐 가중치는 그 스테이지의 희귀도 드롭 가중치뿐이다.
+            RarityDefinition rarity = TestData.Rarity("r", 0, baseWeight: 2f, weightPerStage: 0.5f);
+            PartDefinition part = TestData.Part("p", rarity: rarity);
+            var generator = new OfferGenerator(new RewardRules());
 
-            int hits = 0;
-            const int rounds = 200;
-            for (int i = 0; i < rounds; i++)
-            {
-                List<PartInstance> offer = generator.Generate(Request(room), minter, random);
-                if (offer.Any(p => p.Definition == _catalog.PartF)) hits++;
-            }
-
-            Assert.Greater(hits, rounds * 9 / 10);
+            Assert.AreEqual(2f, generator.WeightOf(part, 0), 1e-4f);
+            Assert.AreEqual(rarity.DropWeightAt(3), generator.WeightOf(part, 3), 1e-4f);
         }
 
         [Test]
@@ -59,7 +52,7 @@ namespace TapedLoaded.Tests
 
             for (int i = 0; i < 20; i++)
             {
-                foreach (PartInstance part in generator.Generate(Request(LootTable.Empty), minter, random))
+                foreach (PartInstance part in generator.Generate(Request(), minter, random))
                 {
                     Assert.IsTrue(ids.Add(part.InstanceId));
                 }
@@ -95,10 +88,9 @@ namespace TapedLoaded.Tests
             OptionCount = 1,
         };
 
-        private OfferRequest Request(LootTable room) => new OfferRequest
+        private OfferRequest Request() => new OfferRequest
         {
             Pool = _catalog.Parts,
-            RoomTable = room,
             StageIndex = 0,
             OptionCount = 3,
         };

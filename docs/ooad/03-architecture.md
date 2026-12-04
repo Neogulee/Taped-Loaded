@@ -84,7 +84,7 @@ flowchart LR
 | Guns | `GunDefinition`, `Gun`, `GunBuild`, `GunBuildCalculator`, `GunRules`, `IWeightPenaltyCurve`, `ShotBoostEstimate` |
 | Inventory | `Loadout`, `Bag` |
 | Economy | `Wallet`, `EconomyRules` |
-| Rewards | `RewardOffer`, `OfferGenerator`, `OfferRequest`, `LootTable`, `PartSampler`, `RewardRules` |
+| Rewards | `RewardOffer`, `OfferGenerator`, `OfferRequest`, `PartSampler`, `RewardRules` |
 | Shops | `Shop`, `ShopItem` |
 | Combat | `CombatWorld`, `GunMount`, `ShotBoost`, `Enemy`, `EnemyShot`, `Projectile`, `Pickup`, `PlayerAvatar`, `CombatEvent`, `ArenaBounds`, `IEnemyBehavior`, `IEnemyContext`, `*Behavior`, `SpawnTable`, `StageGoal`, `CombatRules`, `CombatSetup` |
 | Map | `RoomDefinition`, `StageNode`, `RouteGenerator`, `MapRules` |
@@ -143,11 +143,11 @@ sequenceDiagram
 flowchart LR
     M["마스터 시드<br/>(Inspector 또는 시각)"] --> F["GameFlow<br/>SplitMix64"]
     F -->|런마다 하나| S["RunSession 시드"]
-    S --> R["경로·보상·상점 난수"]
+    S --> R["다음 방·보상·상점 난수"]
     R -->|스테이지마다 Fork| CR["전투 난수"]
 ```
 
-전투 난수를 따로 떼어 내서(Fork), 전투에서 난수를 몇 번 쓰든 다음 보상·경로 후보는 흔들리지 않는다. 강해지는 탄(R-31)과 벽 튕김(R-32)은 열·발 수·위치로만 정해지고 난수를 쓰지 않으므로, 그런 부품이 없는 판의 결과는 예전과 같다. 엘리트(R-36)는 전투 난수로 종류와 자리를 고르므로 버티기 방의 전투는 예전과 달라지지만, 보상·경로 후보는 그대로다. 효과음의 음높이 흔들기는 화면 쪽 난수를 따로 쓰므로 전투 난수를 건드리지 않고, 쏨(`GunFired`) 이벤트도 난수를 쓰지 않는다.
+전투 난수를 따로 떼어 내서(Fork), 전투에서 난수를 몇 번 쓰든 다음 보상 후보와 다음 방은 흔들리지 않는다. 다음 방(R-68)은 런을 만들 때와 스테이지를 끝낼 때 정해 두므로, 작업대가 다음 방 이름을 묻든 말든 난수 흐름이 같다. 강해지는 탄(R-31)과 벽 튕김(R-32)은 열·발 수·위치로만 정해지고 난수를 쓰지 않으므로, 그런 부품이 없는 판의 결과는 예전과 같다. 엘리트(R-36)는 전투 난수로 종류와 자리를 고르므로 버티기 방의 전투는 예전과 달라지지만, 보상 후보와 방 순서는 그대로다. 효과음의 음높이 흔들기는 화면 쪽 난수를 따로 쓰므로 전투 난수를 건드리지 않고, 쏨(`GunFired`) 이벤트도 난수를 쓰지 않는다.
 
 ## 6. 성능 전략(NFR-01)
 

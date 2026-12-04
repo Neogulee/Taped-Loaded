@@ -7,12 +7,6 @@ namespace TapedLoaded.Domain.Rewards
     {
         public int OptionCount { get; set; } = 3;
 
-        /// <summary>모든 부품이 기본으로 가지는 가중치.</summary>
-        public float BaseWeight { get; set; } = 1f;
-
-        /// <summary>현재 방 루트 테이블 가중치에 곱하는 값.</summary>
-        public float RoomBias { get; set; } = 3f;
-
         public int ThresholdBase { get; set; } = 8;
 
         public int ThresholdStep { get; set; } = 4;

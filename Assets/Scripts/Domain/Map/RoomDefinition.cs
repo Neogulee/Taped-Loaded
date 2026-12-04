@@ -1,6 +1,5 @@
 using System;
 using TapedLoaded.Domain.Combat;
-using TapedLoaded.Domain.Rewards;
 
 namespace TapedLoaded.Domain.Map
 {
@@ -11,7 +10,7 @@ namespace TapedLoaded.Domain.Map
         Boss,
     }
 
-    /// <summary>방 하나의 데이터 정의: 잘 나오는 부품, 나오는 적, 보스.</summary>
+    /// <summary>방 하나의 데이터 정의: 나오는 적, 보스, 바닥 색. ~~잘 나오는 부품~~은 R-68에서 뺐다. 보상은 방과 상관없이 희귀도만 따른다.</summary>
     public sealed class RoomDefinition
     {
         public RoomDefinition(
@@ -19,7 +18,6 @@ namespace TapedLoaded.Domain.Map
             string displayName,
             string description,
             RoomKind kind,
-            LootTable loot,
             SpawnTable spawns,
             EnemyDefinition boss = null,
             string floorColorHex = null)
@@ -31,7 +29,6 @@ namespace TapedLoaded.Domain.Map
             DisplayName = displayName ?? id;
             Description = description ?? string.Empty;
             Kind = kind;
-            Loot = loot ?? LootTable.Empty;
             Spawns = spawns ?? SpawnTable.None;
             Boss = boss;
             FloorColorHex = string.IsNullOrEmpty(floorColorHex) ? FloorColors.Default : floorColorHex;
@@ -44,8 +41,6 @@ namespace TapedLoaded.Domain.Map
         public string Description { get; }
 
         public RoomKind Kind { get; }
-
-        public LootTable Loot { get; }
 
         public SpawnTable Spawns { get; }
 

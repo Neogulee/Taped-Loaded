@@ -31,7 +31,7 @@ namespace TapedLoaded.Domain.Runs
         private readonly PartMinter _minter = new PartMinter();
         private readonly OfferGenerator _offers;
         private readonly RouteGenerator _routes;
-        private List<StageNode> _routeOptions;
+        private StageNode _nextNode;
         private Shop _shop;
 
         public RunSession(IContentCatalog catalog, GameRules rules, ulong seed)
@@ -60,6 +60,7 @@ namespace TapedLoaded.Domain.Runs
             Bag = new Bag();
             Statistics = new RunStatistics();
             Status = RunStatus.InProgress;
+            PickNextNode(null);
         }
 
         public IContentCatalog Catalog { get; }
@@ -81,33 +82,29 @@ namespace TapedLoaded.Domain.Runs
 
         public RunStatus Status { get; private set; }
 
-        /// <summary>지금 진행 중인(또는 고를) 스테이지 번호. 0부터.</summary>
+        /// <summary>지금 진행 중인(또는 다음에 들어갈) 스테이지 번호. 0부터.</summary>
         public int StageIndex { get; private set; }
 
         public int TotalStages => Rules.Map.TotalStages;
 
-        /// <summary>고른 방. 고르기 전이나 스테이지를 끝낸 뒤에는 null.</summary>
+        /// <summary>들어가 있는 방. 들어가기 전이나 스테이지를 끝낸 뒤에는 null.</summary>
         public StageNode CurrentNode { get; private set; }
 
-        // ───────────────────────── 경로(UC-02) ─────────────────────────
+        // ───────────────────────── 경로(UC-02, R-68) ─────────────────────────
 
-        public IReadOnlyList<StageNode> GetRouteOptions()
+        /// <summary>
+        /// R-68: 다음에 들어갈 방. 플레이어가 고르지 않고 런이 정한다. 런을 만들 때와 스테이지를 끝낼 때 정해 두므로,
+        /// 화면이 이 값을 묻든 말든 난수 흐름은 같다(NFR-02). 방 안이거나 런이 끝났으면 null.
+        /// </summary>
+        public StageNode NextNode => _nextNode;
+
+        /// <summary>UC-02: 다음 방에 들어간다. 이미 방 안이면 거절한다. 지난 고물상 진열대는 버린다(R-38).</summary>
+        public RunActionResult EnterNextStage()
         {
             EnsureInProgress();
-            if (_routeOptions == null)
-            {
-                _routeOptions = _routes.Generate(StageIndex, Catalog.CombatRooms, Catalog.BossRooms, _random);
-            }
-
-            return _routeOptions;
-        }
-
-        public RunActionResult ChooseRoute(int index)
-        {
-            IReadOnlyList<StageNode> options = GetRouteOptions();
             if (CurrentNode != null) return RunActionResult.AlreadyResolved;
-            if (index < 0 || index >= options.Count) return RunActionResult.InvalidSelection;
-            CurrentNode = options[index];
+            CurrentNode = _nextNode;
+            _nextNode = null;
             _shop = null;
             return RunActionResult.Success;
         }
@@ -117,7 +114,7 @@ namespace TapedLoaded.Domain.Runs
         public CombatSetup CreateCombatSetup()
         {
             EnsureInProgress();
-            Guard.That(CurrentNode != null, "방이 선택되지 않았습니다.");
+            Guard.That(CurrentNode != null, "방에 들어가지 않았습니다.");
 
             RoomDefinition room = CurrentNode.Room;
             StageGoal goal = room.Kind == RoomKind.Boss
@@ -147,24 +144,35 @@ namespace TapedLoaded.Domain.Runs
             EnsureInProgress();
             Guard.That(CurrentNode != null, "끝낼 방이 없습니다.");
 
-            RoomKind kind = CurrentNode.Kind;
+            StageNode finished = CurrentNode;
+            RoomKind kind = finished.Kind;
             int reward = Rules.Economy.StageClearReward(StageIndex);
             Wallet.Earn(reward);
             Statistics.StagesCleared++;
 
             CurrentNode = null;
-            _routeOptions = null;
 
-            if (kind == RoomKind.Boss) Status = RunStatus.Victory;
-            else StageIndex++;
+            if (kind == RoomKind.Boss)
+            {
+                Status = RunStatus.Victory;
+            }
+            else
+            {
+                StageIndex++;
+                PickNextNode(finished.Room);
+            }
 
             return reward;
         }
+
+        private void PickNextNode(RoomDefinition previous) =>
+            _nextNode = _routes.PickNext(StageIndex, Catalog.CombatRooms, Catalog.BossRooms, previous, _random);
 
         public void MarkDefeat()
         {
             EnsureInProgress();
             Status = RunStatus.Defeat;
+            _nextNode = null;
         }
 
         // ───────────────────────── 보상(UC-04, UC-05) ─────────────────────────
@@ -276,7 +284,6 @@ namespace TapedLoaded.Domain.Runs
         private OfferRequest BuildOfferRequest() => new OfferRequest
         {
             Pool = Catalog.Parts,
-            RoomTable = CurrentNode != null ? CurrentNode.Room.Loot : LootTable.Empty,
             StageIndex = StageIndex,
             OptionCount = Rules.Rewards.OptionCount,
         };
@@ -351,17 +358,17 @@ namespace TapedLoaded.Domain.Runs
 
         // ───────────────────────── 상점(UC-06) ─────────────────────────
 
-        /// <summary>R-38: 스테이지를 끝낸 뒤 다음 방을 고르기 전까지 고물상에 들를 수 있다. 첫 스테이지 전에는 닫혀 있다.</summary>
+        /// <summary>R-38: 스테이지를 끝낸 뒤 다음 방에 들어가기 전까지 고물상에 들를 수 있다. 첫 스테이지 전에는 닫혀 있다.</summary>
         public bool CanVisitShop => Status == RunStatus.InProgress && CurrentNode == null && StageIndex > 0;
 
         /// <summary>
-        /// R-38: 이번 스테이지 사이의 진열대. 처음 들를 때 채우고, 다음 방을 고를 때까지 같은 것을 돌려준다.
+        /// R-38: 이번 스테이지 사이의 진열대. 처음 들를 때 채우고, 다음 방에 들어갈 때까지 같은 것을 돌려준다.
         /// 그래서 나갔다 들어와도 물건이 바뀌지 않는다(산 것은 팔린 채로 남는다).
         /// </summary>
         public Shop OpenShop()
         {
             EnsureInProgress();
-            Guard.That(CanVisitShop, "고물상은 스테이지를 끝낸 뒤 다음 방을 고르기 전까지만 열려 있습니다.");
+            Guard.That(CanVisitShop, "고물상은 스테이지를 끝낸 뒤 다음 방에 들어가기 전까지만 열려 있습니다.");
             if (_shop == null) _shop = StockShop();
             return _shop;
         }
@@ -381,11 +388,11 @@ namespace TapedLoaded.Domain.Runs
 
         private Shop StockShop()
         {
-            // 상점은 방 편향 없이, 희귀도는 2스테이지 뒤의 분포로 뽑는다(R-18).
+            // 상점은 희귀도를 2스테이지 뒤의 분포로 뽑는다(R-18).
             IReadOnlyList<PartDefinition> pool = Catalog.Parts;
             int rarityStage = StageIndex + Rules.Economy.ShopRarityStageBonus;
             var weights = new List<float>(pool.Count);
-            for (int i = 0; i < pool.Count; i++) weights.Add(_offers.WeightOf(pool[i], LootTable.Empty, rarityStage));
+            for (int i = 0; i < pool.Count; i++) weights.Add(_offers.WeightOf(pool[i], rarityStage));
 
             List<PartDefinition> picks = PartSampler.DrawDistinct(pool, weights, Rules.Economy.ShopPartCount, _random);
             var items = new List<ShopItem>(picks.Count);

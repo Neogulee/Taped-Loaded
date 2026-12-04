@@ -22,7 +22,7 @@ namespace TapedLoaded.Content
             StartingGuns = BuiltInGuns.CreateStartingGuns();
             Parts = parts.All;
             Rarities = rarities.All;
-            CombatRooms = BuiltInRooms.CreateCombatRooms(parts, enemies);
+            CombatRooms = BuiltInRooms.CreateCombatRooms(enemies);
             BossRooms = BuiltInRooms.CreateBossRooms(enemies);
         }
 

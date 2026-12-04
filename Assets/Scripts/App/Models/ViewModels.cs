@@ -81,81 +81,6 @@ namespace TapedLoaded.App.Models
         public PartCardViewModel[] Parts { get; set; } = Array.Empty<PartCardViewModel>();
     }
 
-    /// <summary>방 후보 카드 하나(UC-02). 방에서 무엇이 나오는지를 글 한 줄 대신 태그·부품·적으로 나눠 보여 준다.</summary>
-    public sealed class StageOptionViewModel
-    {
-        public string Title { get; set; } = string.Empty;
-
-        public string KindLabel { get; set; } = string.Empty;
-
-        public string Description { get; set; } = string.Empty;
-
-        public bool IsBoss { get; set; }
-
-        /// <summary>전투 때 깔리는 바닥 색(R-29). 카드 머리띠를 이 색으로 칠한다.</summary>
-        public string FloorColorHex { get; set; } = "#FFFFFF";
-
-        /// <summary>이 방에서 많이 나오는 태그. 루트 가중치 합이 큰 순서로 최대 3개.</summary>
-        public StageTagViewModel[] Tags { get; set; } = Array.Empty<StageTagViewModel>();
-
-        /// <summary>잘 나오는 부품. 루트 가중치가 큰 순서(같으면 희귀한 것 먼저)로 최대 6개.</summary>
-        public StageLootViewModel[] Loot { get; set; } = Array.Empty<StageLootViewModel>();
-
-        /// <summary><see cref="Loot"/>에 다 싣지 못한 잘 나오는 부품 수.</summary>
-        public int MoreLootCount { get; set; }
-
-        /// <summary>나오는 졸개. 많이 나오는 순서.</summary>
-        public StageEnemyViewModel[] Enemies { get; set; } = Array.Empty<StageEnemyViewModel>();
-
-        /// <summary>보스 방의 보스. 전투 방이면 null.</summary>
-        public StageEnemyViewModel Boss { get; set; }
-    }
-
-    public sealed class StageTagViewModel
-    {
-        /// <summary>예) "화염"</summary>
-        public string Name { get; set; } = string.Empty;
-
-        /// <summary>지금 총에 붙은 부품 가운데 이 태그가 있는 것이 있는지. 태그를 모으는 부품과 이어 보라는 표시다.</summary>
-        public bool InBuild { get; set; }
-    }
-
-    public sealed class StageLootViewModel
-    {
-        public string Title { get; set; } = string.Empty;
-
-        public int RarityRank { get; set; }
-    }
-
-    public sealed class StageEnemyViewModel
-    {
-        /// <summary>EnemyDefinition.Id. 화면이 그림을 찾을 때 쓴다.</summary>
-        public string Id { get; set; } = string.Empty;
-
-        public string Name { get; set; } = string.Empty;
-
-        /// <summary>그림이 없을 때 대신 칠할 색.</summary>
-        public string ColorHex { get; set; } = "#FFFFFF";
-
-        /// <summary>졸개 가운데 이 적이 나올 몫(0~1). 보스는 1.</summary>
-        public float Share { get; set; }
-    }
-
-    public sealed class StageSelectViewModel
-    {
-        public int StageNumber { get; set; }
-
-        public int TotalStages { get; set; }
-
-        public StageOptionViewModel[] Options { get; set; } = Array.Empty<StageOptionViewModel>();
-
-        public int Scrap { get; set; }
-
-        public int BagCount { get; set; }
-
-        public GunCardViewModel[] Guns { get; set; } = Array.Empty<GunCardViewModel>();
-    }
-
     /// <summary>"이 부품을 이 총에 붙이면" 미리보기. 보상 화면의 붙이기 버튼에 그대로 쓴다.</summary>
     public sealed class GunPreviewViewModel
     {
@@ -280,6 +205,12 @@ namespace TapedLoaded.App.Models
         public bool ShopOpen { get; set; }
 
         public int NextStageNumber { get; set; }
+
+        /// <summary>다음에 들어갈 방 이름(R-68). 방은 런이 정하므로 고르지 않고 보여 주기만 한다.</summary>
+        public string NextRoomName { get; set; } = string.Empty;
+
+        /// <summary>다음 방이 보스 방인지. 버튼에 "보스 방"이라고 쓴다.</summary>
+        public bool NextIsBoss { get; set; }
 
         public int TotalStages { get; set; }
 

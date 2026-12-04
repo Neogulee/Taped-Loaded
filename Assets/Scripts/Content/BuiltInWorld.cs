@@ -1,8 +1,6 @@
 using System.Collections.Generic;
 using TapedLoaded.Domain.Combat;
 using TapedLoaded.Domain.Map;
-using TapedLoaded.Domain.Parts;
-using TapedLoaded.Domain.Rewards;
 
 namespace TapedLoaded.Content
 {
@@ -125,35 +123,12 @@ namespace TapedLoaded.Content
         public EnemyDefinition Printer { get; }
     }
 
-    /// <summary>방 구성. 방마다 잘 나오는 부품을 다르게 해서 방 고르기가 빌드 선택이 되게 한다.</summary>
+    /// <summary>방 구성. 방마다 나오는 적과 바닥이 다르다. 방은 스테이지마다 무작위로 정해지고, 보상은 방과 상관없다(R-68).</summary>
     public static class BuiltInRooms
     {
-        public static IReadOnlyList<RoomDefinition> CreateCombatRooms(BuiltInParts parts, BuiltInEnemies enemies) => new[]
+        public static IReadOnlyList<RoomDefinition> CreateCombatRooms(BuiltInEnemies enemies) => new[]
         {
-            new RoomDefinition("kitchen", "부엌", "라이터·고춧가루·숯 덩어리·압력솥 추가 잘 나와요.", RoomKind.Combat,
-                Loot(
-                    new LootEntry(parts.Toothpick, 1f),
-                    new LootEntry(parts.FridgeMagnet, 1f),
-                    new LootEntry(parts.Straw, 1f),
-                    new LootEntry(parts.Lighter, 1f),
-                    new LootEntry(parts.ChiliFlakes, 1f),
-                    new LootEntry(parts.Fork, 1f),
-                    new LootEntry(parts.FrozenPeas, 0.8f),
-                    new LootEntry(parts.IcePack, 0.4f),
-                    new LootEntry(parts.Glue, 0.3f),
-                    new LootEntry(parts.Charcoal, 1f),
-                    new LootEntry(parts.PressureWeight, 1f),
-                    new LootEntry(parts.Thermostat, 0.8f),
-                    new LootEntry(parts.BlenderBlade, 0.5f),
-                    new LootEntry(parts.GasTorch, 0.5f),
-                    new LootEntry(parts.Matchbox, 1f),
-                    new LootEntry(parts.Popcorn, 1f),
-                    new LootEntry(parts.SteamValve, 1f),
-                    new LootEntry(parts.Bellows, 0.8f),
-                    new LootEntry(parts.IcePick, 0.5f),
-                    new LootEntry(parts.Funnel, 0.8f),
-                    new LootEntry(parts.CookingOil, 1f),
-                    new LootEntry(parts.DryIce, 1f)),
+            new RoomDefinition("kitchen", "부엌", "미니 청소봇·토스터·드론이 많이 나와요.", RoomKind.Combat,
                 Spawns(0.9f, 1, 3,
                     new SpawnEntry(enemies.MiniCleaner, 4f),
                     new SpawnEntry(enemies.Toaster, 2.5f),
@@ -162,24 +137,7 @@ namespace TapedLoaded.Content
                     new SpawnEntry(enemies.ServingBot, 0.8f)),
                 floorColorHex: "#3D2B22"),
 
-            new RoomDefinition("bathroom", "욕실", "샤워기 헤드·헤어드라이어·면도날·고무 패킹이 잘 나와요.", RoomKind.Combat,
-                Loot(
-                    new LootEntry(parts.ShowerHead, 1f),
-                    new LootEntry(parts.RubberBand, 1f),
-                    new LootEntry(parts.HairDryer, 1f),
-                    new LootEntry(parts.RazorBlade, 1f),
-                    new LootEntry(parts.Glasses, 0.8f),
-                    new LootEntry(parts.IcePack, 0.8f),
-                    new LootEntry(parts.ChewingGum, 0.5f),
-                    new LootEntry(parts.OilCan, 0.4f),
-                    new LootEntry(parts.RubberGasket, 1f),
-                    new LootEntry(parts.Plunger, 1f),
-                    new LootEntry(parts.SuperBall, 1f),
-                    new LootEntry(parts.SprayBottle, 1f),
-                    new LootEntry(parts.OddSocks, 0.8f),
-                    new LootEntry(parts.Bellows, 0.5f),
-                    new LootEntry(parts.Funnel, 0.5f),
-                    new LootEntry(parts.DryIce, 0.5f)),
+            new RoomDefinition("bathroom", "욕실", "드론·미니 청소봇·스프링클러가 많이 나와요.", RoomKind.Combat,
                 Spawns(0.85f, 1, 3,
                     new SpawnEntry(enemies.Drone, 4f),
                     new SpawnEntry(enemies.MiniCleaner, 2.5f),
@@ -188,27 +146,7 @@ namespace TapedLoaded.Content
                     new SpawnEntry(enemies.SecurityBot, 1f)),
                 floorColorHex: "#203238"),
 
-            new RoomDefinition("garage", "차고", "건전지·멀티탭·고무 타이어 조각·자전거 짐받이가 잘 나와요.", RoomKind.Combat,
-                Loot(
-                    new LootEntry(parts.Battery, 1f),
-                    new LootEntry(parts.CopperWire, 1f),
-                    new LootEntry(parts.ButaneCan, 0.8f),
-                    new LootEntry(parts.Spring, 1f),
-                    new LootEntry(parts.CrossPipe, 0.8f),
-                    new LootEntry(parts.OilCan, 1f),
-                    new LootEntry(parts.HexNut, 0.8f),
-                    new LootEntry(parts.RubberGrip, 0.6f),
-                    new LootEntry(parts.PowerStrip, 1f),
-                    new LootEntry(parts.TireScrap, 1f),
-                    new LootEntry(parts.BikeRack, 1f),
-                    new LootEntry(parts.PowerDrill, 0.5f),
-                    new LootEntry(parts.CarBattery, 0.5f),
-                    new LootEntry(parts.SprayBottle, 0.5f),
-                    new LootEntry(parts.BarbellPlate, 0.5f),
-                    new LootEntry(parts.SteamValve, 0.5f),
-                    new LootEntry(parts.CookingOil, 0.5f),
-                    new LootEntry(parts.Highlighter, 0.5f),
-                    new LootEntry(parts.BowlingBall, 0.5f)),
+            new RoomDefinition("garage", "차고", "경비 로봇·미니 청소봇·쇠공 로봇이 많이 나와요.", RoomKind.Combat,
                 Spawns(1.0f, 1, 3,
                     new SpawnEntry(enemies.SecurityBot, 3f),
                     new SpawnEntry(enemies.MiniCleaner, 2f),
@@ -217,29 +155,7 @@ namespace TapedLoaded.Content
                     new SpawnEntry(enemies.Sprinkler, 1f)),
                 floorColorHex: "#2C2D2F"),
 
-            new RoomDefinition("storage", "창고", "폭죽·풍선·주사위·태엽 장치가 잘 나와요.", RoomKind.Combat,
-                Loot(
-                    new LootEntry(parts.Firecracker, 1f),
-                    new LootEntry(parts.Balloon, 1f),
-                    new LootEntry(parts.Dice, 1f),
-                    new LootEntry(parts.Glue, 1f),
-                    new LootEntry(parts.Magnifier, 1f),
-                    new LootEntry(parts.SewingNeedle, 0.8f),
-                    new LootEntry(parts.Compass, 0.8f),
-                    new LootEntry(parts.PingPongBall, 0.8f),
-                    new LootEntry(parts.PcFan, 0.8f),
-                    new LootEntry(parts.FireExtinguisher, 0.5f),
-                    new LootEntry(parts.ChewingGum, 0.5f),
-                    new LootEntry(parts.RubberGrip, 0.5f),
-                    new LootEntry(parts.WindUpKey, 1f),
-                    new LootEntry(parts.BikeRack, 0.5f),
-                    new LootEntry(parts.BarbellPlate, 0.8f),
-                    new LootEntry(parts.Matchbox, 0.6f),
-                    new LootEntry(parts.IcePick, 1f),
-                    new LootEntry(parts.Popcorn, 0.6f),
-                    new LootEntry(parts.OddSocks, 0.6f),
-                    new LootEntry(parts.Highlighter, 1f),
-                    new LootEntry(parts.BowlingBall, 0.8f)),
+            new RoomDefinition("storage", "창고", "경비 로봇·미니 청소봇이 많고 쇠공 로봇·서빙 로봇·다리미도 나와요.", RoomKind.Combat,
                 Spawns(1.0f, 1, 3,
                     new SpawnEntry(enemies.SecurityBot, 2f),
                     new SpawnEntry(enemies.MiniCleaner, 2f),
@@ -253,7 +169,6 @@ namespace TapedLoaded.Content
         public static IReadOnlyList<RoomDefinition> CreateBossRooms(BuiltInEnemies enemies) => new[]
         {
             new RoomDefinition("living_room", "거실", "로봇 경비견이 지키고 있어요. 몸을 낮췄다가 덮쳐요.", RoomKind.Boss,
-                LootTable.Empty,
                 Spawns(2.0f, 1, 2,
                     new SpawnEntry(enemies.MiniCleaner, 3f),
                     new SpawnEntry(enemies.Drone, 2f),
@@ -264,7 +179,6 @@ namespace TapedLoaded.Content
                 "#35222F"),
 
             new RoomDefinition("bedroom", "안방", "로봇청소기가 돌아다녀요. 벽에 튕기고, 멈추면 빨아들여요.", RoomKind.Boss,
-                LootTable.Empty,
                 Spawns(2.0f, 1, 2,
                     new SpawnEntry(enemies.Drone, 2f),
                     new SpawnEntry(enemies.MiniCleaner, 2f),
@@ -275,7 +189,6 @@ namespace TapedLoaded.Content
                 "#2B2F38"),
 
             new RoomDefinition("workshop", "작업실", "3D 프린터가 돌아가요. 미니 청소봇을 찍어 내고 녹은 플라스틱을 뿌려요.", RoomKind.Boss,
-                LootTable.Empty,
                 Spawns(2.4f, 1, 2,
                     new SpawnEntry(enemies.MiniCleaner, 2f),
                     new SpawnEntry(enemies.SecurityBot, 1f),
@@ -284,8 +197,6 @@ namespace TapedLoaded.Content
                 enemies.Printer,
                 "#2F2A1F"),
         };
-
-        private static LootTable Loot(params LootEntry[] entries) => new LootTable(entries);
 
         private static SpawnTable Spawns(float baseInterval, int batchMin, int batchMax, params SpawnEntry[] entries) =>
             new SpawnTable(entries, baseInterval, batchMin, batchMax);
