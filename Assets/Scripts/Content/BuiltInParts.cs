@@ -70,7 +70,7 @@ namespace TapedLoaded.Content
                 common);
 
             // ───────── 분열 ─────────
-            // 퍼짐 각도는 줄로 적지 않는다. 탄 사이 최소 간격 10°(R-07, R-67)라 포크 3발 20°, 샤워기 헤드 4발 30°, +자 배관 3발 20°로 펼쳐진다.
+            // 퍼짐 각도는 줄로 적지 않는다. 탄 사이 최소 간격 12°(R-07, R-67)라 포크 3발 24°, 샤워기 헤드 4발 36°, +자 배관 3발 24°로 펼쳐진다.
             // 피해 부작용은 고정값이라 분열 부품을 둘 붙이면 두 번 깎인다. 예전 값(포크·샤워기 −7~−5)으로는 둘째 분열 부품이 오히려 손해였다
             // (짝 측정: 포크 ×2 ×1.17, 샤워기 헤드 + 포크 ×1.09로 각자 하나보다 약함). 그래서 깎는 양을 줄였다(포크 −5~−3, 샤워기 −6~−4).
 
@@ -415,9 +415,10 @@ namespace TapedLoaded.Content
                 uncommon);
 
             // 탄이 로봇을 밀어내고, 밀려난 로봇이 다른 로봇이나 벽에 부딪히면 둘 다 아프다(R-64). 몰린 무리·좁은 방·센 탄과 맞는다.
+            // 카드를 2줄로 줄이면서(R-67) 공속 −2를 빼니 실측 ×1.52 → ×1.82로 세져서 부딪힘을 80~100% → 60~80%로 내렸다.
             BowlingBall = Part("bowling_ball", "볼링공", "볼링장에서 굴러 나온 볼링공. 맞은 로봇이 옆 로봇을 핀처럼 쓰러뜨린다. 무겁다.", 2.2f, 15,
                 Tags(PartTag.Knockback, PartTag.Heavy),
-                Effects(Knockback(1f), Points(GunStat.KnockbackImpactRatio, 80, 100)),
+                Effects(Knockback(1f), Points(GunStat.KnockbackImpactRatio, 60, 80)),
                 None(),
                 rare);
 
