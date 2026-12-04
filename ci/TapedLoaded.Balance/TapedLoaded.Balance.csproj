@@ -12,6 +12,9 @@
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
   <ItemGroup>
+    <None Update="focus.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../TapedLoaded.Domain/TapedLoaded.Domain.csproj" />
     <ProjectReference Include="../TapedLoaded.Content/TapedLoaded.Content.csproj" />
   </ItemGroup>

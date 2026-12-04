@@ -102,6 +102,8 @@ namespace TapedLoaded.App.Models
                 case GunStat.WallBounce: return "벽 튕김";
                 case GunStat.OverheatRecover: return "과열 풀리는 열";
                 case GunStat.RicochetDamageBonus: return "튕길수록 피해";
+                case GunStat.SlowedDamageBonus: return "느려진 적 피해";
+                case GunStat.OverheatBlastRatio: return "과열 증기 폭발";
                 default: return stat.ToString();
             }
         }
@@ -231,6 +233,11 @@ namespace TapedLoaded.App.Models
                 (effect, scale) => $"같은 총의 다른 부품 무게 1마다 {DescribeModifier(effect.PerUnit.Scaled(scale))}",
                 (min, max, scale) => DescribeModifierRange(min.PerUnit.Scaled(scale), max.PerUnit.Scaled(scale)));
 
+            // R-58: 이것저것 섞을수록.
+            Register<PerDistinctTagEffect>(
+                (effect, scale) => $"같은 총의 다른 부품에 있는 태그 한 가지마다 {DescribeModifier(effect.For(1, scale))}",
+                (min, max, scale) => DescribeModifierRange(min.For(1, scale), max.For(1, scale)));
+
             Register<LeanBuildEffect>(
                 (effect, scale) => $"같은 총의 다른 부품이 {effect.MaxOtherParts}개 이하일 때 {DescribeModifier(effect.Modifier.Scaled(scale))}",
                 (min, max, scale) => DescribeModifierRange(min.Modifier.Scaled(scale), max.Modifier.Scaled(scale)));
@@ -277,7 +284,8 @@ namespace TapedLoaded.App.Models
                 (effect, scale) =>
                 {
                     SoakTrigger trigger = effect.CreateTrigger(scale);
-                    return $"적중 시 젖음 {TextUtil.Num(trigger.Duration, "0")}초: 젖은 로봇은 전기 피해 {TextUtil.Times(trigger.ShockMultiplier)}";
+                    string where = trigger.Radius > 0f ? $"둘레 {TextUtil.Num(trigger.Radius, "0")}칸 " : string.Empty;
+                    return $"적중 시 {where}젖음 {TextUtil.Num(trigger.Duration, "0")}초: 젖은 로봇은 전기 피해 {TextUtil.Times(trigger.ShockMultiplier)}";
                 });
 
             // R-53: 치명타일 때만 터진다.
@@ -288,6 +296,19 @@ namespace TapedLoaded.App.Models
                     return $"치명타 시 폭발: 탄 피해의 {TextUtil.Percent(trigger.DamageRatio)} (반경 {TextUtil.Num(trigger.Radius, "0")}칸)";
                 },
                 (min, max, scale) => PercentRange(min.CreateTrigger(scale).DamageRatio, max.CreateTrigger(scale).DamageRatio));
+
+            // R-54: 부술 때 터진다(연쇄).
+            Register<OnKillBurstEffect>(
+                (effect, scale) =>
+                {
+                    KillBurstTrigger trigger = effect.CreateTrigger(scale);
+                    return $"부순 로봇이 터짐: 탄 피해의 {TextUtil.Percent(trigger.DamageRatio)} (반경 {TextUtil.Num(trigger.Radius, "0")}칸, 연쇄)";
+                },
+                (min, max, scale) => PercentRange(min.CreateTrigger(scale).DamageRatio, max.CreateTrigger(scale).DamageRatio));
+
+            // R-57: 불 번지기. 불은 붙이지 않는다.
+            Register<OnHitSpreadBurnEffect>(
+                (effect, scale) => $"불타는 로봇을 맞히면 둘레 {TextUtil.Num(effect.CreateTrigger(scale).Radius, "0")}칸에 불이 번짐");
 
             Register<OnHitKnockbackEffect>(
                 (effect, scale) => $"적중 시 밀치기 {TextUtil.Num(effect.CreateTrigger(scale).Distance, "0")}칸",
@@ -367,6 +388,10 @@ namespace TapedLoaded.App.Models
                         return "과열이 열 " + TextUtil.Num(modifier.Value * 100f, "0") + "%까지만 식으면 풀림";
                     case GunStat.RicochetDamageBonus:
                         return "튕기거나 뚫을 때마다 피해 " + percent + " (쌓임)";
+                    case GunStat.SlowedDamageBonus:
+                        return "느려진 로봇에게 피해 " + percent;
+                    case GunStat.OverheatBlastRatio:
+                        return $"과열되는 순간 둘레 {TextUtil.Num(Rules.OverheatBlastRadius, "0")}칸 증기 폭발: 열 용량의 {TextUtil.Num(modifier.Value * 100f, "0")}%";
                 }
             }
 
@@ -485,6 +510,8 @@ namespace TapedLoaded.App.Models
                 case GunStat.BigShotBonus:
                 case GunStat.OverheatRecover:
                 case GunStat.RicochetDamageBonus:
+                case GunStat.SlowedDamageBonus:
+                case GunStat.OverheatBlastRatio:
                     return "%";
                 case GunStat.PatternSpread:
                 case GunStat.Inaccuracy:
@@ -528,6 +555,8 @@ namespace TapedLoaded.App.Models
             RegisterTrigger<KnockbackTrigger>("밀치기");
             RegisterTrigger<SoakTrigger>("젖음");
             RegisterTrigger<CritExplosionTrigger>("치명 폭발");
+            RegisterTrigger<KillBurstTrigger>("처치 폭발");
+            RegisterTrigger<SpreadBurnTrigger>("불 번짐");
         }
 
         public void RegisterTrigger<TTrigger>(string name)
@@ -555,6 +584,12 @@ namespace TapedLoaded.App.Models
             if (stats.Bounce > 0) lines.Add($"튕김 {stats.Bounce}");
             if (stats.WallBounce > 0) lines.Add($"벽 튕김 {stats.WallBounce}");
             if (stats.RicochetDamageBonus > 0f) lines.Add($"튕기거나 뚫을 때마다 피해 +{TextUtil.Percent(stats.RicochetDamageBonus)}");
+            if (stats.SlowedDamageBonus > 0f) lines.Add($"느려진 로봇에게 피해 +{TextUtil.Percent(stats.SlowedDamageBonus)}");
+            if (stats.OverheatBlastRatio > 0f)
+            {
+                lines.Add($"과열 순간 증기 폭발: 둘레 {TextUtil.Num(_parts.Rules.OverheatBlastRadius, "0")}칸에 {TextUtil.Num(stats.OverheatBlastDamage, "0")}" +
+                    (Overheats(build) ? string.Empty : " · 과열 안 돼서 안 터짐"));
+            }
             if (stats.Homing >= 0.5f) lines.Add($"유도 {TextUtil.Num(stats.Homing, "0")}°/초");
 
             if (stats.CritChance > 0f)
@@ -702,6 +737,12 @@ namespace TapedLoaded.App.Models
                     int count = CountOtherTag(gun.Parts, part, perTag.Tag);
                     lines.Add($"{part.DisplayName}: 다른 {UiText.TagName(perTag.Tag)} 부품 {count}개 → {PartTextFormatter.DescribeModifier(perTag.For(count))}");
                 }
+                else if (effects[e] is PerDistinctTagEffect perDistinct)
+                {
+                    int kinds = PerDistinctTagEffect.CountDistinctTags(gun.Parts, PartIndex(gun.Parts, part));
+                    string result = kinds > 0 ? PartTextFormatter.DescribeModifier(perDistinct.For(kinds)) : "아직 없음";
+                    lines.Add($"{part.DisplayName}: 다른 부품의 태그 {kinds}가지 → {result}");
+                }
                 else if (effects[e] is PerWeightStatEffect perWeight)
                 {
                     float weight = OtherWeight(gun.Parts, part);
@@ -709,6 +750,16 @@ namespace TapedLoaded.App.Models
                     lines.Add($"{part.DisplayName}: 다른 부품 무게 {TextUtil.Num(weight, "0.0")} → {result}");
                 }
             }
+        }
+
+        private static int PartIndex(IReadOnlyList<PartInstance> parts, PartInstance part)
+        {
+            for (int i = 0; i < parts.Count; i++)
+            {
+                if (ReferenceEquals(parts[i], part)) return i;
+            }
+
+            return -1;
         }
 
         /// <summary>그 부품을 뺀 나머지 무게의 합(R-52).</summary>
@@ -847,6 +898,17 @@ namespace TapedLoaded.App.Models
             if (b.Pierce != a.Pierce) lines.Add(CountLine("관통", a.Pierce, b.Pierce));
             if (b.Bounce != a.Bounce) lines.Add(CountLine("튕김", a.Bounce, b.Bounce));
             if (b.WallBounce != a.WallBounce) lines.Add(CountLine("벽 튕김", a.WallBounce, b.WallBounce));
+            if (Changed(a.SlowedDamageBonus, b.SlowedDamageBonus, 0.0001f))
+            {
+                lines.Add(Line("느려진 적 피해", "+" + TextUtil.Percent(a.SlowedDamageBonus), "+" + TextUtil.Percent(b.SlowedDamageBonus), Trend(a.SlowedDamageBonus, b.SlowedDamageBonus)));
+            }
+
+            if (Changed(a.OverheatBlastDamage, b.OverheatBlastDamage, 0.5f))
+            {
+                string note = b.OverheatBlastRatio > 0f && !Overheats(after) ? "(과열 안 돼서 0)" : string.Empty;
+                lines.Add(Line("과열 증기 폭발", TextUtil.Num(a.OverheatBlastDamage, "0"), TextUtil.Num(b.OverheatBlastDamage, "0"), Trend(a.OverheatBlastDamage, b.OverheatBlastDamage), note));
+            }
+
             if (Changed(a.RicochetDamageBonus, b.RicochetDamageBonus, 0.0001f))
             {
                 lines.Add(Line("튕길수록 피해", "+" + TextUtil.Percent(a.RicochetDamageBonus), "+" + TextUtil.Percent(b.RicochetDamageBonus), Trend(a.RicochetDamageBonus, b.RicochetDamageBonus)));

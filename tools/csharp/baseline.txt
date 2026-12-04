@@ -22,6 +22,8 @@
 [member?] Scripts/Domain/Effects/OnHitKnockbackEffect.cs: .Expect
 [member?] Scripts/Domain/Effects/OnHitSlowEffect.cs: .Expect
 [member?] Scripts/Domain/Effects/OnHitSoakEffect.cs: .Expect
+[member?] Scripts/Domain/Effects/OnHitSpreadBurnEffect.cs: .Expect
+[member?] Scripts/Domain/Effects/OnKillBurstEffect.cs: .Expect
 [member?] Scripts/Domain/Effects/StatEffect.cs: .Expect
 [member?] Scripts/Domain/Guns/Gun.cs: .NotNull
 [member?] Scripts/Domain/Guns/GunBuild.cs: .PositiveInfinity

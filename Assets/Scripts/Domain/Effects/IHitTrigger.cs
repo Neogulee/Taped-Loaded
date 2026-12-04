@@ -41,6 +41,12 @@ namespace TapedLoaded.Domain.Effects
         /// <summary>적신다(R-51). 이미 젖었으면 더 긴 남은 시간과 더 큰 배율을 남긴다.</summary>
         void ApplyWet(ICombatTarget target, float duration, float shockMultiplier);
 
+        /// <summary>
+        /// 불 번지기(R-57). source가 타고 있으면 반경 안(몸이 걸치면)의 다른 대상에게 같은 초당 피해·남은 시간의 화상을 붙인다(R-21 규칙대로 센 쪽이 남는다).
+        /// 타고 있지 않으면 아무 일도 없다. 번진 수를 돌려준다.
+        /// </summary>
+        int SpreadBurn(ICombatTarget source, float radius, int gunIndex);
+
         void ApplySlow(ICombatTarget target, float slowFactor, float duration);
 
         /// <summary>화상(R-21). 이미 타고 있으면 더 센 쪽의 초당 피해와 더 긴 남은 시간을 남긴다.</summary>
@@ -54,6 +60,34 @@ namespace TapedLoaded.Domain.Effects
         void NotifyExplosion(Vec2 center, float radius, int gunIndex);
 
         void NotifyChainArc(Vec2 from, Vec2 to, int gunIndex);
+    }
+
+    /// <summary>
+    /// 이 총으로 적을 부쉈을 때 일어나는 일(R-54). 빌드에는 적중 효과(<see cref="IHitTrigger"/>)로 함께 들어가고,
+    /// 전투 세계가 적을 부순 총(마지막으로 피해를 준 총)의 효과 가운데 이것을 골라 부른다.
+    /// </summary>
+    public interface IKillTrigger
+    {
+        void OnKill(KillInfo kill, IHitContext context);
+    }
+
+    /// <summary>적 하나가 부서진 사건(R-54). 부순 총은 마지막으로 그 적에게 피해를 준 총이다(탄·폭발·연쇄·화상 모두).</summary>
+    public readonly struct KillInfo
+    {
+        public readonly ICombatTarget Target;
+        public readonly Vec2 Position;
+        public readonly int GunIndex;
+
+        /// <summary>부순 총의 지금 탄 피해(스탯). 처치 효과의 피해 기준이다.</summary>
+        public readonly float GunDamage;
+
+        public KillInfo(ICombatTarget target, Vec2 position, int gunIndex, float gunDamage)
+        {
+            Target = target;
+            Position = position;
+            GunIndex = gunIndex;
+            GunDamage = gunDamage;
+        }
     }
 
     /// <summary>탄 한 발이 적 하나에게 맞은 사건.</summary>

@@ -27,7 +27,8 @@ namespace TapedLoaded.Balance
         /// <summary>짝 배율이 이보다 작으면 시너지 표에서 뺀다(약한 부품끼리 1.0 근처에서 흔들리는 것을 거른다).</summary>
         private const float MinComboForSynergy = 1.05f;
 
-        public static string Build(IReadOnlyList<PartDefinition> parts, GunRules rules, Scenario[] scenarios, int seeds)
+        /// <param name="focusIds">자세히 볼 부품 id. 이 부품들은 짝 전체를 시너지 순서로 따로 적는다(새로 넣은 부품을 볼 때).</param>
+        public static string Build(IReadOnlyList<PartDefinition> parts, GunRules rules, Scenario[] scenarios, int seeds, ICollection<string> focusIds = null)
         {
             int n = parts.Count;
             float[] baseline = Program.Measure(Array.Empty<PartDefinition>(), rules, scenarios, seeds);
@@ -55,7 +56,7 @@ namespace TapedLoaded.Balance
                 rows.Add(new PairRow(parts[a], parts[b], single[a], single[b], combos[k], scenarios));
             }
 
-            return Format(rows, parts, single, scenarios, seeds);
+            return Format(rows, parts, single, scenarios, seeds, focusIds);
         }
 
         private static float[] Ratios(float[] dps, float[] baseline)
@@ -65,7 +66,7 @@ namespace TapedLoaded.Balance
             return ratios;
         }
 
-        private static string Format(List<PairRow> rows, IReadOnlyList<PartDefinition> parts, float[][] single, Scenario[] scenarios, int seeds)
+        private static string Format(List<PairRow> rows, IReadOnlyList<PartDefinition> parts, float[][] single, Scenario[] scenarios, int seeds, ICollection<string> focusIds)
         {
             var sb = new StringBuilder();
             sb.Append($"부품 {parts.Count}종, 짝 {rows.Count}개(같은 부품 둘 포함), 장면 {scenarios.Length}개 × 배치 {seeds}번. ");
@@ -96,6 +97,17 @@ namespace TapedLoaded.Balance
                     .Append(" | ").Append(best.Synergy.ToString("0.00"))
                     .Append(" | ×").Append(self.Combo.ToString("0.00")).Append(" (").Append(self.Synergy.ToString("0.00")).Append(")")
                     .Append(" |\n");
+            }
+
+            if (focusIds != null)
+            {
+                foreach (PartDefinition part in parts)
+                {
+                    if (!focusIds.Contains(part.Id)) continue;
+                    List<PairRow> mine = rows.Where(r => r.Involves(part)).OrderByDescending(r => r.Synergy).ToList();
+                    sb.Append($"\n### 자세히: {part.DisplayName} (짝 {mine.Count}개, 시너지 순 위 10 · 아래 3)\n\n");
+                    AppendTable(sb, mine.Take(10).Concat(mine.Skip(Math.Max(10, mine.Count - 3))));
+                }
             }
 
             return sb.ToString();

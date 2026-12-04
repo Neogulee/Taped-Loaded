@@ -108,6 +108,14 @@ namespace TapedLoaded.Domain.Combat
 
         public bool IsWet => WetTimer > 0f;
 
+        /// <summary>
+        /// 마지막으로 이 적에게 피해를 준 총(R-54). 탄·폭발·연쇄·화상 모두 센다. 부서지면 이 총의 처치 효과가 일어난다. 없으면 -1.
+        /// </summary>
+        public int LastHitGun { get; internal set; }
+
+        /// <summary>지금 붙은 화상을 붙인 총(R-54). 화상으로 부서지면 이 총이 부순 것이다.</summary>
+        internal int BurnGunIndex;
+
         /// <summary>아직 움직이지 않은 밀림 거리(R-22).</summary>
         public Vec2 KnockbackRemaining { get; internal set; }
 
@@ -156,6 +164,8 @@ namespace TapedLoaded.Domain.Combat
             BurnTimer = 0f;
             WetTimer = 0f;
             WetShockMultiplier = 1f;
+            LastHitGun = -1;
+            BurnGunIndex = -1;
             KnockbackRemaining = Vec2.Zero;
             Phase = 0;
             PhaseTimer = 0f;

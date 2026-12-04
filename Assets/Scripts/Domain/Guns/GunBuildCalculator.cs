@@ -100,6 +100,8 @@ namespace TapedLoaded.Domain.Guns
                 }
             }
 
+            public int CountOtherDistinctTags() => PerDistinctTagEffect.CountDistinctTags(_parts, Applying);
+
             public int CountOtherTag(PartTag tag)
             {
                 int count = 0;

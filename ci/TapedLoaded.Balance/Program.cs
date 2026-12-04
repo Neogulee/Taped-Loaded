@@ -47,7 +47,12 @@ namespace TapedLoaded.Balance
 
             if (args.Length > 0 && args[0] == "--pairs")
             {
-                string report = PairReport.Build(parts.All, rules, scenarios, PairSeeds);
+                // 자세히 볼 부품: focus.txt에 id를 한 줄에 하나씩(# 뒤는 주석). 새로 넣은 부품을 볼 때 고친다.
+                string focusPath = Path.Combine(AppContext.BaseDirectory, "focus.txt");
+                var focus = new HashSet<string>(File.Exists(focusPath)
+                    ? File.ReadAllLines(focusPath).Select(l => l.Split('#')[0].Trim()).Where(l => l.Length > 0)
+                    : Enumerable.Empty<string>());
+                string report = PairReport.Build(parts.All, rules, scenarios, PairSeeds, focus);
                 Console.Write(report);
                 if (args.Length > 1) File.WriteAllText(args[1], report, new UTF8Encoding(false));
                 return 0;
@@ -94,15 +99,60 @@ namespace TapedLoaded.Balance
             var setup = new CombatSetup(loadout, SpawnTable.None, StageGoal.Survive(999f), 0,
                 new CombatRules { SeparationStrength = 0f }, rules);
             var world = new CombatWorld(setup, new SplitMix64Random((ulong)(1000 + seed)));
-            var dummy = new EnemyDefinition("dummy", "dummy", "#FFFFFF", 1000000f, ReturnSpeed, EnemyRadius, 0f, 0, new HoldPostBehavior());
+            var dummy = new EnemyDefinition("dummy", "dummy", "#FFFFFF", scenario.Health, ReturnSpeed, EnemyRadius, 0f, 0, new HoldPostBehavior());
 
             var layout = new SplitMix64Random((ulong)(seed * 7919));
-            foreach (Vec2 position in scenario.Place(layout)) world.SpawnEnemy(dummy, world.Player.Position + position);
+            var posts = new List<Post>();
+            foreach (Vec2 position in scenario.Place(layout))
+            {
+                Vec2 at = world.Player.Position + position;
+                posts.Add(new Post(at, world.SpawnEnemy(dummy, at)));
+            }
 
             int steps = (int)Math.Round(Seconds / Step);
             var still = new CombatInput(Vec2.Zero);
-            for (int i = 0; i < steps; i++) world.Step(Step, still);
+            for (int i = 0; i < steps; i++)
+            {
+                world.Step(Step, still);
+                if (scenario.Respawns) Respawn(world, dummy, posts);
+            }
+
             return world.DamageDealt / Seconds;
+        }
+
+        /// <summary>부서진 자리마다 잠시 뒤 새 적을 낸다. 적은 풀에서 다시 쓰이므로 번호(Id)로 같은 적인지 본다.</summary>
+        private static void Respawn(CombatWorld world, EnemyDefinition dummy, List<Post> posts)
+        {
+            for (int p = 0; p < posts.Count; p++)
+            {
+                Post post = posts[p];
+                bool gone = !post.Enemy.IsAlive || post.Enemy.Id != post.EnemyId;
+                if (!gone) continue;
+
+                post.Wait += Step;
+                if (post.Wait < Scenario.RespawnSeconds) continue;
+                post.Wait = 0f;
+                post.Enemy = world.SpawnEnemy(dummy, post.Position);
+                post.EnemyId = post.Enemy.Id;
+            }
+        }
+
+        private sealed class Post
+        {
+            public Post(Vec2 position, Enemy enemy)
+            {
+                Position = position;
+                Enemy = enemy;
+                EnemyId = enemy.Id;
+            }
+
+            public Vec2 Position { get; }
+
+            public Enemy Enemy { get; set; }
+
+            public int EnemyId { get; set; }
+
+            public float Wait { get; set; }
         }
 
         /// <summary>피해 0, 사거리 0.1인 빈 총. 자리만 채운다.</summary>

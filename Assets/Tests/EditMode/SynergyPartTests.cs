@@ -12,7 +12,8 @@ using TapedLoaded.Domain.Stats;
 namespace TapedLoaded.Tests
 {
     /// <summary>
-    /// 다른 부품·다른 총과 엮여야 값이 나는 효과: R-50 튕길수록 세지는 탄, R-51 젖음, R-52 무게를 힘으로, R-53 치명타 폭발.
+    /// 다른 부품·다른 총과 엮여야 값이 나는 효과: R-50 튕길수록 세지는 탄, R-51 젖음, R-52 무게를 힘으로, R-53 치명타 폭발,
+    /// R-54 처치 폭발(연쇄), R-55 과열 증기 폭발, R-56 느려진 적에게 더 아프게, R-57 불 번지기, R-58 태그 가짓수.
     /// </summary>
     public sealed class SynergyPartTests
     {
@@ -64,7 +65,7 @@ namespace TapedLoaded.Tests
         public void Soak_WetsTheHitEnemy_ForItsDuration()
         {
             Loadout loadout = TestData.Loadout(_rules, TestData.Gun(damage: 1f, fireRate: 0.1f));
-            loadout[0].Attach(TestData.Instance(TestData.Part("spray", benefits: new IPartEffect[] { new OnHitSoakEffect(3f, 2f) })));
+            loadout[0].Attach(TestData.Instance(TestData.Part("spray", benefits: new IPartEffect[] { new OnHitSoakEffect(3f, 2f, 0f) })));
             var world = new CombatWorld(TestData.Setup(loadout), new SplitMix64Random(5));
             Enemy target = world.SpawnEnemy(TestData.Enemy(health: 100f), new Vec2(5f, 0f));
 
@@ -75,6 +76,23 @@ namespace TapedLoaded.Tests
             TestData.StepFor(world, 3.1f);
             Assert.IsFalse(target.IsWet, "3초가 지나면 마른다");
             Assert.AreEqual(1f, target.WetShockMultiplier, 1e-4f);
+        }
+
+        [Test]
+        public void Soak_AlsoWetsNeighboursWithinItsRadius()
+        {
+            Loadout loadout = TestData.Loadout(_rules, TestData.Gun(damage: 1f, fireRate: 0.1f));
+            loadout[0].Attach(TestData.Instance(TestData.Part("spray", benefits: new IPartEffect[] { new OnHitSoakEffect(3f, 2f, 2f) })));
+            var world = new CombatWorld(TestData.Setup(loadout), new SplitMix64Random(5));
+            Enemy target = world.SpawnEnemy(TestData.Enemy(health: 100f), new Vec2(5f, 0f));
+            Enemy near = world.SpawnEnemy(TestData.Enemy(health: 100f), new Vec2(6.5f, 0f));
+            Enemy far = world.SpawnEnemy(TestData.Enemy(health: 100f), new Vec2(9f, 0f));
+
+            Assert.IsTrue(TestData.StepUntil(world, () => target.Health < 100f));
+            Assert.IsTrue(target.IsWet);
+            Assert.IsTrue(near.IsWet, "둘레 2칸 안");
+            Assert.IsFalse(far.IsWet, "둘레 밖");
+            Assert.AreEqual(100f, near.Health, 1e-3f, "적시기만 하고 피해는 없다");
         }
 
         [Test]
@@ -149,6 +167,125 @@ namespace TapedLoaded.Tests
             Assert.AreEqual(100f, normal[1].Health, 1e-3f);
         }
 
+        // ───────── R-54: 부순 적이 터지고, 터져서 부서진 적도 터진다 ─────────
+
+        [Test]
+        public void KillBurst_ChainsThroughWeakNeighbours_ButStopsAtTheEdgeOfItsRadius()
+        {
+            Loadout loadout = TestData.Loadout(_rules, TestData.Gun(damage: 10f, fireRate: 0.1f));
+            loadout[0].Attach(TestData.Instance(TestData.Part("popcorn", benefits: new IPartEffect[] { new OnKillBurstEffect(1f, 1f) })));
+            var world = new CombatWorld(TestData.Setup(loadout), new SplitMix64Random(9));
+            Enemy a = world.SpawnEnemy(TestData.Enemy(health: 5f), new Vec2(5f, 0f));
+            Enemy b = world.SpawnEnemy(TestData.Enemy(health: 8f), new Vec2(6f, 0f));
+            Enemy c = world.SpawnEnemy(TestData.Enemy(health: 8f), new Vec2(7f, 0f));
+            Enemy d = world.SpawnEnemy(TestData.Enemy(health: 100f), new Vec2(9f, 0f));
+
+            Assert.IsTrue(TestData.StepUntil(world, () => world.Kills > 0));
+
+            Assert.AreEqual(3, world.Kills, "탄이 a를 부수고, a가 터져 b를, b가 터져 c를 부순다(같은 스텝)");
+            Assert.AreEqual(100f, d.Health, 1e-3f, "c의 반경 1칸 밖");
+        }
+
+        [Test]
+        public void KillBurst_OnlyFiresForTheGunThatLandedTheLastDamage()
+        {
+            // 화상으로 부서져도 불을 붙인 총이 부순 것이다. 처치 효과가 없는 총이 부순 적은 터지지 않는다.
+            Loadout loadout = TestData.Loadout(_rules, TestData.Gun(damage: 1f, fireRate: 0.1f));
+            loadout[0].Attach(TestData.Instance(TestData.Part("popcorn", benefits: new IPartEffect[]
+            {
+                new OnKillBurstEffect(10f, 1f),
+                new OnHitBurnEffect(3f, 3f),
+            })));
+            var world = new CombatWorld(TestData.Setup(loadout), new SplitMix64Random(10));
+            Enemy target = world.SpawnEnemy(TestData.Enemy(health: 3f), new Vec2(5f, 0f));
+            Enemy neighbour = world.SpawnEnemy(TestData.Enemy(health: 5f), new Vec2(6f, 0f));
+
+            Assert.IsTrue(TestData.StepUntil(world, () => !target.IsAlive, 240));
+            Assert.AreEqual(0, target.LastHitGun);
+            Assert.IsFalse(neighbour.IsAlive, "불에 타서 부서진 적도 터진다(탄 피해 1 × 10)");
+        }
+
+        // ───────── R-55: 과열되는 순간 증기 폭발 ─────────
+
+        [Test]
+        public void SteamBlast_HitsEnemiesAroundThePlayer_WhenTheGunOverheats()
+        {
+            Loadout loadout = TestData.Loadout(_rules, TestData.Gun(damage: 1f, fireRate: 10f, heatPerShot: 60f, heatCapacity: 100f, cooling: 10f));
+            loadout[0].Attach(TestData.Instance(StatPart("valve", GunStat.OverheatBlastRatio, 0.5f)));
+            var world = new CombatWorld(TestData.Setup(loadout), new SplitMix64Random(11));
+            Enemy near = world.SpawnEnemy(TestData.Enemy(health: 1000f), new Vec2(2f, 0f));
+            Enemy far = world.SpawnEnemy(TestData.Enemy(health: 1000f), new Vec2(0f, -6f));
+
+            bool blasted = false;
+            for (int i = 0; i < 60; i++)
+            {
+                world.Step(TestData.Step, new CombatInput(Vec2.Zero));
+                blasted |= HasEvent(world, CombatEventType.SteamBlast);
+            }
+
+            Assert.IsTrue(blasted);
+            Assert.AreEqual(1000f - 2f - 50f, near.Health, 1e-3f, "탄 두 발 + 증기 50(열 용량 100의 50%)");
+            Assert.AreEqual(1000f, far.Health, 1e-3f, "둘레 3칸 밖");
+        }
+
+        // ───────── R-56: 느려진 적에게 더 아프게 ─────────
+
+        [Test]
+        public void SlowedBonus_AddsDamage_OnlyWhileTheEnemyIsSlowed()
+        {
+            Loadout loadout = TestData.Loadout(_rules, TestData.Gun(damage: 10f, fireRate: 0.1f, pierce: 1f));
+            loadout[0].Attach(TestData.Instance(StatPart("pick", GunStat.SlowedDamageBonus, 0.5f)));
+            var world = new CombatWorld(TestData.Setup(loadout), new SplitMix64Random(12));
+            Enemy slowed = world.SpawnEnemy(TestData.Enemy(health: 100f, radius: 1f), new Vec2(4f, 0f));
+            Enemy normal = world.SpawnEnemy(TestData.Enemy(health: 100f, radius: 1f), new Vec2(6.5f, 0f));
+            ((IHitContext)world).ApplySlow(slowed, 0.5f, 10f);
+
+            TestData.StepFor(world, 1f);
+
+            Assert.AreEqual(85f, slowed.Health, 1e-3f, "느려진 적은 10 × 1.5");
+            Assert.AreEqual(90f, normal.Health, 1e-3f);
+        }
+
+        // ───────── R-57: 불 번지기 ─────────
+
+        [Test]
+        public void SpreadBurn_CopiesTheTargetsBurnToNeighbours()
+        {
+            Loadout loadout = TestData.Loadout(_rules, TestData.Gun(damage: 1f, fireRate: 0.1f));
+            loadout[0].Attach(TestData.Instance(TestData.Part("bellows", benefits: new IPartEffect[] { new OnHitSpreadBurnEffect(2f) })));
+            var world = new CombatWorld(TestData.Setup(loadout), new SplitMix64Random(13));
+            Enemy target = world.SpawnEnemy(TestData.Enemy(health: 1000f), new Vec2(5f, 0f));
+            Enemy near = world.SpawnEnemy(TestData.Enemy(health: 1000f), new Vec2(6.5f, 0f));
+            Enemy far = world.SpawnEnemy(TestData.Enemy(health: 1000f), new Vec2(9f, 0f));
+            ((IHitContext)world).ApplyBurn(target, 7f, 4f, 1);
+
+            Assert.IsTrue(TestData.StepUntil(world, () => world.Projectiles.Count == 0 && target.Health < 1000f - 1.5f, 60));
+
+            Assert.IsTrue(near.IsBurning, "둘레 2칸 안으로 번진다");
+            Assert.AreEqual(7f, near.BurnDamagePerSecond, 1e-4f, "같은 초당 피해");
+            Assert.IsFalse(far.IsBurning);
+            Assert.AreEqual(0, near.BurnGunIndex, "번진 불은 번지게 한 총이 붙인 것");
+        }
+
+        // ───────── R-58: 태그 가짓수 ─────────
+
+        [Test]
+        public void PerDistinctTag_CountsEachOtherTagOnce()
+        {
+            var gun = new Gun(TestData.Gun(fireRate: 1f, weightCapacity: 20f), _rules);
+            gun.Attach(TestData.Instance(TestData.Part("socks", tags: new[] { PartTag.Reliability },
+                benefits: new IPartEffect[] { new PerDistinctTagEffect(StatModifier.Flat(GunStat.FireRate, 0.1f)) }), 1));
+            Assert.AreEqual(1f, gun.Build.Stats.FireRate, 1e-4f, "자기 태그는 세지 않는다");
+
+            gun.Attach(TestData.Instance(TestData.Part("fork", tags: new[] { PartTag.Split }), 2));
+            gun.Attach(TestData.Instance(TestData.Part("pipe", tags: new[] { PartTag.Split }), 3));
+            Assert.AreEqual(1.1f, gun.Build.Stats.FireRate, 1e-4f, "분열이 둘이어도 한 가지");
+
+            gun.Attach(TestData.Instance(TestData.Part("butane", tags: new[] { PartTag.Explosive, PartTag.Fire }), 4));
+            gun.Attach(TestData.Instance(TestData.Part("grip", tags: new[] { PartTag.Reliability }), 5));
+            Assert.AreEqual(1.4f, gun.Build.Stats.FireRate, 1e-4f, "분열·폭발·화염·안정 네 가지(다른 부품의 안정은 센다)");
+        }
+
         // ───────── 문구 ─────────
 
         [Test]
@@ -157,17 +294,24 @@ namespace TapedLoaded.Tests
             var formatter = new PartTextFormatter();
             Assert.AreEqual("튕기거나 뚫을 때마다 피해 +30% (쌓임)",
                 formatter.Describe(new StatEffect(StatModifier.Flat(GunStat.RicochetDamageBonus, 0.3f)), 1f));
-            Assert.AreEqual("적중 시 젖음 3초: 젖은 로봇은 전기 피해 ×2", formatter.Describe(new OnHitSoakEffect(3f, 2f), 1f));
+            Assert.AreEqual("적중 시 둘레 2칸 젖음 3초: 젖은 로봇은 전기 피해 ×2", formatter.Describe(new OnHitSoakEffect(3f, 2f, 2f), 1f));
             Assert.AreEqual("같은 총의 다른 부품 무게 1마다 피해 +2",
                 formatter.Describe(new PerWeightStatEffect(StatModifier.Flat(GunStat.Damage, 2f)), 1f));
             Assert.AreEqual("치명타 시 폭발: 탄 피해의 100% (반경 1칸)", formatter.Describe(new OnCritExplosionEffect(1f, 1f), 1f));
+            Assert.AreEqual("부순 로봇이 터짐: 탄 피해의 70% (반경 1칸, 연쇄)", formatter.Describe(new OnKillBurstEffect(0.7f, 1f), 1f));
+            Assert.AreEqual("과열되는 순간 둘레 3칸 증기 폭발: 열 용량의 90%",
+                formatter.Describe(new StatEffect(StatModifier.Flat(GunStat.OverheatBlastRatio, 0.9f)), 1f));
+            Assert.AreEqual("느려진 로봇에게 피해 +60%", formatter.Describe(new StatEffect(StatModifier.Flat(GunStat.SlowedDamageBonus, 0.6f)), 1f));
+            Assert.AreEqual("불타는 로봇을 맞히면 둘레 2칸에 불이 번짐", formatter.Describe(new OnHitSpreadBurnEffect(2f), 1f));
+            Assert.AreEqual("같은 총의 다른 부품에 있는 태그 한 가지마다 공속 +1",
+                formatter.Describe(new PerDistinctTagEffect(StatModifier.Flat(GunStat.FireRate, 0.1f)), 1f));
 
             var guns = new GunTextFormatter(formatter);
             var gun = new Gun(TestData.Gun(damage: 10f, weightCapacity: 20f), _rules);
             gun.Attach(TestData.Instance(TestData.Part("역기", weight: 3f,
                 benefits: new IPartEffect[] { new PerWeightStatEffect(StatModifier.Flat(GunStat.Damage, 2f)) }), 1));
             gun.Attach(TestData.Instance(TestData.Part("너트", weight: 2.3f), 2));
-            gun.Attach(TestData.Instance(TestData.Part("분무기", benefits: new IPartEffect[] { new OnHitSoakEffect(3f, 2f) }), 3));
+            gun.Attach(TestData.Instance(TestData.Part("분무기", benefits: new IPartEffect[] { new OnHitSoakEffect(3f, 2f, 0f) }), 3));
             GunCardViewModel card = guns.CreateCard(gun, 0, new Domain.Economy.EconomyRules());
             CollectionAssert.Contains(card.SpecialLines, "역기: 다른 부품 무게 2.3 → 피해 +4");
             CollectionAssert.Contains(card.SpecialLines, "적중 효과: 젖음");

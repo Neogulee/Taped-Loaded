@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using TapedLoaded.Domain.Effects;
 using TapedLoaded.Domain.Stats;
 
@@ -19,6 +20,9 @@ namespace TapedLoaded.Domain.Parts
 
         /// <summary>이 총에 붙은 다른 부품 무게의 합(R-52).</summary>
         float OtherPartWeight { get; }
+
+        /// <summary>이 총에 붙은 다른 부품들이 가진 서로 다른 태그의 수(R-58). 같은 태그는 몇 번 나와도 하나로 센다.</summary>
+        int CountOtherDistinctTags();
 
         /// <summary>
         /// R-39: 이 총의 공격 방식을 차지한다. 아직 방식이 없으면 정하고 true, 먼저 붙인 방식 부품이 이미 정했으면 false.
@@ -142,6 +146,63 @@ namespace TapedLoaded.Domain.Parts
             }
 
             return new PerWeightStatEffect(PerUnit.LerpTo(end.PerUnit, t));
+        }
+    }
+
+    /// <summary>
+    /// 이 총에 붙은 다른 부품들의 서로 다른 태그 하나마다 스탯을 바꾼다(R-58). 자기 태그는 세지 않는다.
+    /// 예) 짝짝이 양말: 다른 부품의 서로 다른 태그 하나마다 공속 +1. 멀티탭(같은 태그를 모을수록)의 반대로, 이것저것 섞을수록 세다.
+    /// 부품을 모르는 통로에 적용하면 아무것도 하지 않는다.
+    /// </summary>
+    public sealed class PerDistinctTagEffect : IRollableEffect
+    {
+        public PerDistinctTagEffect(StatModifier perTag)
+        {
+            PerTag = perTag;
+        }
+
+        /// <summary>태그 하나당 수정치.</summary>
+        public StatModifier PerTag { get; }
+
+        /// <summary>서로 다른 태그가 n개일 때의 수정치.</summary>
+        public StatModifier For(int distinctTags, float scale = 1f) => PerTag.Scaled(scale * distinctTags);
+
+        public void ApplyTo(IBuildSink sink, float scale)
+        {
+            int count = sink is IPartBuildSink parts ? parts.CountOtherDistinctTags() : 0;
+            if (count > 0) sink.AddModifier(For(count, scale));
+        }
+
+        /// <summary>self를 뺀 나머지 부품들의 서로 다른 태그 수. 빌드 계산과 화면이 같이 쓴다.</summary>
+        public static int CountDistinctTags(IReadOnlyList<PartInstance> parts, int skipIndex)
+        {
+            int mask = 0;
+            for (int i = 0; i < parts.Count; i++)
+            {
+                if (i == skipIndex) continue;
+                IReadOnlyList<PartTag> tags = parts[i].Definition.Tags;
+                for (int t = 0; t < tags.Count; t++) mask |= 1 << (int)tags[t];
+            }
+
+            int count = 0;
+            while (mask != 0)
+            {
+                mask &= mask - 1;
+                count++;
+            }
+
+            return count;
+        }
+
+        public IPartEffect Lerp(IPartEffect other, float t)
+        {
+            PerDistinctTagEffect end = EffectRange.Expect<PerDistinctTagEffect>(other);
+            if (!PerTag.SameTarget(end.PerTag))
+            {
+                throw new ArgumentException($"스탯이 다르면 범위를 만들 수 없습니다: {PerTag}, {end.PerTag}", nameof(other));
+            }
+
+            return new PerDistinctTagEffect(PerTag.LerpTo(end.PerTag, t));
         }
     }
 }

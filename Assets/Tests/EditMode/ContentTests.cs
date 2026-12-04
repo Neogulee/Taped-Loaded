@@ -226,6 +226,14 @@ namespace TapedLoaded.Tests
                             case OnHitSoakEffect soak:
                                 AssertWhole(part.Id, soak.Duration, "젖음 시간");
                                 AssertWhole(part.Id, soak.ShockMultiplier, "젖음 전기 배율");
+                                AssertWhole(part.Id, soak.Radius, "젖음 반경");
+                                break;
+                            case OnKillBurstEffect killBurst:
+                                AssertWhole(part.Id, killBurst.DamageRatio * 100f, "처치 폭발 비율");
+                                AssertWhole(part.Id, killBurst.Radius, "처치 폭발 반경");
+                                break;
+                            case OnHitSpreadBurnEffect spread:
+                                AssertWhole(part.Id, spread.Radius, "불 번짐 반경");
                                 break;
                             case OnCritExplosionEffect critBlast:
                                 AssertWhole(part.Id, critBlast.DamageRatio * 100f, "치명 폭발 비율");
@@ -276,6 +284,9 @@ namespace TapedLoaded.Tests
                     break;
                 case PerWeightStatEffect perWeight:
                     yield return perWeight.PerUnit;
+                    break;
+                case PerDistinctTagEffect perDistinct:
+                    yield return perDistinct.PerTag;
                     break;
                 case FireModeEffect mode:
                     for (int i = 0; i < mode.ShownOnCard; i++) yield return mode.Modifiers[i];

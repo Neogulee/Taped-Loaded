@@ -38,6 +38,8 @@ namespace TapedLoaded.Domain.Combat
         private readonly List<EnemyShot> _enemyShots = new List<EnemyShot>(128);
         private readonly Stack<EnemyShot> _enemyShotPool = new Stack<EnemyShot>(128);
         private readonly List<PendingSpawn> _pendingSpawns = new List<PendingSpawn>(16);
+        private readonly List<KillInfo> _pendingKills = new List<KillInfo>(32);
+        private readonly List<IKillTrigger> _killTriggerBuffer = new List<IKillTrigger>(4);
         private readonly List<FloorHazard> _hazards = new List<FloorHazard>(64);
         private readonly Stack<FloorHazard> _hazardPool = new Stack<FloorHazard>(64);
         private readonly List<Pickup> _pickups = new List<Pickup>(256);
@@ -179,8 +181,11 @@ namespace TapedLoaded.Domain.Combat
             SpawnElites();
             RebuildGrid();
             UpdateGuns(deltaTime);
+            ResolveKills();
             UpdateProjectiles(deltaTime);
+            ResolveKills();
             UpdateEnemies(deltaTime);
+            ResolveKills();
             UpdateEnemyShots(deltaTime);
             UpdateHazards(deltaTime);
             UpdatePickups(deltaTime);
@@ -304,9 +309,36 @@ namespace TapedLoaded.Domain.Combat
                 _events.Add(CombatEvent.At(CombatEventType.GunFired, origin, stats.Damage * boost.DamageMultiplier * stats.ProjectileCount, g));
 
                 FireResult result = mount.RegisterShot(_gunRules, _random);
-                if (result.Overheated) _events.Add(CombatEvent.At(CombatEventType.GunOverheated, origin, 0f, g));
+                if (result.Overheated)
+                {
+                    _events.Add(CombatEvent.At(CombatEventType.GunOverheated, origin, 0f, g));
+                    if (stats.OverheatBlastRatio > 0f) SteamBlast(g, stats.OverheatBlastDamage);
+                }
+
                 if (result.Jammed) _events.Add(CombatEvent.At(CombatEventType.GunJammed, origin, 0f, g));
             }
+        }
+
+        /// <summary>
+        /// R-55: 과열되는 순간 플레이어 둘레에 증기가 터진다. 반경 안(몸이 걸치면)의 적이 피해를 받는다.
+        /// 이 피해는 적중 효과를 일으키지 않고(R-08), 이 총이 준 피해로 친다(처치 효과 R-54).
+        /// </summary>
+        private void SteamBlast(int gunIndex, float damage)
+        {
+            float radius = _gunRules.OverheatBlastRadius;
+            if (damage <= 0f || radius <= 0f) return;
+
+            _blastBuffer.Clear();
+            _grid.Query(Player.Position, radius, _blastBuffer);
+            for (int i = 0; i < _blastBuffer.Count; i++)
+            {
+                Enemy enemy = _blastBuffer[i];
+                if (!enemy.IsAlive) continue;
+                enemy.LastHitGun = gunIndex;
+                ApplyDamage(enemy, damage);
+            }
+
+            _events.Add(new CombatEvent(CombatEventType.SteamBlast, Player.Position, Player.Position, radius, gunIndex));
         }
 
         private Enemy FindNearestEnemy(Vec2 origin, float range)
@@ -479,11 +511,17 @@ namespace TapedLoaded.Domain.Combat
         private void Hit(Projectile projectile, Enemy enemy)
         {
             float damage = projectile.Damage;
+
+            // R-56: 느려진 적은 더 아프다. 둔화는 어느 총이 걸었든 상관없다. 적중 효과도 이 피해를 기준으로 한다.
+            float slowedBonus = _guns[projectile.GunIndex].Build.Stats.SlowedDamageBonus;
+            if (slowedBonus > 0f && enemy.SlowTimer > 0f) damage *= 1f + slowedBonus;
+
             Vec2 hitPosition = enemy.Position;
             EnemyShield shield = enemy.Definition.Shield;
             bool blocked = shield != null && shield.Covers(enemy.Heading, projectile.Direction);
             float dealt = blocked ? damage * shield.DamageTaken : damage;
             projectile.RememberHit(enemy.Id);
+            enemy.LastHitGun = projectile.GunIndex;
             ApplyDamage(enemy, dealt);
             _events.Add(CombatEvent.At(CombatEventType.Hit, hitPosition, dealt, projectile.GunIndex));
             if (blocked) _events.Add(CombatEvent.At(CombatEventType.ShieldBlocked, hitPosition, dealt, projectile.GunIndex));
@@ -567,6 +605,45 @@ namespace TapedLoaded.Domain.Combat
             _events.Add(CombatEvent.At(CombatEventType.EnemyKilled, enemy.Position, enemy.JunkValue));
             DropPickup(enemy.Position, enemy.JunkValue);
             QueueSplit(enemy);
+            QueueKillTriggers(enemy);
+        }
+
+        /// <summary>
+        /// R-54: 부순 총(마지막으로 피해를 준 총)에 처치 효과가 있으면 미뤄 둔다. 처치 효과가 또 적을 부술 수 있어서
+        /// 검색 버퍼를 쓰는 중에 다시 들어가지 않게 <see cref="ResolveKills"/>에서 차례로 처리한다.
+        /// </summary>
+        private void QueueKillTriggers(Enemy enemy)
+        {
+            int gun = enemy.LastHitGun;
+            if (gun < 0 || gun >= _guns.Length) return;
+            IReadOnlyList<IHitTrigger> triggers = _guns[gun].Build.HitTriggers;
+            for (int i = 0; i < triggers.Count; i++)
+            {
+                if (triggers[i] is IKillTrigger)
+                {
+                    _pendingKills.Add(new KillInfo(enemy, enemy.Position, gun, _guns[gun].Build.Stats.Damage));
+                    return;
+                }
+            }
+        }
+
+        /// <summary>미뤄 둔 처치 효과를 처리한다. 처리하다 부서진 적의 처치 효과도 목록 끝에 붙어 이어서 처리된다(연쇄).</summary>
+        private void ResolveKills()
+        {
+            for (int k = 0; k < _pendingKills.Count; k++)
+            {
+                KillInfo kill = _pendingKills[k];
+                _killTriggerBuffer.Clear();
+                IReadOnlyList<IHitTrigger> triggers = _guns[kill.GunIndex].Build.HitTriggers;
+                for (int i = 0; i < triggers.Count; i++)
+                {
+                    if (triggers[i] is IKillTrigger killTrigger) _killTriggerBuffer.Add(killTrigger);
+                }
+
+                for (int i = 0; i < _killTriggerBuffer.Count; i++) _killTriggerBuffer[i].OnKill(kill, this);
+            }
+
+            _pendingKills.Clear();
         }
 
         /// <summary>
@@ -710,6 +787,7 @@ namespace TapedLoaded.Domain.Combat
         /// <summary>R-21: 화상 피해를 준다. 화상 피해는 다른 적중 효과를 일으키지 않는다(R-08). 이번 스텝에 타 죽었으면 true.</summary>
         private bool TickBurn(Enemy enemy, float deltaTime)
         {
+            if (enemy.BurnGunIndex >= 0) enemy.LastHitGun = enemy.BurnGunIndex;
             float damage = enemy.BurnDamagePerSecond * MathUtil.Min(deltaTime, enemy.BurnTimer);
             enemy.BurnTimer -= deltaTime;
             if (enemy.BurnTimer <= 0f)
@@ -902,13 +980,16 @@ namespace TapedLoaded.Domain.Combat
 
         void IHitContext.DealTriggerDamage(ICombatTarget target, float amount, int gunIndex)
         {
-            if (target is Enemy enemy) ApplyDamage(enemy, amount);
+            if (!(target is Enemy enemy)) return;
+            if (gunIndex >= 0 && enemy.IsAlive) enemy.LastHitGun = gunIndex;
+            ApplyDamage(enemy, amount);
         }
 
         void IHitContext.DealShockDamage(ICombatTarget target, float amount, int gunIndex)
         {
             if (!(target is Enemy enemy)) return;
             float multiplier = enemy.IsWet ? MathUtil.Max(1f, enemy.WetShockMultiplier) : 1f;
+            if (gunIndex >= 0 && enemy.IsAlive) enemy.LastHitGun = gunIndex;
             ApplyDamage(enemy, amount * multiplier);
             if (multiplier > 1f) _events.Add(CombatEvent.At(CombatEventType.WetShock, enemy.Position, amount * multiplier, gunIndex));
         }
@@ -930,8 +1011,31 @@ namespace TapedLoaded.Domain.Combat
         void IHitContext.ApplyBurn(ICombatTarget target, float damagePerSecond, float duration, int gunIndex)
         {
             if (!(target is Enemy enemy) || !enemy.IsAlive || damagePerSecond <= 0f || duration <= 0f) return;
+            if (damagePerSecond >= enemy.BurnDamagePerSecond || enemy.BurnGunIndex < 0) enemy.BurnGunIndex = gunIndex;
             enemy.BurnDamagePerSecond = MathUtil.Max(enemy.BurnDamagePerSecond, damagePerSecond);
             enemy.BurnTimer = MathUtil.Max(enemy.BurnTimer, duration);
+        }
+
+        int IHitContext.SpreadBurn(ICombatTarget source, float radius, int gunIndex)
+        {
+            if (!(source is Enemy burning) || !burning.IsBurning || radius <= 0f) return 0;
+
+            float damagePerSecond = burning.BurnDamagePerSecond;
+            float duration = burning.BurnTimer;
+            int spread = 0;
+            _triggerBuffer.Clear();
+            _grid.Query(burning.Position, radius, _triggerBuffer);
+            for (int i = 0; i < _triggerBuffer.Count; i++)
+            {
+                Enemy other = _triggerBuffer[i];
+                if (other == burning || !other.IsAlive) continue;
+                if (other.IsBurning && other.BurnDamagePerSecond >= damagePerSecond && other.BurnTimer >= duration) continue;
+                ((IHitContext)this).ApplyBurn(other, damagePerSecond, duration, gunIndex);
+                spread++;
+            }
+
+            if (spread > 0) _events.Add(CombatEvent.At(CombatEventType.BurnSpread, burning.Position, radius, gunIndex));
+            return spread;
         }
 
         void IHitContext.ApplyKnockback(ICombatTarget target, Vec2 direction, float distance, int gunIndex)

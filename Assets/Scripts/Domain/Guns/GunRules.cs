@@ -17,6 +17,9 @@ namespace TapedLoaded.Domain.Guns
         /// <summary>큰 탄 간격(R-31). 4면 4발째, 8발째…가 큰 탄이다.</summary>
         public int BigShotInterval { get; set; } = 4;
 
+        /// <summary>과열되는 순간 터지는 증기 폭발(R-55)의 반경. 플레이어 둘레다.</summary>
+        public float OverheatBlastRadius { get; set; } = 3f;
+
         /// <summary>강해진 탄(과열 뒤 탄, 큰 탄)의 크기 배율.</summary>
         public float EmpoweredShotRadiusMultiplier { get; set; } = 1.5f;
 

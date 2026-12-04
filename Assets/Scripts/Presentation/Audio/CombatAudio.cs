@@ -101,6 +101,14 @@ namespace TapedLoaded.Presentation.Audio
                 case CombatEventType.ChainArc:
                     PlayAt(Sfx.Zap, e.Position);
                     break;
+                case CombatEventType.WetShock:
+                    // R-51: 젖은 적이 배로 감전. 지직 소리를 조금 낮게 겹친다.
+                    PlayAt(Sfx.Zap, e.Position, 0.6f, 0.05f, 0.8f);
+                    break;
+                case CombatEventType.SteamBlast:
+                    // R-55: 과열 순간 증기 폭발. 과열 쉬익 소리(GunOverheated)와 같이 나므로 폭발은 낮고 작게.
+                    PlayAt(Sfx.Boom, e.Position, 0.8f, 0.05f, 0.7f);
+                    break;
                 case CombatEventType.PlayerHurt:
                     _player.Play(Sfx.Hurt, 1f, Vary(0.03f));
                     break;

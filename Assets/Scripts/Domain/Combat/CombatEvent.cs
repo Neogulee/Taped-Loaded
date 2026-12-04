@@ -45,6 +45,12 @@ namespace TapedLoaded.Domain.Combat
 
         /// <summary>젖은 적이 전기 연쇄를 배로 받았다(R-51). 값은 들어간 피해. 화면이 물보라 섞인 불꽃을 그린다.</summary>
         WetShock,
+
+        /// <summary>과열되는 순간 플레이어 둘레에 증기가 터졌다(R-55). 값은 반경.</summary>
+        SteamBlast,
+
+        /// <summary>불타는 적에게서 둘레로 불이 번졌다(R-57). 값은 반경. 위치는 번진 적.</summary>
+        BurnSpread,
     }
 
     /// <summary>

@@ -61,6 +61,15 @@ namespace TapedLoaded.Domain.Stats
         /// <summary>튕기거나 뚫을 때마다 더해지는 피해 비율(R-50).</summary>
         public float RicochetDamageBonus => this[GunStat.RicochetDamageBonus];
 
+        /// <summary>느려진 적에게 더해지는 피해 비율(R-56).</summary>
+        public float SlowedDamageBonus => this[GunStat.SlowedDamageBonus];
+
+        /// <summary>과열되는 순간 둘레에 터지는 증기 폭발 피해, 열 용량에 대한 비율(R-55).</summary>
+        public float OverheatBlastRatio => this[GunStat.OverheatBlastRatio];
+
+        /// <summary>증기 폭발 피해(R-55) = 열 용량 × 비율.</summary>
+        public float OverheatBlastDamage => HeatCapacity * OverheatBlastRatio;
+
         /// <summary>치명타를 평균 낸 피해 배율. 1 + 확률 × (배율 − 1).</summary>
         public float ExpectedCritFactor => 1f + CritChance * (CritMultiplier - 1f);
 

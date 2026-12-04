@@ -14,12 +14,27 @@ namespace TapedLoaded.Balance
 
         private readonly System.Func<IRandom, List<Vec2>> _place;
 
-        private Scenario(string name, string description, System.Func<IRandom, List<Vec2>> place)
+        /// <summary>죽지 않는 적의 체력. 측정 내내 밀도가 그대로다.</summary>
+        public const float Unkillable = 1000000f;
+
+        private Scenario(string name, string description, System.Func<IRandom, List<Vec2>> place, float health = Unkillable)
         {
             Name = name;
             Description = description;
             _place = place;
+            Health = health;
         }
+
+        /// <summary>
+        /// 적 체력. <see cref="Unkillable"/>이 아니면 부서지는 적이고, 부서진 자리에 잠시 뒤 새 적이 나온다(<see cref="RespawnSeconds"/>).
+        /// 처치 효과(R-54)처럼 부숴야 나는 값을 잰다. 준 피해는 남은 체력까지만 센다.
+        /// </summary>
+        public float Health { get; }
+
+        public bool Respawns => Health < Unkillable;
+
+        /// <summary>부서진 자리에 새 적이 나오기까지의 시간(초).</summary>
+        public const float RespawnSeconds = 0.5f;
 
         public string Name { get; }
 
@@ -37,6 +52,7 @@ namespace TapedLoaded.Balance
             new Scenario("몰림", "거리 4.5 둘레 반지름 2.5 안에 22마리(ρ≈1.1)", r => Cluster(r, 4.5f, 2.5f, 22)),
             new Scenario("한 줄", "한 방향으로 거리 2~9에 1 간격 8마리", Line),
             new Scenario("둘러쌈", "반지름 4 원 위에 고르게 16마리", r => Ring(r, 4f, 16)),
+            new Scenario("약한 무리", "거리 5 둘레 반지름 2.5 안에 체력 40인 18마리, 부서지면 0.5초 뒤 그 자리에 다시", r => Cluster(r, 5f, 2.5f, 18), 40f),
         };
 
         private static List<Vec2> Single(IRandom random, float distance) =>

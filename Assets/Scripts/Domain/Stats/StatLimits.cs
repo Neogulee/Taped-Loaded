@@ -41,6 +41,8 @@ namespace TapedLoaded.Domain.Stats
                 case GunStat.WallBounce: return MathUtil.Clamp(value, 0f, 20f);
                 case GunStat.OverheatRecover: return MathUtil.Clamp(value, 0f, 0.9f);
                 case GunStat.RicochetDamageBonus: return MathUtil.Clamp(value, 0f, 5f);
+                case GunStat.SlowedDamageBonus: return MathUtil.Clamp(value, 0f, 10f);
+                case GunStat.OverheatBlastRatio: return MathUtil.Clamp(value, 0f, 10f);
                 default: return value;
             }
         }

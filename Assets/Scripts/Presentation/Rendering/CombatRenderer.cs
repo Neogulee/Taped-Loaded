@@ -97,6 +97,8 @@ namespace TapedLoaded.Presentation.Rendering
         private const float DripsPerSecondPerUnit = 5f;
 
         private static readonly Color WetTint = new Color(0.45f, 0.85f, 0.95f);
+        private static readonly Color SteamColor = new Color(0.92f, 0.95f, 1f, 0.75f);
+        private static readonly Color BurnSpreadColor = new Color(1f, 0.45f, 0.1f, 0.35f);
         private static readonly Color DripColor = new Color(0.55f, 0.85f, 1f, 0.9f);
         private static readonly Color CriticalColor = new Color(1f, 0.95f, 0.35f, 1f);
         private static readonly Color EnemyShotColor = new Color(0.86f, 0.72f, 1f);
@@ -352,6 +354,16 @@ namespace TapedLoaded.Presentation.Rendering
                         break;
                     case CombatEventType.ChainArc:
                         AddLine(e.Position, e.Position2, ChainColor, 0.12f);
+                        break;
+                    case CombatEventType.SteamBlast:
+                        // R-55: 과열 순간 주인공 둘레로 하얀 김이 확 퍼진다.
+                        AddRing(e.Position, e.Value * 2f, SteamColor, 0.35f);
+                        SpawnSparks(e.Position, SteamColor, 16, 5f * Mathf.Max(0.5f, e.Value), 0.4f, 2);
+                        Shake(BigExplosionShake);
+                        break;
+                    case CombatEventType.BurnSpread:
+                        // R-57: 불이 번진다. 번진 반경만큼 옅은 주황 고리.
+                        AddRing(e.Position, e.Value * 2f, BurnSpreadColor, 0.2f);
                         break;
                     case CombatEventType.WetShock:
                         // R-51: 젖은 적이 배로 감전됐다. 물보라와 불꽃이 같이 튄다.
