@@ -794,11 +794,11 @@ namespace TapedLoaded.Presentation.UI
             GUI.Label(new Rect(arrowX - 20f, y + CardHeight - 2f, 40f, ArrowSpace), ImGuiDraw.Colored("▼", ImGuiDraw.HintHex), _headerCenter);
             y += CardHeight + ArrowSpace;
 
-            // 2) 고른 카드를 어느 총에 붙일지. 총 칸 자체가 버튼이다.
+            // 2) 고른 카드를 어느 총(또는 방어구, R-51)에 붙일지. 칸 자체가 버튼이다.
             PartCardViewModel chosen = m.Options[optionIndex];
             string question = ImGuiDraw.Colored(chosen.Title, ImGuiDraw.RarityHex(chosen.RarityRank))
-                + UiText.ObjectParticle(chosen.Title) + " 어느 총에 붙일까요?";
-            StepHeader(new Rect(left, y, width, StepHeight), 2, question, "1·2·3 또는 클릭", styles);
+                + UiText.ObjectParticle(chosen.Title) + " 어디에 붙일까요?";
+            StepHeader(new Rect(left, y, width, StepHeight), 2, question, "1~4 또는 클릭", styles);
             y += StepHeight;
 
             GunPreviewViewModel[] previews = optionIndex < m.Previews.Length ? m.Previews[optionIndex] : Array.Empty<GunPreviewViewModel>();
@@ -947,7 +947,7 @@ namespace TapedLoaded.Presentation.UI
             GUI.Label(bar, ImGuiDraw.Colored($"여기에 붙이기  [{slot + 1}]", hover ? ImGuiDraw.HintHex : ImGuiDraw.TextHex), _headerCenter);
         }
 
-        /// <summary>←/→ 카드 고르기, 1·2·3 그 총에 붙이기, B 가방, R 리롤, X 건너뛰기.</summary>
+        /// <summary>←/→ 카드 고르기, 1·2·3 그 총에 붙이기, 4 방어구에 붙이기(R-51), B 가방, R 리롤, X 건너뛰기.</summary>
         private void HandleKeys(RewardViewModel m, IRewardListener listener)
         {
             int count = m.Options.Length;
@@ -1122,7 +1122,7 @@ namespace TapedLoaded.Presentation.UI
             GUILayout.EndArea();
         }
 
-        /// <summary>←/→ 가방 카드 고르기, 1·2·3 그 총에 붙이기, X 분해, S 고물상 들르기, Enter/Space 다음 방으로.</summary>
+        /// <summary>←/→ 가방 카드 고르기, 1·2·3 그 총에 붙이기, 4 방어구에 붙이기(R-51), X 분해, S 고물상 들르기, Enter/Space 다음 방으로.</summary>
         private void HandleKeys(WorkbenchViewModel m, IWorkbenchListener listener)
         {
             if (ConfirmPressed())
@@ -1160,9 +1160,10 @@ namespace TapedLoaded.Presentation.UI
             }
         }
 
-        /// <summary>총 3자루: 이름, 피해·공속, 열, 적재(보강 횟수), 붙은 부품, 보강 버튼.</summary>
+        /// <summary>총 3자루와 방어구(R-51): 이름, 요약, 열, 적재(보강 횟수), 붙은 부품, 보강 버튼. 칸 수에 맞춰 폭을 나눈다.</summary>
         private void DrawGuns(WorkbenchViewModel m, IWorkbenchListener listener, float width, ImGuiStyles styles)
         {
+            width = SlotWidth(width, m.Guns.Length);
             GUILayout.BeginHorizontal();
             for (int g = 0; g < m.Guns.Length; g++)
             {
@@ -1215,10 +1216,11 @@ namespace TapedLoaded.Presentation.UI
             int bagIndex = selected;
             GUILayout.Space(6f);
             string question = ImGuiDraw.Colored(chosen.Title, ImGuiDraw.RarityHex(chosen.RarityRank))
-                + UiText.ObjectParticle(chosen.Title) + " 어느 총에 붙일까요?";
+                + UiText.ObjectParticle(chosen.Title) + " 어디에 붙일까요?";
             GUILayout.Label(question, styles.Header);
 
             GunPreviewViewModel[] previews = selected < m.BagPreviews.Length ? m.BagPreviews[selected] : Array.Empty<GunPreviewViewModel>();
+            width = SlotWidth(width, previews.Length);
             GUILayout.BeginHorizontal();
             for (int g = 0; g < previews.Length; g++)
             {
@@ -1231,6 +1233,14 @@ namespace TapedLoaded.Presentation.UI
             }
 
             GUILayout.EndHorizontal();
+        }
+
+        /// <summary>세 칸 기준 폭(<paramref name="threeColumnWidth"/>)으로 잡은 줄을 칸 수만큼 다시 나눈 폭. 방어구가 네 번째 칸이다(R-51).</summary>
+        private static float SlotWidth(float threeColumnWidth, int count)
+        {
+            if (count <= 3) return threeColumnWidth;
+            float total = threeColumnWidth * 3f + ColumnGap * 2f;
+            return Mathf.Floor((total - ColumnGap * (count - 1)) / count);
         }
 
         /// <summary>

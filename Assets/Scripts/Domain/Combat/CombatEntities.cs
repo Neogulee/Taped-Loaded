@@ -7,12 +7,15 @@ namespace TapedLoaded.Domain.Combat
     /// <summary>전투 중 플레이어 상태.</summary>
     public sealed class PlayerAvatar
     {
-        internal PlayerAvatar(float maxHealth, float moveSpeed, float radius)
+        internal PlayerAvatar(float maxHealth, float moveSpeed, float radius, float defense = 0f, float regenPerSecond = 0f, float magnetRadius = 3f)
         {
             MaxHealth = maxHealth;
             Health = maxHealth;
             MoveSpeed = moveSpeed;
             Radius = radius;
+            Defense = defense;
+            RegenPerSecond = regenPerSecond;
+            MagnetRadius = magnetRadius;
             Facing = Vec2.Right;
         }
 
@@ -23,11 +26,20 @@ namespace TapedLoaded.Domain.Combat
 
         public float Health { get; internal set; }
 
-        public float MaxHealth { get; }
+        public float MaxHealth { get; internal set; }
 
-        public float MoveSpeed { get; }
+        public float MoveSpeed { get; internal set; }
 
         public float Radius { get; }
+
+        /// <summary>방어력(R-51). 받는 피해에 100 / (100 + 방어력)을 곱한다(음수면 1 + |방어력| / 100).</summary>
+        public float Defense { get; internal set; }
+
+        /// <summary>초당 재생(R-51). 음수면 서서히 빠지지만 1 밑으로는 안 빠진다.</summary>
+        public float RegenPerSecond { get; internal set; }
+
+        /// <summary>잡동사니를 끌어오는 반경(R-51, 방어구의 사거리 몫).</summary>
+        public float MagnetRadius { get; internal set; }
 
         public float InvulnerableTimer { get; internal set; }
 

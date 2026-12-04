@@ -37,6 +37,9 @@ namespace TapedLoaded.Balance
             CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
             CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 
+            // 생존 측정(R-51): dotnet run -- survival <파일>
+            if (args.Length > 0 && args[0] == "survival") return Survival.Run(args.Length > 1 ? args[1] : null);
+
             var parts = new BuiltInParts(new BuiltInRarities());
             var rules = new GunRules();
             Scenario[] scenarios = Scenario.All;
@@ -156,16 +159,6 @@ namespace TapedLoaded.Balance
             public string Rarity { get; }
 
             public float[] Dps { get; }
-        }
-
-        /// <summary>굴림을 언제나 범위의 가운데로 만든다.</summary>
-        private sealed class MiddleRandom : IRandom
-        {
-            public float NextFloat() => 0.5f;
-
-            public int NextInt(int minInclusive, int maxExclusive) => minInclusive + (maxExclusive - minInclusive) / 2;
-
-            public IRandom Fork() => this;
         }
     }
 }

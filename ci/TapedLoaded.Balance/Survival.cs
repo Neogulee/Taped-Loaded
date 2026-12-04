@@ -1,0 +1,276 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using TapedLoaded.Content;
+using TapedLoaded.Domain.Body;
+using TapedLoaded.Domain.Combat;
+using TapedLoaded.Domain.Common;
+using TapedLoaded.Domain.Effects;
+using TapedLoaded.Domain.Guns;
+using TapedLoaded.Domain.Inventory;
+using TapedLoaded.Domain.Map;
+using TapedLoaded.Domain.Parts;
+using TapedLoaded.Domain.Stats;
+
+namespace TapedLoaded.Balance
+{
+    /// <summary>
+    /// 생존 측정(R-51 방어구 밸런스, docs/balance-notes.md 5절). 실제 방의 적 구성으로 전투를 화면 없이 돌리고,
+    /// 자동 조종(<see cref="KiteBot"/>)이 피하는 동안 몇 초 버티는지 잰다. 공격(빨리 잡기)과 생존(덜 아프기)이 같은 잣대에 담긴다.
+    ///
+    /// - 기준 빌드: 시작 총 3자루에 흔한 부품 5개(중반쯤). 총 0: 포크·스프링, 총 1: 라이터·이쑤시개, 총 2: 육각 너트.
+    /// - 장면: 전투 방 4곳 × 씨앗 <see cref="Seeds"/>개, 스테이지 번호 <see cref="Stage"/>, 생존 목표 <see cref="Cap"/>초(그 뒤로는 끝난 셈).
+    /// - 부품마다 "총 2에 붙였을 때"와 "방어구에 붙였을 때" 버틴 시간을 기준 빌드와 견준다.
+    /// - 몸 능력치 한 단위(방어력 +20 등)의 값도 따로 잰다. 환산 비율을 고를 때 쓴다.
+    /// 결과는 표준 출력과 (인자가 있으면) 그 파일에 마크다운으로 쓴다.
+    /// </summary>
+    public static class Survival
+    {
+        private const float Step = 1f / 60f;
+        private const float Cap = 150f;
+        private const int Stage = 3;
+        private const int Seeds = 3;
+        private const int CandidateGun = 2;
+
+        private static readonly string[][] BaselineBuild =
+        {
+            new[] { "fork", "spring" },
+            new[] { "lighter", "toothpick" },
+            new[] { "hex_nut" },
+        };
+
+        public static int Run(string path)
+        {
+            var clock = Stopwatch.StartNew();
+            var sb = new StringBuilder();
+            var rules = new BodyRules();
+            sb.Append("## 생존 측정 (R-51)\n\n");
+            sb.Append($"스테이지 {Stage + 1}, 방 4곳 × 씨앗 {Seeds}, 최대 {Cap:0}초. 버틴 시간은 평균(초), 괄호는 기준 빌드 대비 차이.\n");
+            sb.Append($"환산: 피해 1%→방어력 {rules.DefensePerDamagePercent:0.###}, 공속 1%→재생 {rules.RegenPerFireRatePercent:0.####}/초, ");
+            sb.Append($"탄속 1%→이속 {rules.MoveSpeedPerProjectileSpeedPercent * 100f:0.###}%, 사거리 1%→줍는 범위 {rules.MagnetPerRangePercent * 100f:0.###}%, ");
+            sb.Append($"탄 크기 1%→체력 {rules.HealthPerRadiusPercent:0.###}, 탄 1발→체력 {rules.HealthPerExtraProjectile:0.#}, 방어구 적재 {rules.BaseWeightCapacity:0.#}.\n\n");
+
+            // 1) 난이도 눈금: 기준 빌드가 스테이지마다 얼마나 버티나.
+            sb.Append("### 기준 빌드의 스테이지별 버틴 시간\n\n| 스테이지 | 버틴 시간 | 끝까지 버틴 비율 |\n|---|---|---|\n");
+            for (int stage = 1; stage <= 5; stage++)
+            {
+                Result r = Measure(stage, null, Placement.None, null);
+                sb.Append($"| {stage + 1} | {r.Seconds:0.0} | {r.SurvivedShare:P0} |\n");
+            }
+
+            Result baseline = Measure(Stage, null, Placement.None, null);
+            sb.Append($"\n기준(스테이지 {Stage + 1}): {baseline.Seconds:0.0}초, 받은 피해 {baseline.DamageTaken:0}, 잡동사니 {baseline.Junk:0.0}/분\n\n");
+
+            // 2) 몸 능력치 한 단위의 값(환산 비율과 상관없이).
+            sb.Append("### 몸 능력치 한 단위의 값\n\n| 몸 | 버틴 시간 | 잡동사니/분 |\n|---|---|---|\n");
+            foreach (UnitBody unit in UnitBody.All)
+            {
+                Result r = Measure(Stage, null, Placement.Armor, unit);
+                sb.Append($"| {unit.Name} | {r.Seconds:0.0} ({r.Seconds - baseline.Seconds:+0.0;-0.0}) | {r.Junk:0.0} ({r.Junk - baseline.Junk:+0.0;-0.0}) |\n");
+            }
+
+            // 3) 부품마다: 총에 붙이기 vs 방어구에 붙이기.
+            sb.Append("\n### 부품마다 총 vs 방어구\n\n| 부품 | 희귀도 | 총 2에 | 방어구에 | 방어구/총 | 방어구 몫 |\n|---|---|---|---|---|---|\n");
+            var catalog = new BuiltInContentCatalog();
+            var gains = new List<(float gun, float armor)>();
+            for (int p = 0; p < catalog.Parts.Count; p++)
+            {
+                PartDefinition part = catalog.Parts[p];
+                Result onGun = Measure(Stage, part.Id, Placement.Gun, null);
+                Result onArmor = Measure(Stage, part.Id, Placement.Armor, null);
+                float gunGain = onGun.Seconds - baseline.Seconds;
+                float armorGain = onArmor.Seconds - baseline.Seconds;
+                gains.Add((gunGain, armorGain));
+                string ratio = Math.Abs(gunGain) >= 1f ? (armorGain / gunGain).ToString("0.00") : "-";
+                sb.Append($"| {part.DisplayName} | {part.Rarity.DisplayName} | {gunGain:+0.0;-0.0} | {armorGain:+0.0;-0.0} | {ratio} | {Describe(part, rules)} |\n");
+            }
+
+            int armorBetter = gains.Count(g => g.armor > g.gun + 1f);
+            float meanGun = gains.Average(g => g.gun);
+            float meanArmor = gains.Average(g => g.armor);
+            var statParts = gains.Where(g => Math.Abs(g.armor) >= 1f).ToList();
+            sb.Append($"\n평균 이득: 총 {meanGun:+0.0;-0.0}초, 방어구 {meanArmor:+0.0;-0.0}초. 방어구가 1초 넘게 나은 부품 {armorBetter}/{gains.Count}개. ");
+            sb.Append($"방어구에서 1초 넘게 움직이는 부품 {statParts.Count}개의 평균: 총 {(statParts.Count > 0 ? statParts.Average(g => g.gun) : 0f):+0.0;-0.0}, 방어구 {(statParts.Count > 0 ? statParts.Average(g => g.armor) : 0f):+0.0;-0.0}.\n");
+
+            // 4) 몰빵: 기준 빌드 부품 5개를 모두 방어구로 옮기면.
+            Result allArmor = Measure(Stage, null, Placement.AllArmor, null);
+            sb.Append($"\n기준 빌드 5개를 모두 방어구에: {allArmor.Seconds:0.0}초 ({allArmor.Seconds - baseline.Seconds:+0.0;-0.0}), 받은 피해 {allArmor.DamageTaken:0}\n");
+            sb.Append($"\n측정 {clock.Elapsed.TotalSeconds:0}초.\n");
+
+            string markdown = sb.ToString();
+            Console.Write(markdown);
+            if (!string.IsNullOrEmpty(path)) File.WriteAllText(path, markdown, new UTF8Encoding(false));
+            return 0;
+        }
+
+        private static string Describe(PartDefinition definition, BodyRules rules)
+        {
+            BodyContribution c = BodyContribution.Of(new PartInstance(1, definition, new MiddleRandom()), rules);
+            var parts = new List<string>();
+            if (Math.Abs(c.Health) >= 0.5f) parts.Add($"체력 {c.Health:+0;-0}");
+            if (Math.Abs(c.Defense) >= 0.5f) parts.Add($"방어력 {c.Defense:+0;-0}");
+            if (Math.Abs(c.RegenPerSecond) >= 0.05f) parts.Add($"재생 {c.RegenPerSecond * 10f:+0;-0}");
+            if (Math.Abs(c.MoveSpeedRatio) >= 0.005f) parts.Add($"이속 {c.MoveSpeedRatio * 100f:+0;-0}%");
+            if (Math.Abs(c.MagnetRatio) >= 0.005f) parts.Add($"줍는 범위 {c.MagnetRatio * 100f:+0;-0}%");
+            if (Math.Abs(c.Capacity) >= 0.05f) parts.Add($"적재 {c.Capacity:+0.#;-0.#}");
+            return parts.Count > 0 ? string.Join(", ", parts) : "없음";
+        }
+
+        private enum Placement
+        {
+            None,
+            Gun,
+            Armor,
+            AllArmor,
+        }
+
+        private sealed class Result
+        {
+            public float Seconds;
+            public float SurvivedShare;
+            public float DamageTaken;
+            public float Junk;
+        }
+
+        /// <summary>방 4곳 × 씨앗을 나란히 돌려 평균한다. 돌릴 때마다 콘텐츠를 새로 만들어 서로 상태를 나누지 않는다.</summary>
+        private static Result Measure(int stage, string partId, Placement placement, UnitBody unit)
+        {
+            const int rooms = 4;
+            int runs = rooms * Seeds;
+            var seconds = new float[runs];
+            var survived = new bool[runs];
+            var damage = new float[runs];
+            var junk = new float[runs];
+            Parallel.For(0, runs, i =>
+            {
+                RunOnce(stage, i % rooms, 1 + i / rooms, partId, placement, unit, out seconds[i], out survived[i], out damage[i], out junk[i]);
+            });
+
+            return new Result
+            {
+                Seconds = seconds.Average(),
+                SurvivedShare = survived.Count(s => s) / (float)runs,
+                DamageTaken = damage.Average(),
+                Junk = junk.Average(),
+            };
+        }
+
+        private static void RunOnce(int stage, int roomIndex, int seed, string partId, Placement placement, UnitBody unit,
+            out float seconds, out bool survived, out float damageTaken, out float junkPerMinute)
+        {
+            var catalog = new BuiltInContentCatalog();
+            var gunRules = new GunRules();
+            var combatRules = new CombatRules();
+            var bodyRules = unit != null ? UnitBody.Rules : new BodyRules();
+            var random = new MiddleRandom();
+            int nextId = 1;
+
+            var guns = new List<Gun>();
+            for (int g = 0; g < Loadout.GunCount; g++) guns.Add(new Gun(catalog.StartingGuns[g], gunRules));
+            var armor = new Armor(combatRules, bodyRules);
+
+            for (int g = 0; g < BaselineBuild.Length; g++)
+            {
+                foreach (string id in BaselineBuild[g])
+                {
+                    var part = new PartInstance(nextId++, Find(catalog, id), random);
+                    if (placement == Placement.AllArmor) armor.Attach(part);
+                    else guns[g].Attach(part);
+                }
+            }
+
+            if (partId != null)
+            {
+                var candidate = new PartInstance(nextId++, Find(catalog, partId), random);
+                if (placement == Placement.Armor) armor.Attach(candidate);
+                else guns[CandidateGun].Attach(candidate);
+            }
+
+            if (unit != null) armor.Attach(unit.CreatePart(nextId));
+
+            RoomDefinition room = catalog.CombatRooms[roomIndex];
+            var setup = new CombatSetup(new Loadout(guns), room.Spawns, StageGoal.Survive(Cap), stage, combatRules, gunRules, room.FloorColorHex, armor.Build);
+            var world = new CombatWorld(setup, new SplitMix64Random((ulong)(seed * 104729 + roomIndex * 31 + stage)));
+
+            float hurt = 0f;
+            int steps = (int)Math.Ceiling(Cap / Step) + 1;
+            for (int i = 0; i < steps && world.Outcome == CombatOutcome.Ongoing; i++)
+            {
+                world.Step(Step, new CombatInput(KiteBot.Decide(world)));
+                foreach (CombatEvent e in world.Events)
+                {
+                    if (e.Type == CombatEventType.PlayerHurt) hurt += e.Value;
+                }
+            }
+
+            seconds = MathUtil.Min(world.Elapsed, Cap);
+            survived = world.Outcome == CombatOutcome.Cleared;
+            damageTaken = hurt;
+            junkPerMinute = world.Elapsed > 0f ? world.TotalJunkCollected / world.Elapsed * 60f : 0f;
+        }
+
+        private static PartDefinition Find(BuiltInContentCatalog catalog, string id)
+        {
+            foreach (PartDefinition part in catalog.Parts)
+            {
+                if (part.Id == id) return part;
+            }
+
+            throw new ArgumentException("없는 부품: " + id);
+        }
+
+        /// <summary>
+        /// 몸 능력치 한 단위. 환산 비율이 모두 1(또는 0.01)인 규칙으로 무게 0짜리 부품을 만들어 정확히 그만큼만 더한다.
+        /// </summary>
+        private sealed class UnitBody
+        {
+            public static readonly BodyRules Rules = new BodyRules
+            {
+                DefensePerDamagePercent = 1f,
+                RegenPerFireRatePercent = 0.01f,
+                MoveSpeedPerProjectileSpeedPercent = 0.01f,
+                MagnetPerRangePercent = 0.01f,
+                HealthPerRadiusPercent = 1f,
+                HealthPerExtraProjectile = 0f,
+            };
+
+            public static readonly UnitBody[] All =
+            {
+                new UnitBody("방어력 +20", GunStat.Damage, 0.2f),
+                new UnitBody("방어력 +50", GunStat.Damage, 0.5f),
+                new UnitBody("체력 +20", GunStat.ProjectileRadius, 0.2f),
+                new UnitBody("체력 +50", GunStat.ProjectileRadius, 0.5f),
+                new UnitBody("재생 +0.3/초", GunStat.FireRate, 0.3f),
+                new UnitBody("재생 +1/초", GunStat.FireRate, 1f),
+                new UnitBody("이속 +10%", GunStat.ProjectileSpeed, 0.1f),
+                new UnitBody("이속 +25%", GunStat.ProjectileSpeed, 0.25f),
+                new UnitBody("이속 −10%", GunStat.ProjectileSpeed, -0.1f),
+                new UnitBody("줍는 범위 +50%", GunStat.Range, 0.5f),
+            };
+
+            private readonly GunStat _stat;
+            private readonly float _percent;
+
+            private UnitBody(string name, GunStat stat, float percent)
+            {
+                Name = name;
+                _stat = stat;
+                _percent = percent;
+            }
+
+            public string Name { get; }
+
+            public PartInstance CreatePart(int id)
+            {
+                var definition = new PartDefinition("unit", Name, string.Empty, 0f, 1, null,
+                    new IPartEffect[] { new StatEffect(StatModifier.Percent(_stat, _percent)) }, null, null);
+                return new PartInstance(id, definition);
+            }
+        }
+    }
+}

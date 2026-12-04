@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using TapedLoaded.Domain.Body;
 using TapedLoaded.Domain.Catalog;
 using TapedLoaded.Domain.Combat;
 using TapedLoaded.Domain.Common;
@@ -20,6 +21,12 @@ namespace TapedLoaded.Domain.Runs
     /// </summary>
     public sealed class RunSession
     {
+        /// <summary>
+        /// R-51: 화면이 "붙일 곳"을 번호로 다룰 때 방어구의 번호. 총은 0~2, 방어구는 3이다.
+        /// 도메인 행동은 총과 방어구를 따로 둔다(<see cref="TakeRewardToArmor"/> 등).
+        /// </summary>
+        public const int ArmorSlot = Loadout.GunCount;
+
         private readonly IRandom _random;
         private readonly PartMinter _minter = new PartMinter();
         private readonly OfferGenerator _offers;
@@ -48,6 +55,7 @@ namespace TapedLoaded.Domain.Runs
             }
 
             Loadout = new Loadout(guns);
+            Armor = new Armor(rules.Combat, rules.Body);
             Wallet = new Wallet(rules.Economy.StartingScrap);
             Bag = new Bag();
             Statistics = new RunStatistics();
@@ -61,6 +69,9 @@ namespace TapedLoaded.Domain.Runs
         public ulong Seed { get; }
 
         public Loadout Loadout { get; }
+
+        /// <summary>방어구(R-51). 총 부품을 붙이면 기초 능력치가 몸 능력치로 바뀐다.</summary>
+        public Armor Armor { get; }
 
         public Wallet Wallet { get; }
 
@@ -112,7 +123,7 @@ namespace TapedLoaded.Domain.Runs
             StageGoal goal = room.Kind == RoomKind.Boss
                 ? StageGoal.DefeatBoss(room.Boss)
                 : StageGoal.Survive(Rules.Map.StageDurationSeconds);
-            return new CombatSetup(Loadout, room.Spawns, goal, StageIndex, Rules.Combat, Rules.Guns, room.FloorColorHex);
+            return new CombatSetup(Loadout, room.Spawns, goal, StageIndex, Rules.Combat, Rules.Guns, room.FloorColorHex, Armor.Build);
         }
 
         /// <summary>전투용 난수. 전투가 몇 번 굴리든 보상·경로 난수 흐름은 흔들리지 않는다(NFR-02).</summary>
@@ -227,6 +238,19 @@ namespace TapedLoaded.Domain.Runs
             return RunActionResult.Success;
         }
 
+        /// <summary>R-51: 보상 부품을 방어구에 붙인다.</summary>
+        public RunActionResult TakeRewardToArmor(RewardOffer offer, int optionIndex)
+        {
+            if (offer == null) throw new ArgumentNullException(nameof(offer));
+            if (offer.IsResolved) return RunActionResult.AlreadyResolved;
+            if (!offer.IsValidOption(optionIndex)) return RunActionResult.InvalidSelection;
+
+            Armor.Attach(offer.Take(optionIndex));
+            Statistics.PartsAttached++;
+            ConsumePendingReward();
+            return RunActionResult.Success;
+        }
+
         public RunActionResult TakeRewardToBag(RewardOffer offer, int optionIndex)
         {
             if (offer == null) throw new ArgumentNullException(nameof(offer));
@@ -276,6 +300,16 @@ namespace TapedLoaded.Domain.Runs
             return RunActionResult.Success;
         }
 
+        /// <summary>R-51: 가방 부품을 방어구에 붙인다.</summary>
+        public RunActionResult TryAttachFromBagToArmor(int bagIndex)
+        {
+            if (!Bag.IsValidIndex(bagIndex)) return RunActionResult.InvalidSelection;
+
+            Armor.Attach(Bag.TakeAt(bagIndex));
+            Statistics.PartsAttached++;
+            return RunActionResult.Success;
+        }
+
         public RunActionResult TryScrapFromBag(int bagIndex)
         {
             if (!Bag.IsValidIndex(bagIndex)) return RunActionResult.InvalidSelection;
@@ -300,6 +334,18 @@ namespace TapedLoaded.Domain.Runs
             if (!Wallet.TrySpend(ReinforceCostOf(gunIndex))) return RunActionResult.NotEnoughScrap;
 
             Loadout[gunIndex].Reinforce();
+            return RunActionResult.Success;
+        }
+
+        /// <summary>방어구를 한 번 더 보강하는 값. 총 보강(R-34)과 같은 값 규칙을 따로 센다.</summary>
+        public int ArmorReinforceCost => Rules.Economy.ReinforceCost(Armor.Reinforcements);
+
+        /// <summary>R-51: 고철을 내고 방어구의 적재 한도를 늘린다.</summary>
+        public RunActionResult TryReinforceArmor()
+        {
+            if (!Wallet.TrySpend(ArmorReinforceCost)) return RunActionResult.NotEnoughScrap;
+
+            Armor.Reinforce();
             return RunActionResult.Success;
         }
 

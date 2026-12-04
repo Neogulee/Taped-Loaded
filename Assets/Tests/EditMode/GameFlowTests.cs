@@ -204,7 +204,7 @@ namespace TapedLoaded.Tests
 
             Assert.IsInstanceOf<GunInfoState>(flow.CurrentState);
             Assert.IsTrue(_views.GunInfo.Visible);
-            Assert.AreEqual(3, _views.GunInfo.Model.Guns.Length);
+            Assert.AreEqual(4, _views.GunInfo.Model.Guns.Length, "총 3자루 + 방어구(R-51)");
             Assert.AreEqual(1, _views.GunInfo.Model.StageNumber);
 
             for (int i = 0; i < 5; i++) flow.Tick(0.05f);

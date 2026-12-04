@@ -1,3 +1,4 @@
+using TapedLoaded.Domain.Body;
 using TapedLoaded.Domain.Combat;
 using TapedLoaded.Domain.Economy;
 using TapedLoaded.Domain.Guns;
@@ -22,6 +23,9 @@ namespace TapedLoaded.Domain.Runs
         public MapRules Map { get; set; } = new MapRules();
 
         public CombatRules Combat { get; set; } = new CombatRules();
+
+        /// <summary>방어구(R-51): 총 부품의 기초 능력치를 몸 능력치로 바꾸는 비율과 방어구 적재.</summary>
+        public BodyRules Body { get; set; } = new BodyRules();
 
         public static GameRules CreateDefault() => new GameRules();
     }
