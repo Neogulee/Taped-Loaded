@@ -39,6 +39,12 @@ namespace TapedLoaded.Balance
         private const int UnitSeeds = 100;
         private const int CandidateGun = 2;
 
+        /// <summary>쌓기 측정: 기준 빌드에 더하는 흔한 수치 부품 셋(무게 합 3.1, 방어구 적재 4 안).</summary>
+        private static readonly string[] StackParts = { "spring", "fork", "oil_can" };
+
+        private const int BossStage = 6;
+        private const float BossCap = 180f;
+
         private static readonly string[][] BaselineBuild =
         {
             new[] { "fork", "spring" },
@@ -103,6 +109,18 @@ namespace TapedLoaded.Balance
             // 4) 몰빵: 기준 빌드 부품 5개를 모두 방어구로 옮기면.
             Result allArmor = Measure(Stage, null, Placement.AllArmor, null);
             sb.Append($"\n기준 빌드 5개를 모두 방어구에: 클리어 {allArmor.Cleared:P0}, 점수 {allArmor.Score:0.00} ({allArmor.Score - baseline.Score:+0.00;-0.00}), 받은 피해 {allArmor.DamageTaken:0}\n");
+
+            // 5) 쌓기: 수치 부품 셋을 총마다 하나씩 vs 모두 방어구에. 버티기(스테이지 4)와 보스(스테이지 7).
+            sb.Append("\n### 쌓기: 스프링·포크·윤활유를 어디에\n\n| 장면 | 기준 빌드만 | 총마다 하나씩 | 모두 방어구에 |\n|---|---|---|---|\n");
+            Result stackBase = Measure(Stage, null, Placement.None, null);
+            Result stackGuns = Measure(Stage, null, Placement.StackGuns, null);
+            Result stackArmor = Measure(Stage, null, Placement.StackArmor, null);
+            sb.Append($"| 버티기(스테이지 {Stage + 1}) 클리어·점수 | {stackBase.Cleared:P0} · {stackBase.Score:0.00} | {stackGuns.Cleared:P0} · {stackGuns.Score:0.00} | {stackArmor.Cleared:P0} · {stackArmor.Score:0.00} |\n");
+            Result bossBase = Measure(BossStage, null, Placement.None, null, Seeds, true);
+            Result bossGuns = Measure(BossStage, null, Placement.StackGuns, null, Seeds, true);
+            Result bossArmor = Measure(BossStage, null, Placement.StackArmor, null, Seeds, true);
+            sb.Append($"| 보스(스테이지 {BossStage + 1}, {BossCap:0}초 안) 처치·점수 | {bossBase.Cleared:P0} · {bossBase.Score:0.00} | {bossGuns.Cleared:P0} · {bossGuns.Score:0.00} | {bossArmor.Cleared:P0} · {bossArmor.Score:0.00} |\n");
+            sb.Append("\n보스 점수 = 잡으면 1 + 남은 체력 비율, 못 잡으면(쓰러지거나 시간이 다하면) 버틴 시간 ÷ 제한 시간.\n");
             sb.Append($"\n측정 {clock.Elapsed.TotalSeconds:0}초.\n");
 
             string markdown = sb.ToString();
@@ -130,6 +148,8 @@ namespace TapedLoaded.Balance
             Gun,
             Armor,
             AllArmor,
+            StackGuns,
+            StackArmor,
         }
 
         private sealed class Result
@@ -142,9 +162,9 @@ namespace TapedLoaded.Balance
         }
 
         /// <summary>방 4곳 × 씨앗을 나란히 돌려 평균한다. 돌릴 때마다 콘텐츠를 새로 만들어 서로 상태를 나누지 않는다.</summary>
-        private static Result Measure(int stage, string partId, Placement placement, UnitBody unit, int seeds = Seeds)
+        private static Result Measure(int stage, string partId, Placement placement, UnitBody unit, int seeds = Seeds, bool boss = false)
         {
-            const int rooms = 4;
+            int rooms = boss ? 3 : 4;
             int runs = rooms * seeds;
             var score = new float[runs];
             var survived = new bool[runs];
@@ -152,7 +172,7 @@ namespace TapedLoaded.Balance
             var junk = new float[runs];
             Parallel.For(0, runs, i =>
             {
-                RunOnce(stage, i % rooms, 1 + i / rooms, partId, placement, unit, out score[i], out survived[i], out damage[i], out junk[i]);
+                RunOnce(stage, i % rooms, 1 + i / rooms, partId, placement, unit, boss, out score[i], out survived[i], out damage[i], out junk[i]);
             });
 
             float mean = score.Average();
@@ -167,7 +187,7 @@ namespace TapedLoaded.Balance
             };
         }
 
-        private static void RunOnce(int stage, int roomIndex, int seed, string partId, Placement placement, UnitBody unit,
+        private static void RunOnce(int stage, int roomIndex, int seed, string partId, Placement placement, UnitBody unit, bool boss,
             out float score, out bool survived, out float damageTaken, out float junkPerMinute)
         {
             var catalog = new BuiltInContentCatalog();
@@ -198,18 +218,30 @@ namespace TapedLoaded.Balance
                 else guns[CandidateGun].Attach(candidate);
             }
 
+            if (placement == Placement.StackGuns || placement == Placement.StackArmor)
+            {
+                for (int k = 0; k < StackParts.Length; k++)
+                {
+                    var part = new PartInstance(nextId++, Find(catalog, StackParts[k]), random);
+                    if (placement == Placement.StackArmor) armor.Attach(part);
+                    else guns[k].Attach(part);
+                }
+            }
+
             if (unit != null)
             {
                 if (unit.OnGun) guns[CandidateGun].Attach(unit.CreatePart(nextId));
                 else armor.Attach(unit.CreatePart(nextId));
             }
 
-            RoomDefinition room = catalog.CombatRooms[roomIndex];
-            var setup = new CombatSetup(new Loadout(guns), room.Spawns, StageGoal.Survive(Cap), stage, combatRules, gunRules, room.FloorColorHex, armor.Build);
+            RoomDefinition room = boss ? catalog.BossRooms[roomIndex] : catalog.CombatRooms[roomIndex];
+            StageGoal goal = boss ? StageGoal.DefeatBoss(room.Boss) : StageGoal.Survive(Cap);
+            float cap = boss ? BossCap : Cap;
+            var setup = new CombatSetup(new Loadout(guns), room.Spawns, goal, stage, combatRules, gunRules, room.FloorColorHex, armor.Build);
             var world = new CombatWorld(setup, new SplitMix64Random((ulong)(seed * 104729 + roomIndex * 31 + stage)));
 
             float hurt = 0f;
-            int steps = (int)Math.Ceiling(Cap / Step) + 1;
+            int steps = (int)Math.Ceiling(cap / Step) + 1;
             for (int i = 0; i < steps && world.Outcome == CombatOutcome.Ongoing; i++)
             {
                 world.Step(Step, new CombatInput(KiteBot.Decide(world)));
@@ -220,7 +252,7 @@ namespace TapedLoaded.Balance
             }
 
             survived = world.Outcome == CombatOutcome.Cleared;
-            score = survived ? 1f + world.Player.Health / world.Player.MaxHealth : MathUtil.Min(world.Elapsed, Cap) / Cap;
+            score = survived ? 1f + world.Player.Health / world.Player.MaxHealth : MathUtil.Min(world.Elapsed, cap) / cap;
             damageTaken = hurt;
             junkPerMinute = world.Elapsed > 0f ? world.TotalJunkCollected / world.Elapsed * 60f : 0f;
         }
