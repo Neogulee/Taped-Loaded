@@ -97,6 +97,7 @@ python3 tools/art/generate.py --provider pixellab drone --yes  # PixelLab
 - 게임에 넣는 판은 반투명을 끊고 투명 바깥을 잘라 정사각형으로 맞춘 것이다(타일은 그대로). `.meta`는 점 필터·압축 없음·2의 거듭제곱 맞추기 없음(`nPOTScale: 0`)으로 쓰고(타일은 FullRect·Repeat), 이미 있으면 guid를 지킨다. `.meta`가 머지 충돌 등으로 깨지면 Unity가 말없이 기본 설정으로 들여 그림이 뭉개진다. `ArtAssetTests`가 이를 잡는다.
 - `.meta`는 Unity(6000.5)가 다시 쓰는 모양 그대로 쓴다. 예전에는 필요한 줄만 썼더니 Unity가 열면서 제 모양으로 고쳐 썼고, 그 사이 도구가 같은 파일을 고치자 머지 충돌 표시가 두 번 커밋됐다. Unity를 올리면 모양이 바뀔 수 있으니, Unity가 고쳐 쓴 `.meta`로 `META_TEMPLATE`를 맞춘다.
 - 참고 그림(`--reference`): Retro Diffusion Pro는 참고 그림을 9장까지 받아 같은 모습을 지킨다. 작은 그림은 점 그대로 128px 이상으로 키우고 흰 바탕에 얹어 보낸다. 값은 그대로였다.
+- 부품 카드 아이콘: `part-<부품 id>`(`recipes.PART_ICONS`, 대상 설명 끝에 `ICON_SUFFIX`가 붙는다), `rd_lite__simple` 32px, 장당 $0.05. `--pick`은 다듬은 뒤 다시 32px 판 가운데에 둔다(UI가 1배·2배 정수 배로 그린다). 2026-12에는 키도 Chrome도 없어서 MCP 커넥터로 뽑고, 결과 주소를 `fix_pixel_art`(engine neural, width·height 32, $0.005)에 넘겨 base64 PNG를 받았다(standard 엔진은 격자를 잘못 잡아 10px로 줄였다). 이렇게 받으면 투명 바탕이 흰색으로 채워져 오므로 `remove_white` → `snap_to_palette`를 거쳐 후보 자리(`tools/art/out/retrodiffusion/part-<id>_<번호>.png`)에 두고 `--pick`했다. base64를 손으로 옮기다 몇 번 깨졌는데, 저장할 때 PNG로 열어 보면 바로 잡힌다.
 - 시트: `rd_pro__inventory_items`는 256×256만 되고, 물건을 격자에 맞춰 크기가 제각각으로 그린다(잡동사니는 26~36px). `--cut`은 8방향으로 이어진 덩어리마다 자르고 2px 안에 붙은 덩어리는 하나로 합친다. `--pick`은 시트 물건만 칸 크기(`SHEETS`, 잡동사니 16px)에 맞게 줄인다: 면적 평균 → 팔레트 색 → 안쪽 외곽선. 칸마다 가장 많은 색을 고르는 정수 배 줄이기는 외곽선과 가는 선을 잃었다. 시트를 뽑으면 물건 자리표(`downloadable_data`)도 `<id>.json`에 남는다.
 
 ## 테스트 개수 세기

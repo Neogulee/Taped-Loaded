@@ -16,6 +16,9 @@ namespace TapedLoaded.Presentation.Rendering
         private const string WallId = "wall";
         private const string DecalPrefix = "decal-";
 
+        /// <summary>부품 카드 아이콘은 "part-" + 부품 id다(예: part-spring). 모두 32px 판이다.</summary>
+        private const string PartIconPrefix = "part-";
+
         private readonly Dictionary<string, Texture2D> _textures = new Dictionary<string, Texture2D>();
         private readonly Dictionary<string, Sprite> _sprites = new Dictionary<string, Sprite>();
         private readonly Dictionary<string, List<string>> _looks = new Dictionary<string, List<string>>();
@@ -86,6 +89,9 @@ namespace TapedLoaded.Presentation.Rendering
         public Texture2D TextureOf(string id) =>
             !string.IsNullOrEmpty(id) && _textures.TryGetValue(id, out Texture2D texture) ? texture : null;
 
+        /// <summary>부품 종류 id(PartDefinition.Id)의 카드 아이콘. 없으면 null이고, 카드는 아이콘 없이 그린다.</summary>
+        public Texture2D PartIconOf(string partId) => string.IsNullOrEmpty(partId) ? null : TextureOf(PartIconPrefix + partId);
+
         /// <summary>이 그림(Get·GetLook이 돌려준 것)의 그림자. 없으면(읽을 수 없는 텍스처 등) null.</summary>
         public ArtShadow ShadowOf(Sprite sprite)
         {
@@ -149,9 +155,10 @@ namespace TapedLoaded.Presentation.Rendering
             return derived;
         }
 
-        /// <summary>바닥에 까는 그림(바닥·벽 타일, 바닥 장식)인지. 그림자를 재지 않는다.</summary>
+        /// <summary>바닥에 까는 그림(바닥·벽 타일, 바닥 장식)이거나 UI에만 쓰는 그림(부품 아이콘)인지. 그림자를 재지 않는다.</summary>
         private static bool IsFlat(string name) =>
-            name == FloorId || name == WallId || name.StartsWith(DecalPrefix, System.StringComparison.Ordinal);
+            name == FloorId || name == WallId || name.StartsWith(DecalPrefix, System.StringComparison.Ordinal)
+            || name.StartsWith(PartIconPrefix, System.StringComparison.Ordinal);
 
         /// <summary>이어 깔 그림(바닥·벽). 한 장이 unitsPerTile 유닛이다. 타일 모드로 그리려면 FullRect 메시여야 한다.</summary>
         public Sprite GetTile(string id, float unitsPerTile)

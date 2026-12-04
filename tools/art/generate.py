@@ -9,6 +9,7 @@
     python3 tools/art/generate.py junk --yes                     # 시트(물건 여러 개 한 장)를 뽑는다
     python3 tools/art/generate.py --cut junk=0                   # 시트를 물건마다 잘라 본다
     python3 tools/art/generate.py --pick junk=0-2,0-5,0-7        # 잘린 물건을 골라 junk-1, junk-2 …로 넣는다
+    python3 tools/art/generate.py part-fork part-dice --yes      # 부품 아이콘(rd_lite__simple 32px, 장당 $0.05)
     python3 tools/art/generate.py --metas                        # 넣은 그림의 .meta를 다시 쓴다(머지 충돌 표시가 남았을 때)
     python3 tools/art/generate.py --provider pixellab drone --yes
 
@@ -42,6 +43,11 @@ ASSET_DIR = os.path.join(ROOT, "Assets", "Art", "Resources", "Art")
 PROVIDERS = ("retrodiffusion", "pixellab")
 
 SPRITES = {a[0]: a for a in recipes.ASSETS}
+# 부품 아이콘은 "part-<부품 id>"로 넣는다. 크기는 모두 32px이다.
+ICON_PREFIX = "part-"
+ICON_SIZE = 32
+SPRITES.update({ICON_PREFIX + i: (ICON_PREFIX + i, name + " 아이콘", ICON_SIZE, subject + recipes.ICON_SUFFIX)
+                for i, name, subject in recipes.PART_ICONS})
 TILES = {t[0]: t for t in recipes.TILES}
 SHEETS = {s[0]: s for s in recipes.SHEETS}
 
@@ -101,6 +107,8 @@ def style_for(asset_id, override):
         return recipes.RETRO_DIFFUSION["tile_style"]
     if asset_id in SHEETS:
         return recipes.RETRO_DIFFUSION["sheet_style"]
+    if asset_id.startswith(ICON_PREFIX):
+        return override or recipes.RETRO_DIFFUSION["icon_style"]
     return override or recipes.RETRO_DIFFUSION["styles"].get(asset_id, recipes.RETRO_DIFFUSION["style"])
 
 
@@ -483,6 +491,15 @@ def tidy(image):
     return square
 
 
+def pad_to(image, side):
+    """정사각형 그림을 side×side 투명 판 가운데에 둔다. 부품 아이콘은 모두 같은 32px 판이어야 UI가 정수 배로 그린다."""
+    if image.width >= side and image.height >= side:
+        return image
+    board = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+    board.paste(image, ((side - image.width) // 2, (side - image.height) // 2))
+    return board
+
+
 # Unity(6000.5)가 다시 쓰는 모양 그대로다. 모양이 다르면 Unity가 열면서 고쳐 쓰고,
 # 그 사이 이쪽에서 같은 .meta를 고치면 머지 충돌이 난다.
 # isReadable: 1은 발밑 그림자 때문이다. 게임이 그림을 불러올 때 칠해진 크기를 재려고 픽셀을 읽는다(ArtShadow).
@@ -653,6 +670,8 @@ def install(asset_id, source_path):
     image = Image.open(source_path).convert("RGBA")
     if not is_tile:
         image = tidy(image)
+    if asset_id.startswith(ICON_PREFIX):
+        image = pad_to(image, ICON_SIZE)
     write_asset(asset_id, image, is_tile, source_path)
 
 
