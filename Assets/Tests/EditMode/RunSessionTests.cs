@@ -4,6 +4,8 @@ using System.Linq;
 using NUnit.Framework;
 using TapedLoaded.Domain.Combat;
 using TapedLoaded.Domain.Common;
+using TapedLoaded.Domain.Guns;
+using TapedLoaded.Domain.Inventory;
 using TapedLoaded.Domain.Map;
 using TapedLoaded.Domain.Parts;
 using TapedLoaded.Domain.Rewards;
@@ -31,6 +33,24 @@ namespace TapedLoaded.Tests
             Assert.AreEqual(2, run.PendingRewards);
             Assert.AreEqual(0, run.RewardProgress);
             Assert.AreEqual(16, run.NextRewardThreshold);
+        }
+
+        [Test]
+        public void RecordCombat_AddsUpDamageByGun()
+        {
+            // R-50: 전투마다 총 자리별 피해를 런 기록에 더한다.
+            RunSession run = NewRun();
+            Loadout loadout = TestData.Loadout(new GunRules(), TestData.InertGun(), TestData.InertGun(), TestData.Gun(damage: 10f, fireRate: 1f));
+            var world = new CombatWorld(TestData.Setup(loadout), new SplitMix64Random(1));
+            world.SpawnEnemy(TestData.Enemy(health: 1000f), new Vec2(5f, 0f));
+            TestData.StepFor(world, 0.5f);
+
+            run.RecordCombat(world);
+            run.RecordCombat(world);
+
+            Assert.AreEqual(0f, run.Statistics.DamageDealtBy(0));
+            Assert.AreEqual(20f, run.Statistics.DamageDealtBy(2), 1e-3f);
+            Assert.AreEqual(20f, run.Statistics.DamageDealt, 1e-3f);
         }
 
         [Test]

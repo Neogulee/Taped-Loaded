@@ -155,6 +155,36 @@ namespace TapedLoaded.Tests
             Assert.Greater(option.Enemies.Length, 0, "졸개는 따로 보인다");
         }
 
+        [Test]
+        public void Result_ShowsEachGunsDamageAndShare()
+        {
+            // R-50: 총마다 실제로 준 피해와 세 총 합에서의 몫. 피해는 세 자리마다 쉼표.
+            RunSession run = NewRun();
+            run.Statistics.AddGunDamage(0, 1500f);
+            run.Statistics.AddGunDamage(1, 500f);
+
+            ResultViewModel model = _models.CreateResult(run);
+
+            Assert.AreEqual(3, model.Guns.Length);
+            Assert.AreEqual("준 피해 1,500 (75%)", model.Guns[0].DamageText);
+            Assert.AreEqual("준 피해 500 (25%)", model.Guns[1].DamageText);
+            Assert.AreEqual("준 피해 0 (0%)", model.Guns[2].DamageText);
+            Assert.AreEqual(0.75f, model.Guns[0].Share, 1e-4f);
+            Assert.AreEqual("부품 없음", model.Guns[2].PartsText);
+        }
+
+        [Test]
+        public void Result_GivesNoShare_WhenNoGunDealtDamage()
+        {
+            ResultViewModel model = _models.CreateResult(NewRun());
+
+            for (int i = 0; i < model.Guns.Length; i++)
+            {
+                Assert.AreEqual(0f, model.Guns[i].Share);
+                Assert.AreEqual("준 피해 0 (0%)", model.Guns[i].DamageText);
+            }
+        }
+
         private static StageOptionViewModel Find(StageSelectViewModel model, string title)
         {
             foreach (StageOptionViewModel option in model.Options)

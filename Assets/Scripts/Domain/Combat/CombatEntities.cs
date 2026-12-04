@@ -101,6 +101,9 @@ namespace TapedLoaded.Domain.Combat
 
         public bool IsBurning => BurnTimer > 0f;
 
+        /// <summary>지금 타는 화상을 건 총 자리(R-50). 타고 있지 않으면 -1.</summary>
+        public int BurnGunIndex { get; internal set; } = -1;
+
         /// <summary>아직 움직이지 않은 밀림 거리(R-22).</summary>
         public Vec2 KnockbackRemaining { get; internal set; }
 
@@ -147,6 +150,7 @@ namespace TapedLoaded.Domain.Combat
             HitFlashTimer = 0f;
             BurnDamagePerSecond = 0f;
             BurnTimer = 0f;
+            BurnGunIndex = -1;
             KnockbackRemaining = Vec2.Zero;
             Phase = 0;
             PhaseTimer = 0f;
