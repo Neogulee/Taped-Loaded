@@ -62,9 +62,9 @@ flowchart LR
 
 ## 테스트
 
-**Window > General > Test Runner > EditMode > Run All.** 테스트는 232개다. 규칙과 전투가 순수 C#이라 씬이나 Play 모드 없이 몇 초 안에 끝난다.
+**Window > General > Test Runner > EditMode > Run All.** 테스트는 239개다. 규칙과 전투가 순수 C#이라 씬이나 Play 모드 없이 몇 초 안에 끝난다.
 
-GitHub에 푸시하면 **CI**(GitHub Actions)가 Unity 없이 같은 테스트를 돌린다. 순수 C# 계층(Domain·Content·App)을 C# 9·.NET Standard 2.1로 컴파일하고, 그림 파일을 보는 `ArtAssetTests` 4개를 뺀 228개를 돌린다. 결과는 커밋 옆 ✅/❌로 보이고, 실패하면 테스트 이름·메시지나 컴파일 오류가 주석으로 남는다. Presentation·Editor는 CI에서 컴파일하지 않으므로 Unity에서 본다. 프로젝트 파일은 `ci/`, 워크플로는 `.github/workflows/ci.yml`이다.
+GitHub에 푸시하면 **CI**(GitHub Actions)가 Unity 없이 같은 테스트를 돌린다. 순수 C# 계층(Domain·Content·App)을 C# 9·.NET Standard 2.1로 컴파일하고, 그림 파일을 보는 `ArtAssetTests` 4개를 뺀 235개를 돌린다. 결과는 커밋 옆 ✅/❌로 보이고, 실패하면 테스트 이름·메시지나 컴파일 오류가 주석으로 남는다. Presentation·Editor는 CI에서 컴파일하지 않으므로 Unity에서 본다. 프로젝트 파일은 `ci/`, 워크플로는 `.github/workflows/ci.yml`이다.
 
 ## 소리가 안 나면
 
@@ -114,6 +114,7 @@ ci/                  CI용 .NET 프로젝트: asmdef를 따라 Domain·Content·
 | 새 효과 종류 | `Domain/Effects`에 클래스 추가 + `App/Models/TextFormatting.cs`에 설명 등록 ([설계 §10](docs/ooad/04-design.md#10-확장하는-방법)) |
 | UI 교체 | `App/Views/ViewContracts.cs`의 인터페이스를 새로 구현 |
 | 효과음 | `Presentation/Audio/SoundBank.cs` (Unity 없이 들어 보기·대조는 `tools/sfx`) |
+| 붙인 부품이 총·탄에 보이는 모습(R-69) | 규칙(탄 모양·꼬리·덩이 크기, 대표 부품 표): `App/Models/GunLook.cs`. 총 위 덩이 색·생김새·자리: `Presentation/Rendering/GunCostumes.cs`. 탄 모양 그림: `SpriteFactory.Bullet`. 꼬리 입자 양: `CombatRenderer`의 `…TrailRate` |
 | 임시 그림(돈 안 듦) | `tools/art/placeholders.py`에 그리는 함수를 더하고 돌린다. 같은 id로 AI 그림을 `--pick`하면 덮어쓴다 |
 | 그림 추가·다시 뽑기 | `tools/art/recipes.py`에 id·크기·설명을 적고 `tools/art/generate.py`로 후보를 뽑아(값을 먼저 보여 준다) `--pick`으로 넣는다. 잡동사니처럼 모습이 여럿인 것은 시트를 뽑아 `--cut`으로 자른 뒤 고른다. 그림은 1유닛 = 32px 밀도로 뽑는다(게임이 늘이지 않는다). 그림이 없으면 도형으로 그린다 |
 

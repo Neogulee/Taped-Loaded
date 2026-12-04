@@ -1,9 +1,11 @@
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using TapedLoaded.App.Models;
 using TapedLoaded.App.Views;
 using TapedLoaded.Domain.Combat;
 using TapedLoaded.Domain.Common;
 using TapedLoaded.Domain.Effects;
+using TapedLoaded.Domain.Guns;
 using UnityEngine;
 
 namespace TapedLoaded.Presentation.Rendering
@@ -43,6 +45,32 @@ namespace TapedLoaded.Presentation.Rendering
         /// <summary>총의 그리는 순서. 몸 아래쪽에 달린 총은 주인공(20) 앞에, 위쪽 총은 뒤에 그린다.</summary>
         private const int GunBackOrder = 19;
         private const int GunFrontOrder = 21;
+
+        /// <summary>부품을 붙인 순간 총 위에 얹는 흰 실루엣(R-69). 잠깐이라 주인공 앞에 그린다.</summary>
+        private const int AttachFlashOrder = 22;
+        private const float AttachFlashSeconds = 0.6f;
+        private const int MaxGunSlots = 8;
+
+        // 탄 모양과 꼬리(R-69). 꼬리 입자는 초당 개수(탄 하나당)이고, 한 프레임에 만드는 꼬리 입자 수에 상한을 둔다(연사·산탄).
+        private const int MaxTrailParticlesPerFrame = 48;
+
+        /// <summary>총구 섬광 기준 피해: 이만큼이면 예전 크기(가운데 3도트, 불똥 둘).</summary>
+        private const float MuzzleBaseDamage = 18f;
+        private const float FireTrailRate = 30f;
+        private const float ElectricSparkRate = 24f;
+        private const float ElectricArcRate = 7f;
+        private const float SlimeTrailRate = 6f;
+        private const float FrostTrailRate = 24f;
+        private const float CritTwinkleRate = 20f;
+        private const float RicochetGrowth = 0.15f;
+
+        /// <summary>모양이 바뀐 탄은 판정 지름보다 이만큼 크게 그린다. 8도트 그대로는 모양이 안 읽혔다(판정은 그대로).</summary>
+        private const float ShapedBulletScale = 1.3f;
+        private const int MaxRicochetGrowth = 4;
+        private static readonly Color FuseColor = new Color(1f, 0.3f, 0.2f);
+        private static readonly Color ElectricColor = new Color(1f, 0.96f, 0.55f, 0.95f);
+        private static readonly Color SlimeColor = new Color(0.39f, 0.78f, 0.3f, 0.95f);
+        private static readonly Color FrostColor = new Color(0.78f, 0.95f, 1f, 0.9f);
 
         /// <summary>바닥·벽 그림 한 장이 덮는 유닛 수(64px = 2유닛).</summary>
         private const float TileUnits = 2f;
@@ -186,6 +214,7 @@ namespace TapedLoaded.Presentation.Rendering
         private SpritePool _burnGlows;
         private SpritePool _guns;
         private SpritePool _projectiles;
+        private SpritePool _projectileCores;
         private SpritePool _rings;
         private SpritePool _lines;
         private SpritePool _sparks;
@@ -204,6 +233,15 @@ namespace TapedLoaded.Presentation.Rendering
         private SpriteFactory _shapes;
         private ArtLibrary _art;
         private GunSkins _gunSkins;
+        private GunCostumes _costumes;
+
+        /// <summary>총 자리마다 탄 모양과 꼬리(R-69). 총의 Version이 바뀔 때만 다시 정한다.</summary>
+        private readonly GunLookState[] _looks = new GunLookState[MaxGunSlots];
+
+        // 부품을 붙인 순간의 번쩍임(R-69). 총 자리마다 하나. 총마다 마지막으로 본 Version은 총 개체에 붙여 둔다(런 내내 같은 총).
+        private readonly AttachFlash[] _attachFlashes = new AttachFlash[MaxGunSlots];
+        private readonly ConditionalWeakTable<Gun, SeenGun> _seenGuns = new ConditionalWeakTable<Gun, SeenGun>();
+        private static readonly ConditionalWeakTable<Gun, SeenGun>.CreateValueCallback NewSeenGun = _ => new SeenGun();
 
         // 카메라: 따라가는 자리(부드럽게)와 흔들림을 따로 두고, 그린 자리는 도트 격자에 맞춘다.
         private Vector2 _cameraFocus;
@@ -222,6 +260,7 @@ namespace TapedLoaded.Presentation.Rendering
             _shapes = sprites;
             _art = art;
             _gunSkins = art != null ? new GunSkins(art.TextureOf("gun")) : null;
+            _costumes = _gunSkins != null ? new GunCostumes(_gunSkins) : null;
             Material material = SpriteMaterials.CreateUnlit();
             Transform root = transform;
 
@@ -257,6 +296,7 @@ namespace TapedLoaded.Presentation.Rendering
             _enemyShotGlows = new SpritePool(root, "EnemyShotGlows", sprites.Glow, material, 31);
             _enemyShots = new SpritePool(root, "EnemyShots", sprites.Circle, material, 32);
             _enemyShotCores = new SpritePool(root, "EnemyShotCores", sprites.Circle, material, 33);
+            _projectileCores = new SpritePool(root, "ProjectileCores", sprites.Pixel, material, 34);
             _rings = new SpritePool(root, "Rings", sprites.Ring, material, 40);
             _lines = new SpritePool(root, "Lines", sprites.Square, material, 41);
             _sparks = new SpritePool(root, "Sparks", sprites.Pixel, material, 42);
@@ -276,6 +316,8 @@ namespace TapedLoaded.Presentation.Rendering
             _shakeTime = 0f;
             _walkPhase = 0f;
             _walkClock = 0f;
+            System.Array.Clear(_attachFlashes, 0, _attachFlashes.Length);
+            System.Array.Clear(_looks, 0, _looks.Length);
             gameObject.SetActive(true);
             if (world == null) return;
 
@@ -372,7 +414,7 @@ namespace TapedLoaded.Presentation.Rendering
                         _damageNumbers.Spawn(ToVector2(e.Position), e.Value, HitNumberKind(events, i));
                         break;
                     case CombatEventType.GunFired:
-                        MuzzleFlash(e.GunIndex);
+                        MuzzleFlash(e.GunIndex, e.Value);
                         break;
                     case CombatEventType.Explosion:
                         AddRing(e.Position, e.Value * 2f, ExplosionColor, 0.25f);
@@ -492,7 +534,7 @@ namespace TapedLoaded.Presentation.Rendering
             DrawPlayer(deltaTime);
             _shadows.End();
             DrawGuns();
-            DrawProjectiles();
+            DrawProjectiles(deltaTime);
             DrawEnemyShots();
             DrawEffects(deltaTime);
             DrawParticles(deltaTime);
@@ -957,8 +999,9 @@ namespace TapedLoaded.Presentation.Rendering
             {
                 GunMount mount = mounts[i];
                 Vec2 at = player.Position + mount.Offset;
+                NoticeAttachments(i, mount);
                 SpriteRenderer sprite = _guns.Next();
-                Sprite skin = baseArt != null && _gunSkins != null ? _gunSkins.Get(mount.Gun.Definition.ColorHex) : null;
+                Sprite skin = baseArt != null && _costumes != null ? _costumes.Get(mount.Gun) : null;
 
                 // 열과 고장은 색을 곱해서 보인다. 그림이면 흰색(제 색)에서, 도형이면 총 색에서 시작한다.
                 Color color = skin != null ? Color.white : ColorOf(mount.Gun.Definition.ColorHex);
@@ -979,26 +1022,95 @@ namespace TapedLoaded.Presentation.Rendering
 
                 // 다른 그림과 같은 도트 크기로 그리고, 손잡이를 축으로 마지막에 겨눈 쪽으로 돌린다.
                 // 왼쪽을 겨누면 위아래를 뒤집어 총이 거꾸로 서지 않게 한다.
-                float size = skin.texture.width / WorldPixelsPerUnit;
-                Vec2 aim = mount.Aim;
-                sprite.sprite = skin;
-                sprite.flipX = false;
-                sprite.color = color;
-                sprite.sortingOrder = mount.Offset.Y < 0f ? GunFrontOrder : GunBackOrder;
-                Transform t = sprite.transform;
-                t.position = new Vector3(SnapCoord(at.X), SnapCoord(at.Y), 0f);
-                t.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(aim.Y, aim.X) * Mathf.Rad2Deg);
-                t.localScale = new Vector3(size, aim.X < 0f ? -size : size, 1f);
+                // 그림은 붙은 부품을 테이프로 두른 것이다(R-69, GunCostumes). 여백이 있어도 기준점이 손잡이라 자리는 그대로다.
+                PlaceGun(sprite, skin, at, mount.Aim, color, mount.Offset.Y < 0f ? GunFrontOrder : GunBackOrder);
+
+                // 부품을 붙인 순간(R-69): 흰 실루엣이 깜빡이며 사라진다. 전투가 멈춘 동안(보상 화면)은 하얗게 기다린다.
+                float flash = AttachFlashAlpha(i);
+                Sprite silhouette = flash > 0f ? _costumes.FlashOf(mount.Gun) : null;
+                if (silhouette != null) PlaceGun(_guns.Next(), silhouette, at, mount.Aim, new Color(1f, 1f, 1f, flash), AttachFlashOrder);
             }
 
             _guns.End();
         }
 
-        private void DrawProjectiles()
+        private static void PlaceGun(SpriteRenderer sprite, Sprite art, Vec2 at, Vec2 aim, Color color, int sortingOrder)
+        {
+            float size = art.texture.width / WorldPixelsPerUnit;
+            sprite.sprite = art;
+            sprite.flipX = false;
+            sprite.color = color;
+            sprite.sortingOrder = sortingOrder;
+            Transform t = sprite.transform;
+            t.position = new Vector3(SnapCoord(at.X), SnapCoord(at.Y), 0f);
+            t.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(aim.Y, aim.X) * Mathf.Rad2Deg);
+            t.localScale = new Vector3(size, aim.X < 0f ? -size : size, 1f);
+        }
+
+        /// <summary>
+        /// 총의 Version이 마지막으로 본 것과 다르면(부품을 붙였거나 보강했다) 번쩍임을 건다(R-69).
+        /// 처음 보는 총은 기준만 잡는다. 작업대에서 붙인 부품은 다음 전투가 시작할 때 번쩍인다(총은 런 내내 같은 개체다).
+        /// </summary>
+        private void NoticeAttachments(int index, GunMount mount)
+        {
+            SeenGun seen = _seenGuns.GetValue(mount.Gun, NewSeenGun);
+            int version = mount.Gun.Version;
+            if (seen.Version == version) return;
+            bool first = seen.Version < 0;
+            bool attached = mount.Gun.Parts.Count > seen.PartCount;
+            seen.Version = version;
+            seen.PartCount = mount.Gun.Parts.Count;
+            if (first || index >= _attachFlashes.Length) return;
+
+            _attachFlashes[index] = new AttachFlash
+            {
+                Active = true,
+                StartedAt = _world.Elapsed,
+                BurstPending = true,
+                Color = attached ? GunCostumes.ColorOf(mount.Gun.Parts[mount.Gun.Parts.Count - 1].Definition) : (Color)SparkleColor,
+            };
+        }
+
+        /// <summary>번쩍임 진하기. 전투 시간이 흐르기 시작하면 불똥을 한 번 튀기고, AttachFlashSeconds 동안 깜빡이며 옅어진다.</summary>
+        private float AttachFlashAlpha(int index)
+        {
+            if (index >= _attachFlashes.Length || !_attachFlashes[index].Active) return 0f;
+            AttachFlash flash = _attachFlashes[index];
+            float since = _world.Elapsed - flash.StartedAt;
+            if (flash.BurstPending)
+            {
+                if (since <= 0f) return 0.85f;
+                flash.BurstPending = false;
+                GunMount mount = _world.Guns[index];
+                Vec2 at = _world.Player.Position + mount.Offset;
+                AddRing(at, 1.4f, new Color(flash.Color.r, flash.Color.g, flash.Color.b, 0.9f), 0.3f);
+                SpawnSparks(at, flash.Color, 12, 5f, 0.35f, 2);
+                SpawnSparks(at, Color.white, 6, 3.5f, 0.25f, 1);
+            }
+
+            float t = since / AttachFlashSeconds;
+            if (t >= 1f)
+            {
+                flash.Active = false;
+                _attachFlashes[index] = flash;
+                return 0f;
+            }
+
+            _attachFlashes[index] = flash;
+            bool blink = Mathf.Repeat(since * 12f, 1f) < 0.5f;
+            return (1f - t) * (blink ? 0.85f : 0.35f);
+        }
+
+        private void DrawProjectiles(float deltaTime)
         {
             _projectiles.Begin();
+            _projectileCores.Begin();
             IReadOnlyList<Projectile> projectiles = _world.Projectiles;
             IReadOnlyList<GunMount> mounts = _world.Guns;
+            for (int g = 0; g < mounts.Count && g < _looks.Length; g++) RefreshLook(g, mounts[g]);
+            int trailBudget = MaxTrailParticlesPerFrame;
+            float time = Time.time;
+
             for (int i = 0; i < projectiles.Count; i++)
             {
                 Projectile projectile = projectiles[i];
@@ -1011,20 +1123,134 @@ namespace TapedLoaded.Presentation.Rendering
                     continue;
                 }
 
-                // 강해진 탄(R-31)은 크기에 더해 밝게 칠해 한눈에 보이게 한다.
+                // 강해진 탄(R-31)은 크기에 더해 밝게 칠해 한눈에 보이게 한다. 튕기거나 뚫을수록 세지는 탄(R-51)은 그만큼 커지고 밝아진다.
                 if (projectile.IsEmpowered) color = Color.Lerp(color, Color.white, 0.5f);
+                int ricochets = Mathf.Min(projectile.Ricochets, MaxRicochetGrowth);
+                if (ricochets > 0) color = Color.Lerp(color, Color.white, 0.12f * ricochets);
                 Vector2 at = ToVector2(projectile.Position);
-                float diameter = projectile.Radius * 2f;
+                Vector2 dir = ToVector2(projectile.Direction);
+                float diameter = projectile.Radius * 2f * (1f + RicochetGrowth * ricochets);
 
-                // 꼬리: 지나온 쪽에 작고 옅은 탄 하나.
-                Vector2 back = ToVector2(projectile.Direction) * -diameter * 1.1f;
+                // 꼬리: 지나온 쪽에 작고 옅은 탄 하나. 늘 총 색이라 모양이 바뀌어도 어느 총 탄인지 보인다.
+                Vector2 back = dir * -diameter * 1.1f;
                 Color tail = color;
                 tail.a = 0.45f;
                 PlaceDisc(_projectiles.Next(), at + back, diameter * 0.6f, tail);
-                PlaceDisc(_projectiles.Next(), at, diameter, color);
+
+                // 몸통: 붙은 부품이 정한 모양(R-69, GunLook). 대표 부품 모양은 제 색, 나머지는 총 색.
+                GunLookState look = LookOf(projectile.GunIndex);
+                int px = Mathf.RoundToInt(diameter * WorldPixelsPerUnit);
+                if (look.Shape == BulletShape.Round || px < 4) PlaceDisc(_projectiles.Next(), at, diameter, color);
+                else PlaceBullet(_projectiles.Next(), look.Shape, Mathf.RoundToInt(px * ShapedBulletScale), at, dir, GunLook.HasOwnColors(look.Shape) ? Color.white : color);
+
+                // 폭발 태그: 탄 속에서 붉은 심지가 깜빡인다.
+                if ((look.Trails & BulletTrail.Explosive) != 0 && Mathf.Repeat(time * 10f + i * 0.37f, 1f) < 0.5f)
+                {
+                    int core = Mathf.Clamp(px / 3, 1, 4);
+                    PlacePixel(_projectileCores.Next(), at, core, FuseColor);
+                }
+
+                if (trailBudget > 0) trailBudget -= SpawnTrails(look.Trails, projectile.IsCritical, at, back, diameter, deltaTime);
             }
 
             _projectiles.End();
+            _projectileCores.End();
+        }
+
+        private GunLookState LookOf(int gunIndex) =>
+            gunIndex >= 0 && gunIndex < _looks.Length ? _looks[gunIndex] : default;
+
+        /// <summary>총의 Version이 바뀌었을 때만 탄 모양과 꼬리를 다시 정한다(R-69).</summary>
+        private void RefreshLook(int index, GunMount mount)
+        {
+            Gun gun = mount.Gun;
+            if (_looks[index].Valid && _looks[index].Version == gun.Version) return;
+            _looks[index] = new GunLookState
+            {
+                Valid = true,
+                Version = gun.Version,
+                Shape = GunLook.ShapeOf(gun.Parts),
+                Trails = GunLook.TrailsOf(gun.Parts),
+            };
+        }
+
+        /// <summary>
+        /// 탄 꼬리 입자(R-69): 불씨가 피어오르고, 전기가 지지직 튀고, 끈적한 방울이 떨어지고, 서리 가루가 남는다. 치명타 탄은 반짝인다.
+        /// 초당 개수를 확률로 뿌린다. 만든 입자 수를 돌려준다(한 프레임 상한을 넘지 않게).
+        /// </summary>
+        private int SpawnTrails(BulletTrail trails, bool critical, Vector2 at, Vector2 back, float diameter, float deltaTime)
+        {
+            int spawned = 0;
+            if ((trails & BulletTrail.Fire) != 0 && Random.value < FireTrailRate * deltaTime)
+            {
+                Vector2 from = at + back * 0.6f + Random.insideUnitCircle * diameter * 0.3f;
+                Vector2 rise = new Vector2(Random.Range(-0.4f, 0.4f), Random.Range(0.8f, 1.8f));
+                AddParticle(from, rise, 0f, 0f, Random.Range(0.2f, 0.35f), Random.value < 0.4f ? EmberHotColor : EmberColor, 1, false, 0.6f);
+                spawned++;
+            }
+
+            if ((trails & BulletTrail.Electric) != 0)
+            {
+                if (Random.value < ElectricSparkRate * deltaTime)
+                {
+                    Vector2 jitter = Random.insideUnitCircle * diameter * 0.9f;
+                    AddParticle(at + jitter, Random.insideUnitCircle * 2f, 0f, 0f, 0.08f, ElectricColor, 1, false);
+                    spawned++;
+                }
+
+                if (Random.value < ElectricArcRate * deltaTime)
+                {
+                    Vector2 a = at + Random.insideUnitCircle * diameter * 0.4f;
+                    Vector2 b = a + Random.insideUnitCircle.normalized * diameter * 1.1f;
+                    AddEffect(new TransientEffect(true, a, b, 0f, ElectricColor, 0.05f));
+                }
+            }
+
+            if ((trails & BulletTrail.Slime) != 0 && Random.value < SlimeTrailRate * deltaTime)
+            {
+                AddParticle(at + back * 0.3f, Vector2.zero, 0.08f, 0f, 0.5f, SlimeColor, 2, true);
+                spawned++;
+            }
+
+            if ((trails & BulletTrail.Frost) != 0 && Random.value < FrostTrailRate * deltaTime)
+            {
+                AddParticle(at + back * 0.5f + Random.insideUnitCircle * diameter * 0.4f, Vector2.zero, 0f, 0f, 0.35f, FrostColor, 1, false);
+                spawned++;
+            }
+
+            if (critical && Random.value < CritTwinkleRate * deltaTime)
+            {
+                AddParticle(at + Random.insideUnitCircle * diameter * 0.7f, Vector2.zero, 0f, 0f, 0.15f, CriticalColor, 1, false);
+                spawned++;
+            }
+
+            return spawned;
+        }
+
+        /// <summary>탄 모양 그림(R-69)을 제 픽셀 크기로 놓는다. 방향이 있는 모양만 날아가는 쪽으로 돌린다.</summary>
+        private void PlaceBullet(SpriteRenderer sprite, BulletShape shape, int sizePx, Vector2 center, Vector2 dir, Color color)
+        {
+            Sprite art = _shapes.Bullet(shape, sizePx);
+            sprite.sprite = art;
+            sprite.flipX = false;
+            Transform t = sprite.transform;
+            t.position = Snap(center.x, center.y, art.rect.width, art.rect.height);
+            float angle = GunLook.IsDirectional(shape) && dir.sqrMagnitude > 0.0001f ? Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg : 0f;
+            t.rotation = Quaternion.Euler(0f, 0f, angle);
+            t.localScale = Vector3.one * (SpriteFactory.BulletPixelsPerUnit / WorldPixelsPerUnit);
+            sprite.color = color;
+        }
+
+        /// <summary>sizePx 도트 정사각형 점(외곽선 없음).</summary>
+        private void PlacePixel(SpriteRenderer sprite, Vector2 center, int sizePx, Color color)
+        {
+            sprite.sprite = _shapes.Pixel;
+            sprite.flipX = false;
+            Transform t = sprite.transform;
+            t.position = Snap(center.x, center.y, sizePx, sizePx);
+            t.rotation = Quaternion.identity;
+            t.localScale = new Vector3(sizePx * Px, sizePx * Px, 1f);
+            sprite.color = color;
         }
 
         /// <summary>
@@ -1154,7 +1380,11 @@ namespace TapedLoaded.Presentation.Rendering
             _vignette.color = new Color(1f, 1f, 1f, VignetteAlpha);
         }
 
-        private void MuzzleFlash(int gunIndex)
+        /// <summary>
+        /// 총구 섬광. 한 번에 나간 피해(값)가 클수록 섬광이 크고 불똥이 많다(R-69). 시작 총 한 발(18)이 예전 크기다.
+        /// 총소리가 피해에 따라 가벼움·보통·묵직으로 나뉘는 것과 같은 뜻이다.
+        /// </summary>
+        private void MuzzleFlash(int gunIndex, float volleyDamage)
         {
             IReadOnlyList<GunMount> mounts = _world.Guns;
             if (gunIndex < 0 || gunIndex >= mounts.Count) return;
@@ -1164,11 +1394,14 @@ namespace TapedLoaded.Presentation.Rendering
             Vec2 aim = mount.Aim;
             Vec2 muzzle = _world.Player.Position + mount.Offset + aim * MuzzleReach;
             Color color = Color.Lerp(MuzzleColor, ColorOf(mount.Gun.Definition.ColorHex), 0.25f);
-            AddParticle(ToVector2(muzzle), Vector2.zero, 0f, 0f, 0.05f, MuzzleColor, 3, false);
-            for (int k = 0; k < 2; k++)
+            float strength = Mathf.Sqrt(Mathf.Clamp(volleyDamage / MuzzleBaseDamage, 0.25f, 9f));
+            int core = Mathf.Clamp(Mathf.RoundToInt(3f * strength), 2, 7);
+            int sparks = Mathf.Clamp(Mathf.RoundToInt(2f * strength), 1, 6);
+            AddParticle(ToVector2(muzzle), Vector2.zero, 0f, 0f, 0.05f * Mathf.Max(1f, strength * 0.8f), MuzzleColor, core, false);
+            for (int k = 0; k < sparks; k++)
             {
                 Vector2 dir = Rotate(ToVector2(aim), Random.Range(-35f, 35f));
-                AddParticle(ToVector2(muzzle), dir * Random.Range(3f, 6f), 0f, 0f, 0.08f, color, 1, false);
+                AddParticle(ToVector2(muzzle), dir * Random.Range(3f, 6f) * Mathf.Max(1f, strength * 0.7f), 0f, 0f, 0.08f, color, strength > 1.6f ? 2 : 1, false);
             }
         }
 
@@ -1424,6 +1657,28 @@ namespace TapedLoaded.Presentation.Rendering
                 Duration = duration > 0f ? duration : 0.01f;
                 Remaining = Duration;
             }
+        }
+
+        private struct GunLookState
+        {
+            public bool Valid;
+            public int Version;
+            public BulletShape Shape;
+            public BulletTrail Trails;
+        }
+
+        private struct AttachFlash
+        {
+            public bool Active;
+            public float StartedAt;
+            public bool BurstPending;
+            public Color Color;
+        }
+
+        private sealed class SeenGun
+        {
+            public int Version = -1;
+            public int PartCount;
         }
 
         private sealed class FlashState

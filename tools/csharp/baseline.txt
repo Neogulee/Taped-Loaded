@@ -123,6 +123,7 @@
 [member?] Scripts/Presentation/Rendering/ArtShadow.cs: .Point
 [member?] Scripts/Presentation/Rendering/ArtShadow.cs: .RGBA32
 [member?] Scripts/Presentation/Rendering/ArtShadow.cs: .a
+[member?] Scripts/Presentation/Rendering/CombatRenderer.cs: .Array
 [member?] Scripts/Presentation/Rendering/CombatRenderer.cs: .CreateValueCallback
 [member?] Scripts/Presentation/Rendering/CombatRenderer.cs: .GetValue
 [member?] Scripts/Presentation/Rendering/CombatRenderer.cs: .NextDouble
@@ -132,6 +133,7 @@
 [member?] Scripts/Presentation/Rendering/CombatRenderer.cs: .Tiled
 [member?] Scripts/Presentation/Rendering/CombatRenderer.cs: .a
 [member?] Scripts/Presentation/Rendering/CombatRenderer.cs: .aspect
+[member?] Scripts/Presentation/Rendering/CombatRenderer.cs: .b
 [member?] Scripts/Presentation/Rendering/CombatRenderer.cs: .black
 [member?] Scripts/Presentation/Rendering/CombatRenderer.cs: .flipX
 [member?] Scripts/Presentation/Rendering/CombatRenderer.cs: .g
@@ -147,10 +149,19 @@
 [member?] Scripts/Presentation/Rendering/DamageNumbers.cs: .RemoveRange
 [member?] Scripts/Presentation/Rendering/DamageNumbers.cs: .a
 [member?] Scripts/Presentation/Rendering/DamageNumbers.cs: .sqrMagnitude
+[member?] Scripts/Presentation/Rendering/GunCostumes.cs: .Append
+[member?] Scripts/Presentation/Rendering/GunCostumes.cs: .CreateValueCallback
+[member?] Scripts/Presentation/Rendering/GunCostumes.cs: .GetValue
+[member?] Scripts/Presentation/Rendering/GunCostumes.cs: .Point
+[member?] Scripts/Presentation/Rendering/GunCostumes.cs: .RGBA32
+[member?] Scripts/Presentation/Rendering/GunCostumes.cs: .a
+[member?] Scripts/Presentation/Rendering/GunCostumes.cs: .b
+[member?] Scripts/Presentation/Rendering/GunCostumes.cs: .g
+[member?] Scripts/Presentation/Rendering/GunCostumes.cs: .r
+[member?] Scripts/Presentation/Rendering/GunSkins.cs: .Clone
 [member?] Scripts/Presentation/Rendering/GunSkins.cs: .GetPixels32
 [member?] Scripts/Presentation/Rendering/GunSkins.cs: .Point
 [member?] Scripts/Presentation/Rendering/GunSkins.cs: .RGBA32
-[member?] Scripts/Presentation/Rendering/GunSkins.cs: .ToHtmlStringRGB
 [member?] Scripts/Presentation/Rendering/GunSkins.cs: .a
 [member?] Scripts/Presentation/Rendering/GunSkins.cs: .b
 [member?] Scripts/Presentation/Rendering/GunSkins.cs: .g
@@ -260,6 +271,7 @@
 [member?] Tests/EditMode/GameFlowTests.cs: .IsNotEmpty
 [member?] Tests/EditMode/GunBuildTests.cs: .InvalidOperationException
 [member?] Tests/EditMode/GunBuildTests.cs: .IsPositiveInfinity
+[member?] Tests/EditMode/GunLookTests.cs: .Enum
 [member?] Tests/EditMode/GunNamingTests.cs: .Enum
 [member?] Tests/EditMode/ScreenModelFactoryTests.cs: .Fail
 [member?] Tests/EditMode/TestData.cs: .Inventory

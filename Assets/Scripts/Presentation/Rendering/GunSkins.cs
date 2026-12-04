@@ -32,6 +32,7 @@ namespace TapedLoaded.Presentation.Rendering
 
         private readonly Texture2D _source;
         private readonly Dictionary<string, Sprite> _cache = new Dictionary<string, Sprite>();
+        private readonly Dictionary<string, Color32[]> _pixels = new Dictionary<string, Color32[]>();
 
         /// <param name="source">회색 총 그림. 없으면 Get이 늘 null이다.</param>
         public GunSkins(Texture2D source)
@@ -46,12 +47,51 @@ namespace TapedLoaded.Presentation.Rendering
             string key = colorHex ?? string.Empty;
             if (_cache.TryGetValue(key, out Sprite cached)) return cached;
 
-            Sprite sprite = Build(ColorUtility.TryParseHtmlString(key, out Color color) ? color : Color.white);
+            Sprite sprite = null;
+            if (TryGetPixels(key, out Color32[] pixels))
+            {
+                var texture = new Texture2D(_source.width, _source.height, TextureFormat.RGBA32, false)
+                {
+                    name = _source.name + " (" + key + ")",
+                    filterMode = FilterMode.Point,
+                    wrapMode = TextureWrapMode.Clamp,
+                };
+                texture.SetPixels32(pixels);
+                texture.Apply(false, true);
+                float side = Mathf.Max(texture.width, texture.height);
+                sprite = Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height), GripPivot, side);
+            }
+
             _cache[key] = sprite;
             return sprite;
         }
 
-        private Sprite Build(Color gunColor)
+        /// <summary>원본 그림의 가로·세로 픽셀 수. 원본이 없으면 0.</summary>
+        public int Width => _source != null ? _source.width : 0;
+
+        public int Height => _source != null ? _source.height : 0;
+
+        /// <summary>
+        /// 그 색으로 칠한 총 그림의 픽셀(왼쪽 아래부터, 가로 줄 순서). 부품을 붙인 겉모습(GunCostumes, R-69)이 이 위에 그린다.
+        /// 돌려준 배열은 새로 복사한 것이라 고쳐도 된다. 원본이 없거나 읽을 수 없으면 false.
+        /// </summary>
+        public bool TryGetPixels(string colorHex, out Color32[] pixels)
+        {
+            pixels = null;
+            if (_source == null) return false;
+            string key = colorHex ?? string.Empty;
+            if (!_pixels.TryGetValue(key, out Color32[] recolored))
+            {
+                recolored = Recolor(ColorUtility.TryParseHtmlString(key, out Color color) ? color : Color.white);
+                _pixels[key] = recolored;
+            }
+
+            if (recolored == null) return false;
+            pixels = (Color32[])recolored.Clone();
+            return true;
+        }
+
+        private Color32[] Recolor(Color gunColor)
         {
             Color32[] pixels;
             try
@@ -86,16 +126,7 @@ namespace TapedLoaded.Presentation.Rendering
                 pixels[i] = new Color32(ToByte(mixed.r), ToByte(mixed.g), ToByte(mixed.b), p.a);
             }
 
-            var texture = new Texture2D(_source.width, _source.height, TextureFormat.RGBA32, false)
-            {
-                name = _source.name + " (" + ColorUtility.ToHtmlStringRGB(gunColor) + ")",
-                filterMode = FilterMode.Point,
-                wrapMode = TextureWrapMode.Clamp,
-            };
-            texture.SetPixels32(pixels);
-            texture.Apply(false, true);
-            float side = Mathf.Max(texture.width, texture.height);
-            return Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height), GripPivot, side);
+            return pixels;
         }
 
         private static int PaletteIndex(Color32[] colors, Color32 p)

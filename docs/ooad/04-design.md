@@ -758,12 +758,26 @@ classDiagram
     class GunSkins {
         +Vector2 GripPivot$
         +Get(string colorHex) Sprite
+        +TryGetPixels(string colorHex, Color32[]) bool
+    }
+    class GunCostumes {
+        +Get(Gun) Sprite
+        +FlashOf(Gun) Sprite
+        +ColorOf(PartDefinition)$ Color
+    }
+    class GunLook {
+        +ShapeOf(parts, extra)$ BulletShape
+        +TrailsOf(parts)$ BulletTrail
+        +TryLumpTag(PartDefinition, PartTag)$ bool
+        +LumpSizeOf(float weight)$ LumpSize
     }
     class SpriteFactory {
         +Sprite Circle
         +Sprite Ring
         +Sprite Square
         +Sprite Floor
+        +Disc(int diameter) Sprite
+        +Bullet(BulletShape, int size) Sprite
     }
     class CombatRenderer
     class GameBootstrapper
@@ -773,7 +787,11 @@ classDiagram
     GameBootstrapper ..> ArtLibrary : 만들어 렌더러에 건넨다
     ArtLibrary *-- ArtShadow : 그림마다 한 번 재서 만든다
     CombatRenderer --> ArtShadow : 발밑에 깐다
-    CombatRenderer --> GunSkins : 총 색마다 칠한 총 그림
+    CombatRenderer --> GunCostumes : 부품을 두른 총 그림(R-69)
+    GunCostumes --> GunSkins : 총 색 픽셀 위에 그린다
+    GunCostumes ..> GunLook : 덩이 태그·크기
+    CombatRenderer ..> GunLook : 탄 모양·꼬리(R-69)
+    SpriteFactory ..> GunLook : 방향·제 색
 ```
 
 - **그림은 id로 찾는다.** `ArtLibrary`는 시작할 때 `Resources/Art/`의 PNG를 모두 읽는다. 이름이 곧 id다: `player`, `gun`, `floor`, 적은 `EnemyDefinition.Id`(`mini_cleaner`, `robot_vacuum` …). 모습이 여럿인 것은 `<id>-<번호>`로 두고(잡동사니 `junk-1`~`junk-9`), `GetLook(id, key)`가 key로 하나를 고른다. 같은 key면 늘 같은 그림이다. 그래서 id에는 `-`를 쓰지 않는다. 개체 그림은 한 변이 1유닛인 스프라이트로 만들어 도형과 같은 자리·크기 계산을 쓴다. 콘텐츠에 그림 경로를 넣지 않았다. Content는 순수 C#이고, 그림을 바꿔도 규칙 쪽은 몰라도 된다.
@@ -795,7 +813,14 @@ classDiagram
   - *피해 숫자(`DamageNumbers`).* 세계는 이미 `Hit`(값 = 들어간 피해) 뒤에 같은 자리로 `ShieldBlocked`·`CriticalHit`를 남기므로, 렌더러가 `Hit`을 받으면 바로 뒤의 같은 자리 이벤트를 훑어 종류(보통·치명·막힘)를 정한다(`HitNumberKind`). `PlayerHurt`는 주인공 자리에 빨간 숫자다. 도메인은 바꾸지 않았다. 글자는 IMGUI 글꼴 대신 코드로 그린 5×7 도트 글리프(0~9와 "!", 1도트 외곽선, 속은 흰색이라 색을 곱하면 속만 물든다)를 1유닛 = 32px로 늘이지 않고 쓰며, 왼쪽 아래를 도트 격자에 맞춘다. 글리프는 외곽선 한 줄씩 겹쳐 붙인다. 맞은 자리 0.35 위에서 좌우로 ±0.18 흩어져 시작해 0.75초 동안 0.5유닛을 감속하며 오르고 마지막 0.25초에 옅어진다. 0.12초 안에 0.6유닛 안의 같은 종류는 새로 띄우지 않고 더한다. 최대 72개, 넘치면 오래된 것부터 버린다. 화면 글꼴(Galmuri)을 월드 위에 쓰지 않은 까닭: IMGUI는 카메라 격자와 따로 놀아 움직일 때 숫자 도트가 그림과 어긋나고, 12px 글꼴은 화면 배율에 따라 도트 크기가 그림과 달라진다. ~~폭발·연쇄·화상은 이벤트를 남기지 않아 숫자가 없다~~ → 화상은 세계가 0.5초씩 묶어 `BurnDamage`로 알리고(R-65), 렌더러는 그것을 `DamageNumberKind.Burn`으로 띄운다: 주황(1, 0.55, 0.15) 숫자 앞에 5×7 불꽃 글리프, 맞은 자리 0.15 위·오른쪽 0.3~0.48에서 시작해 탄 숫자의 반만 떠오른다. 이미 묶여 오므로 합치지 않는다(나란히 타는 적의 숫자가 하나로 뭉치지 않게). 묶기를 렌더러가 아닌 세계에서 하는 까닭: 렌더러는 개체마다 상태를 들지 않고(번쩍임 박자만 예외), 세계에서 하면 "알린 합 = 실제 화상 피해"를 테스트로 지킬 수 있다. 폭발·연쇄(`IHitContext.DealTriggerDamage`)는 아직 이벤트가 없어 숫자가 없다.
   - *흔들림.* 주인공이 맞으면 0.18, 보스를 잡으면 0.35, 반경 1 넘는 폭발은 0.08유닛만큼 0.22초 동안 흔들고 점점 줄인다. 더 센 흔들림이 진행 중이면 약한 것은 무시한다.
   - *방 분위기.* 바닥 64px 타일(2유닛, 방 색을 곱한다). ~~바닥 장식(`decal-1` 기름 얼룩, `decal-2` 흩어진 나사)을 넓이 × 0.07개, 그림 제 색으로 흩뿌린다~~ → Unity에서 보니 큰 방에 백 개 넘게 깔려 얼룩은 적처럼, 나사는 잡동사니처럼 보여 지저분했다(6차, 사용자 지적). 나사(`decal-2`)는 지웠고, 얼룩은 색과 외곽선을 버린 모양만(`FlashOf` 실루엣) 검게 알파 0.08~0.11로, 넓이 × 0.01개만 깐다. 90° 단위로 돌리고 뒤집어 반복이 덜 보이게 한다. 사용자 스크린숏 바닥에 알파 0.08~0.16을 얹어 비교해 0.1로 정했다. 원칙: 바닥은 낮은 대비로 두고, 적·탄·주울 것만 눈에 띄게 한다. 방 크기·색으로 정한 시드라 같은 방은 늘 같은 자리다. 벽은 벽돌 타일(`wall`)을 이어 깔고 방 색을 35% 어둡게 곱한다. 위쪽 벽 아래 바닥에 12도트 반투명 그림자 띠를 깐다. 화면 가장자리는 부드러운 비네트(알파 0.42, 가운데 45%까지 투명)로 어둡게 한다. 비네트와 적 탄의 빛 번짐만 빛이라서 부드러운 그러데이션이다.
-  - 그리는 순서: 바닥 −100, 장식 −98, 벽 그림자 −97, 벽 −96, 테두리 −95, 그림자 −10, … 주인공 20, 탄 30·31, 고리 40, 선 41, 파편 42, 피해 숫자 45, 비네트 90.
+  - 그리는 순서: 바닥 −100, 장식 −98, 벽 그림자 −97, 벽 −96, 테두리 −95, 그림자 −10, … 주인공 20, 부품 붙인 순간 총 번쩍임 22(R-69), 탄 30·31, 고리 40, 선 41, 파편 42, 탄 속 심지 34(R-69), 피해 숫자 45, 비네트 90.
+- **붙인 부품이 보인다(R-69).** "총이 강화되는 게 눈에 전혀 안 띈다"를 받아 아이작처럼 총(캐릭터 겉모습)과 탄(눈물)을 같이 바꿨다. 규칙(어떤 모양·꼬리·덩이인지)은 순수 C#인 `App.Models.GunLook`이 정하고 테스트한다. 렌더러는 그리기만 한다.
+  - *총 겉모습(`GunCostumes`).* `GunSkins.TryGetPixels`로 받은 총 색 픽셀을 둘레 여백 10도트 캔버스(36×36) 가운데에 놓고, 부품마다 총열에 1도트 테이프(외곽선은 남긴다)와 덩이를 그려 한 장으로 굽는다. 기준점은 손잡이를 여백만큼 옮긴 자리라 총 자리는 그대로다. 덩이 자리 열 곳은 gun.png에 맞춰 손으로 정했고(위 6·아래 2·개머리 2, 뒤 넷은 덩이 위에 쌓는다), 열 개가 넘으면 같은 자리를 더 높이 쓴다. 생김새는 첫 태그로 정한 네 가지(막대·공·꼬챙이·상자)와 작은 표시(심지·불꽃·단자·불씨·반짝임·자석 끝), 크기는 무게 세 단계(4·5·6도트)다. 같은 색·같은 부품 id 순서면 같은 그림이라 열쇠 문자열로 한 번만 굽고, 총마다 마지막으로 본 `Version`을 `ConditionalWeakTable`에 둬서 매 프레임 열쇠를 만들지 않는다. 처음 2도트 테이프는 부품 다섯 개면 총열이 거의 다 회색이 되어 총 색이 안 보여서 1도트로 줄였다.
+  - *탄 모양(`SpriteFactory.Bullet`).* 모양마다 안쪽 판정 함수를 두고, 안쪽 가장자리를 외곽선으로 바꾼 뒤 그늘·밝은 점을 찍는다. 총 색을 곱하는 모양은 몸통이 흰색·그늘이 회색이고, 제 색 모양(팝콘·너트·완두콩)은 색을 구워 둔다. 모양이 바뀐 탄은 판정 지름의 1.3배 도트로 만든다(8도트 그대로는 모양이 안 읽혔다). 1유닛 = 32px로 만들어 늘이지 않고, 바늘·화살촉·예광탄·불씨만 날아가는 쪽으로 돌린다. 꼬리 탄(작은 원)은 늘 총 색이다.
+  - *꼬리(`CombatRenderer.SpawnTrails`).* 탄 하나당 초당 개수를 확률로 뿌리고 한 프레임에 48개까지만 만든다(연사·산탄). 폭발은 입자 대신 탄 속 붉은 점을 깜빡인다. 튕김 성장(R-51)은 `Projectile.Ricochets`(그동안 화면이 안 쓰던 값)로 크기 +15%씩 네 번까지.
+  - *붙이는 순간.* 총마다 마지막으로 본 `Gun.Version`과 부품 수를 기억해서, 바뀌면 그 총 자리에 번쩍임을 건다. 시간은 `CombatWorld.Elapsed`로 재서 보상 화면처럼 전투가 멈춘 동안은 하얗게 기다리고, 시간이 흐르면 부품 색 불똥·고리를 한 번 튀기고 0.6초 동안 깜빡이며 옅어진다. 흰 실루엣은 `GunCostumes`가 겉모습과 같이 굽는다(`ArtLibrary.FlashOf`는 읽을 수 있는 텍스처가 필요한데 구운 텍스처는 읽기를 끈다).
+  - *총구 섬광.* `GunFired`의 값(한 번에 나간 피해)을 18로 나눈 것의 제곱근만큼 가운데 점(2~7도트)과 불똥(1~6개)을 키운다.
+  - 하지 않은 것: 레시피 조합(규칙 5와 부딪힌다), 덩이 대신 부품 그림(카드 아이콘은 32px라 줄여야 하고 도트 규칙과 부딪힌다. 작은 그림을 따로 뽑을지는 보고 정한다), 붙인 부품 이름 띄우기(카드에서 이미 봤다).
 - ~~**비교용 스위치(임시).** G로 도형 → PixelLab → Retro Diffusion 묶음을 바꾼다~~ → Retro Diffusion으로 정해서 없앴다. `IArtSwitch`, 묶음 폴더, PlayerPrefs도 같이 없앴다.
 - **그림 만들기는 Unity 밖에서.** `tools/art/recipes.py`에 id·크기·대상 설명·스타일과 팔레트를 두고, `tools/art/generate.py`가 값을 `check_cost`로 먼저 보여 준 뒤 `--yes`일 때만 후보를 뽑아 `tools/art/out/`에 쌓는다. 몸이 잘린 후보는 `--outpaint id=번호 --expand right=24`로 잘린 쪽을 넓혀 새 후보로 만든다. `--pick id=번호`로 고른 후보만 다듬어(반투명 끊기, 투명 바깥 잘라 정사각형, 타일은 그대로) 점 필터·압축 없음·밉맵 없음·2의 거듭제곱으로 안 맞추는(`nPOTScale: 0`) `.meta`와 함께 넣는다. 픽셀은 늘이거나 줄이지 않는다(시트 물건만 예외, 아래). `.meta`가 깨지면(4차에 두 번 머지 충돌 표시가 남았다) Unity는 말없이 기본 설정으로 들여서 22px 주인공이 16px로 줄고 뭉개진다. `.meta`는 Unity(6000.5)가 다시 쓰는 모양 그대로 쓴다. 모양이 다르면 Unity가 열면서 고쳐 쓰고, 그 사이 도구가 같은 파일을 고치면 머지 충돌이 난다. 깨진 `.meta`는 `--metas`로 다시 쓴다(guid는 지킨다).
 - **같은 모습 지키기와 시트.** 주인공을 다시 뽑을 때는 지금 그림을 `--reference`로 줘서(작은 그림은 점 그대로 128px 이상으로 키워 보낸다) 같은 생쥐를 그리게 했다. 잡동사니는 `rd_pro__inventory_items` 시트 한 장(256×256)에 물건 여러 개를 그리게 하고, `--cut`으로 덩어리마다 잘라 본 뒤 `--pick junk=4-1,4-2,…`로 골라 넣는다. 넣을 때 `junk-1`부터 번호를 새로 붙이고 예전 `junk.png`·`junk-*.png`는 지운다. 물건이 26~36px로 나와서 시트 물건만은 16px 칸에 맞게 줄인다(면적 평균 → 팔레트 색 → 안쪽 외곽선). 칸마다 가장 많은 색을 고르는 정수 배 줄이기도 해 봤는데 1px 외곽선과 용수철 같은 가는 선을 잃었다.
@@ -1037,7 +1062,7 @@ sequenceDiagram
 
 ### 새 태그 추가
 
-`PartTag`에 값을 더하면 `UiText.TagName`(태그 이름)과 `UiText.GunNoun`(그 태그가 가장 많을 때의 총 이름, R-35)에 한 줄씩 더한다. 총 이름을 빠뜨리면 `GunNamingTests.EveryTag_HasAGunNoun`이 실패한다.
+`PartTag`에 값을 더하면 `UiText.TagName`(태그 이름)과 `UiText.GunNoun`(그 태그가 가장 많을 때의 총 이름, R-35)에 한 줄씩 더한다. 총 이름을 빠뜨리면 `GunNamingTests.EveryTag_HasAGunNoun`이 실패한다. 겉모습(R-69)도 정한다: `GunLook.ShapeOf(PartTag)`(탄 모양)와 `TrailOf`(꼬리), `GunCostumes.TagColor`·`KindOf`(총 위 덩이). 모양도 꼬리도 없으면 `GunLookTests.EveryTag_ChangesTheBulletOrItsTrail_ExceptSplitAndReliability`가 실패한다.
 
 ### 새 적 행동 추가(예: 숨었다 튀어나오는 로봇)
 
@@ -1128,6 +1153,7 @@ sequenceDiagram
 | R-50 실제로 준 피해(총마다, 총 정보에서만) | `CombatWorld.ApplyDamage`(총 자리 받음)·`DamageDealtBy`, `Enemy.BurnGunIndex`, `RunStatistics.DamageDealtBy`·`AddGunDamage`, `RunSession.RecordCombat`, `GameFlow.LiveCombatWorld`·`ToggleGunInfo`(결과 화면에서도), `GunInfoState.Enter`, `ScreenModelFactory.CreateGunInfo`(진행 중 전투 더함), `GunDamageViewModel`, `GunInfoScreen.DrawDamage`(몫 막대) | `CombatWorldTests.DamageDealtBy_CountsEachGunSeparately`, `DamageDealtBy_CountsBurnForTheGunThatLitIt`, `DamageDealtBy_LeavesOutOverkill`, `RunSessionTests.RecordCombat_AddsUpDamageByGun`, `ScreenModelFactoryTests.GunInfo_ShowsEachGunsRunDamageAndShare`, `GunInfo_AddsDamageOfTheFightInProgress`, `Result_LeavesGunDamageToGunInfo`, `GameFlowTests.PlayerDeath_ShowsDefeat`(결과 화면에서 총 정보 열고 닫기). 화면 배치는 Unity로 본다 |
 | R-66 방어구 | `Armor`, `BodyContribution`, `BodyBuild`, `BodyRules`, `RunSession.Armor`·`ArmorSlot`·`TakeRewardToArmor`·`TryAttachFromBagToArmor`·`TryReinforceArmor`, `CombatSetup.Body`, `PlayerAvatar`(방어력·재생·줍는 범위), `CombatWorld.HurtPlayer`·`Regenerate`·`RefreshBody`, `CombatState.OnUncovered`, `RewardState`·`WorkbenchState`(번호 3), `ArmorTextFormatter`, `ScreenModelFactory.CreatePreviews`·`CreateGunAndArmorCards`·`CreateReinforceOptions`, `RewardScreen`·`WorkbenchScreen`(4칸), 생존 측정 `ci/TapedLoaded.Balance/Survival.cs`·`KiteBot.cs` | `ArmorTests`(13개), `ScreenModelFactoryTests.Workbench_PreviewsEveryBagPartOnEveryGun`·`Shop_PreviewsUnsoldParts_AndDropsThePreviewOnceSold`, `GameFlowTests`(총 정보 4칸) |
 | R-67 종류별 등장 상한 | `EnemyDefinition.MaxAlive`, `CombatWorld.SpawnWave`·`CountAlive`, `BuiltInEnemies.Sprinkler/Washer` | `CombatWorldTests.WaveSpawns_StopAtPerKindCap_WhileOthersKeepComing`, `CombatWorldTests.BuiltInContent_HeavyShooters_AreCapped` |
+| R-69 붙인 부품이 보인다 | `GunLook`(`ShapeOf`·`TrailsOf`·`TryLumpTag`·`LumpSizeOf`, 대표 부품 표), `GunCostumes`, `GunSkins.TryGetPixels`, `SpriteFactory.Bullet`, `CombatRenderer`(`DrawGuns`·`NoticeAttachments`·`AttachFlashAlpha`, `DrawProjectiles`·`RefreshLook`·`SpawnTrails`·`PlaceBullet`, `MuzzleFlash`) | `GunLookTests` 전체(`Shape_FollowsTheMostCommonTag_LikeTheGunName`, `SignatureParts_ReplaceTheShape_FirstAttachedWins`, `Trails_StackFromEveryPartsTags`, `Lump_UsesTheFirstTag_AndGrowsWithWeight`, `SignatureParts_ExistInTheContent`, `EveryTag_ChangesTheBulletOrItsTrail_ExceptSplitAndReliability`). 그림은 Unity에서 본다 |
 | 효과음(요구사항 규칙 21, NFR-07) | `SoundCue`, `ISoundEffects`, `SilentSoundEffects`, `GameStateBase.PlayResult`, 상태 객체들, `CombatViewGroup`, `CombatEventType.GunFired`, `SoundSynth`, `SoundBank`, `SfxPlayer`, `SoftClipper`, `CombatAudio`, `FlowSounds` | `GameFlowTests.Sounds_FollowWhatHappened_FromDepartToReward`, 흐름 테스트마다 마지막 신호 확인(거절·클리어·보강·패배·사기·승리), `GameFlowTests.CombatViewGroup_PassesEveryCallToEachView`, `CombatWorldTests.GunFired_ComesOncePerVolley_WithTheVolleyDamage`. 소리 자체는 같은 계산을 파이썬으로 돌려 들어 보고 확인했다(유니티 테스트 없음) |
 | R-37 AI 그림 | `ArtLibrary`(`Get`, 모습 여럿 `GetLook`, `GetTile`, 그림자 `ShadowOf`, 부품 아이콘 `PartIconOf`), `PartCardViewModel.PartId`, `ImGuiDraw.PartIcon`·`PartCard`·`PartCardBody`(아이콘 칸), `ArtShadow`(그림을 재서 만든 픽셀 그림자), `GunSkins`(테이프만 칠한 총 그림), `GunMount.Aim`(겨눈 방향), `CombatRenderer`(그림·도형 고르기, 총·바닥 색 곱하기, 좌우 뒤집기, 잡동사니 모습 고르기, `DrawShadow`), `GameBootstrapper`, `tools/art/` | `ArtAssetTests.EveryEnemy_AndThePlayerSide_HaveArt`(id마다 그림 파일이 있다), `Junk_HasSeveralLooks`(잡동사니 모습이 둘 이상이다), `EveryPart_HasA32pxCardIcon`(부품마다 32px 카드 아이콘이 있다), `TextFormattingTests.Card_CarriesThePartId`(카드가 아이콘을 찾을 부품 id를 든다), `ArtTextures_ImportWithTheirOwnPixels`(2의 거듭제곱 맞추기·밉맵·압축 없이 점 필터로 들인다). 보이는 모양·크기·그리는 순서와 그림자의 크기·자리·진하기는 플레이로 확인 |
 | R-40 도트 규칙과 손맛 연출 | `CombatRenderer`(`WorldPixelsPerUnit`, `ArtSize`, `Snap`, `ApplyCamera`·`Shake`, 걸음·들썩임, `FlashOf`·`IsFlashing`으로 번쩍임, `DrawBurn`·`HeatOf`로 불타는 적, 파티클, `HitNumberKind`, `DamageNumbers`(피해 숫자), `ScatterDecals`, 벽 타일, 비네트), `ArtLibrary.FlashOf`·`HeatOf`, `SpriteFactory`(`Disc`·`Dot`, 도트 원·고리, `Pixel`, `Vignette`, `Glow`), `DrawEnemyShots`(적 탄 빛 번짐), `tools/art/recipes.py`(32px 기준) | `CombatWorldTests.Burn_DoesNotKeepTheEnemyFlashing`(화상으로는 번쩍이지 않는다). 나머지는 Unity 화면 코드라 테스트 없음. `ArtAssetTests`가 새 그림(`wall`, `decal-*`)의 들이는 설정도 본다. 도트 크기·떨림·연출 세기는 플레이로 확인 |
