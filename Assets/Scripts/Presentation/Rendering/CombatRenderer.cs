@@ -144,7 +144,7 @@ namespace TapedLoaded.Presentation.Rendering
         private static readonly Color HazardColor = new Color(1f, 0.45f, 0.15f);
         private static readonly Color HazardCoreColor = new Color(1f, 0.8f, 0.35f);
         private const float HazardMaxAlpha = 0.55f;
-        private static readonly Color SteamColor = new Color(1f, 1f, 1f, 0.7f);
+        private static readonly Color HazardSteamColor = new Color(1f, 1f, 1f, 0.7f);
 
         // 화염 방사(R-39) 불길 색: 갓 나온 속불 → 주황 → 사라지는 붉은 끝.
         private static readonly Color FlameCoreColor = new Color(1f, 0.93f, 0.55f);
@@ -561,7 +561,7 @@ namespace TapedLoaded.Presentation.Rendering
                 if (Random.value < deltaTime * 1.5f * heat)
                 {
                     var from = new Vector2(hazard.Position.X + Random.Range(-0.3f, 0.3f) * hazard.Radius, hazard.Position.Y);
-                    AddParticle(from, new Vector2(Random.Range(-0.1f, 0.1f), Random.Range(0.5f, 1f)), 0f, 0f, 0.5f, SteamColor, 1, false, 0.6f);
+                    AddParticle(from, new Vector2(Random.Range(-0.1f, 0.1f), Random.Range(0.5f, 1f)), 0f, 0f, 0.5f, HazardSteamColor, 1, false, 0.6f);
                 }
             }
 
