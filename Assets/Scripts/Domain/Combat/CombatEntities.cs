@@ -101,6 +101,13 @@ namespace TapedLoaded.Domain.Combat
 
         public bool IsBurning => BurnTimer > 0f;
 
+        /// <summary>젖어 있는 남은 시간(R-51). 젖은 동안 전기 연쇄 피해를 <see cref="WetShockMultiplier"/>배로 받는다.</summary>
+        public float WetTimer { get; internal set; }
+
+        public float WetShockMultiplier { get; internal set; }
+
+        public bool IsWet => WetTimer > 0f;
+
         /// <summary>아직 움직이지 않은 밀림 거리(R-22).</summary>
         public Vec2 KnockbackRemaining { get; internal set; }
 
@@ -147,6 +154,8 @@ namespace TapedLoaded.Domain.Combat
             HitFlashTimer = 0f;
             BurnDamagePerSecond = 0f;
             BurnTimer = 0f;
+            WetTimer = 0f;
+            WetShockMultiplier = 1f;
             KnockbackRemaining = Vec2.Zero;
             Phase = 0;
             PhaseTimer = 0f;
@@ -212,6 +221,12 @@ namespace TapedLoaded.Domain.Combat
         /// <summary>과열 뒤 탄이나 큰 탄(R-31). 피해와 크기에 이미 배율이 곱해져 있다.</summary>
         public bool IsEmpowered { get; private set; }
 
+        /// <summary>튕기거나 뚫을 때마다 피해에 더해지는 양(R-50). 쏠 때 피해 × 비율로 정해 두고, 튕길 때마다 한 번씩 더한다.</summary>
+        public float RicochetGain { get; private set; }
+
+        /// <summary>지금까지 튕기거나 뚫은 횟수(R-50). 화면이 탄을 키워 그릴 때 쓴다.</summary>
+        public int Ricochets { get; private set; }
+
         internal void Reset(Vec2 position, Vec2 direction, GunStats stats, int gunIndex)
         {
             Position = position;
@@ -228,7 +243,22 @@ namespace TapedLoaded.Domain.Combat
             IsAlive = true;
             IsCritical = false;
             IsEmpowered = false;
+            RicochetGain = 0f;
+            Ricochets = 0;
             ForgetHits();
+        }
+
+        /// <summary>R-50: 쏠 때(치명·강화를 곱한 뒤) 부른다. 지금 피해의 비율을 튕길 때마다 더할 양으로 정한다.</summary>
+        internal void ArmRicochet(float bonusRatio)
+        {
+            RicochetGain = bonusRatio > 0f ? Damage * bonusRatio : 0f;
+        }
+
+        /// <summary>R-50: 적에게 튕기거나, 적을 뚫거나, 벽에 튕겼다. 다음 적중부터 피해가 오른다.</summary>
+        internal void Ricochet()
+        {
+            Ricochets++;
+            if (RicochetGain > 0f) Damage += RicochetGain;
         }
 
         internal void MakeCritical(float multiplier)

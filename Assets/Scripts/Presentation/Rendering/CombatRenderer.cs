@@ -92,6 +92,12 @@ namespace TapedLoaded.Presentation.Rendering
         private const float BurnGlowMinAlpha = 0.25f;
         private const float BurnGlowMaxAlpha = 0.6f;
         private const float EmbersPerSecondPerUnit = 7f;
+
+        /// <summary>젖은 적(R-51)에서 떨어지는 물방울 수(초당, 몸 크기 1당).</summary>
+        private const float DripsPerSecondPerUnit = 5f;
+
+        private static readonly Color WetTint = new Color(0.45f, 0.85f, 0.95f);
+        private static readonly Color DripColor = new Color(0.55f, 0.85f, 1f, 0.9f);
         private static readonly Color CriticalColor = new Color(1f, 0.95f, 0.35f, 1f);
         private static readonly Color EnemyShotColor = new Color(0.86f, 0.72f, 1f);
         private static readonly Color TelegraphColor = new Color(1f, 0.3f, 0.25f, 0.85f);
@@ -347,6 +353,11 @@ namespace TapedLoaded.Presentation.Rendering
                     case CombatEventType.ChainArc:
                         AddLine(e.Position, e.Position2, ChainColor, 0.12f);
                         break;
+                    case CombatEventType.WetShock:
+                        // R-51: 젖은 적이 배로 감전됐다. 물보라와 불꽃이 같이 튄다.
+                        AddRing(e.Position, 0.7f, ChainColor, 0.12f);
+                        SpawnSparks(e.Position, DripColor, 5, 4f, 0.2f, 1);
+                        break;
                     case CombatEventType.CriticalHit:
                         AddRing(e.Position, 0.9f, CriticalColor, 0.15f);
                         SpawnSparks(e.Position, CriticalColor, 6, 6f, 0.22f, 2);
@@ -579,6 +590,7 @@ namespace TapedLoaded.Presentation.Rendering
                 }
 
                 if (enemy.SlowTimer > 0f) color = Color.Lerp(color, SlowTint, 0.4f);
+                if (enemy.IsWet) color = Color.Lerp(color, WetTint, 0.3f);
                 if (enemy.IsBurning && art == null) color = Color.Lerp(color, BurnTint, 0.35f + 0.25f * Mathf.PingPong(Time.time * 6f, 1f));
 
                 Sprite drawn = art;
@@ -615,6 +627,7 @@ namespace TapedLoaded.Presentation.Rendering
 
                 // 번쩍이는 동안에는 흰 실루엣이 덮으므로 불빛은 얹지 않는다(불씨는 계속 피어오른다).
                 if (enemy.IsBurning) DrawBurn(art, drawnAt, flip, phase, size, drawn == art, deltaTime);
+                if (enemy.IsWet) DrawDrips(drawnAt, size, deltaTime);
                 if (shield != null) DrawShield(enemy);
                 if (enemy.IsElite) DrawEliteMarks(enemy);
             }
@@ -686,6 +699,14 @@ namespace TapedLoaded.Presentation.Rendering
                 Color ember = Color.Lerp(EmberColor, EmberHotColor, Random.value);
                 AddParticle(from, velocity, 0f, 0f, Random.Range(0.35f, 0.65f), ember, 1, false, 0.6f);
             }
+        }
+
+        /// <summary>R-51: 젖은 적은 몸 아래쪽에서 물방울이 똑똑 떨어진다.</summary>
+        private void DrawDrips(Vector2 center, float size, float deltaTime)
+        {
+            if (Random.value >= deltaTime * DripsPerSecondPerUnit * Mathf.Max(0.5f, size)) return;
+            var from = new Vector2(center.x + Random.Range(-0.3f, 0.3f) * size, center.y - Random.Range(0f, 0.2f) * size);
+            AddParticle(from, new Vector2(0f, -0.6f), 0.15f, 0f, Random.Range(0.3f, 0.5f), DripColor, 1, true);
         }
 
         /// <summary>

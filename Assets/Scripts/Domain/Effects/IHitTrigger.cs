@@ -35,6 +35,12 @@ namespace TapedLoaded.Domain.Effects
         /// <summary>적중 효과로 주는 피해. 이 피해는 다른 적중 효과를 다시 일으키지 않는다(R-08).</summary>
         void DealTriggerDamage(ICombatTarget target, float amount, int gunIndex);
 
+        /// <summary>전기 연쇄 피해(R-51). 젖은 대상은 배로 받는다. 이 피해도 다른 적중 효과를 일으키지 않는다(R-08).</summary>
+        void DealShockDamage(ICombatTarget target, float amount, int gunIndex);
+
+        /// <summary>적신다(R-51). 이미 젖었으면 더 긴 남은 시간과 더 큰 배율을 남긴다.</summary>
+        void ApplyWet(ICombatTarget target, float duration, float shockMultiplier);
+
         void ApplySlow(ICombatTarget target, float slowFactor, float duration);
 
         /// <summary>화상(R-21). 이미 타고 있으면 더 센 쪽의 초당 피해와 더 긴 남은 시간을 남긴다.</summary>

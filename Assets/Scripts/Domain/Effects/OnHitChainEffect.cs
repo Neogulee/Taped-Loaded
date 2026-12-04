@@ -75,7 +75,7 @@ namespace TapedLoaded.Domain.Effects
                 if (next == null) break;
 
                 context.NotifyChainArc(from, next.Position, hit.GunIndex);
-                context.DealTriggerDamage(next, damage, hit.GunIndex);
+                context.DealShockDamage(next, damage, hit.GunIndex);
                 _visited.Add(next.Id);
                 current = next;
                 from = current.Position;

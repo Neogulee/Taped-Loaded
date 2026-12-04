@@ -76,12 +76,18 @@ namespace TapedLoaded.Domain.Stats
         /// 과열이 풀리는 열 비율에 더하는 값(R-05, R-41). 기본은 0이라 다 식어야 다시 쏜다. 0.45면 열이 45%까지 식으면 풀린다.
         /// </summary>
         OverheatRecover,
+
+        /// <summary>
+        /// 탄이 적에게 튕기거나(<see cref="Bounce"/>), 적을 뚫거나(<see cref="Pierce"/>), 벽에 튕길(<see cref="WallBounce"/>) 때마다
+        /// 다음 적중부터 더해지는 피해 비율(R-50). 쏠 때 피해(치명·강화 포함)를 기준으로 더해 가며 쌓인다. 0.3이면 한 번마다 +30%.
+        /// </summary>
+        RicochetDamageBonus,
     }
 
     public static class GunStatInfo
     {
         /// <summary>GunStat 항목 수. 열거형에 항목을 추가하면 같이 바꿔야 한다(테스트로 검증).</summary>
-        public const int Count = 23;
+        public const int Count = 24;
 
         /// <summary>치명타 기본 배율. 총 정의에 적지 않아도 이 값에서 시작한다.</summary>
         public const float DefaultCritMultiplier = 2f;
@@ -105,6 +111,7 @@ namespace TapedLoaded.Domain.Stats
                 case GunStat.OverheatBurstBonus:
                 case GunStat.BigShotBonus:
                 case GunStat.OverheatRecover:
+                case GunStat.RicochetDamageBonus:
                     return 0.01f;
                 case GunStat.WeightCapacity: return 0f;
                 default: return 1f;

@@ -101,6 +101,7 @@ namespace TapedLoaded.App.Models
                 case GunStat.BigShotBonus: return "큰 탄 피해";
                 case GunStat.WallBounce: return "벽 튕김";
                 case GunStat.OverheatRecover: return "과열 풀리는 열";
+                case GunStat.RicochetDamageBonus: return "튕길수록 피해";
                 default: return stat.ToString();
             }
         }
@@ -225,6 +226,11 @@ namespace TapedLoaded.App.Models
                 (effect, scale) => $"같은 총의 다른 {UiText.TagName(effect.Tag)} 부품 하나마다 {DescribeModifier(effect.For(1, scale))}",
                 (min, max, scale) => DescribeModifierRange(min.For(1, scale), max.For(1, scale)));
 
+            // R-52: 다른 부품 무게를 힘으로.
+            Register<PerWeightStatEffect>(
+                (effect, scale) => $"같은 총의 다른 부품 무게 1마다 {DescribeModifier(effect.PerUnit.Scaled(scale))}",
+                (min, max, scale) => DescribeModifierRange(min.PerUnit.Scaled(scale), max.PerUnit.Scaled(scale)));
+
             Register<LeanBuildEffect>(
                 (effect, scale) => $"같은 총의 다른 부품이 {effect.MaxOtherParts}개 이하일 때 {DescribeModifier(effect.Modifier.Scaled(scale))}",
                 (min, max, scale) => DescribeModifierRange(min.Modifier.Scaled(scale), max.Modifier.Scaled(scale)));
@@ -265,6 +271,23 @@ namespace TapedLoaded.App.Models
                 (min, max, scale) => PercentRange(
                     min.CreateTrigger(scale).DamageRatioPerSecond,
                     max.CreateTrigger(scale).DamageRatioPerSecond));
+
+            // R-51: 젖음. 피해는 없고 전기 연쇄를 배로 받게 한다.
+            Register<OnHitSoakEffect>(
+                (effect, scale) =>
+                {
+                    SoakTrigger trigger = effect.CreateTrigger(scale);
+                    return $"적중 시 젖음 {TextUtil.Num(trigger.Duration, "0")}초: 젖은 로봇은 전기 피해 {TextUtil.Times(trigger.ShockMultiplier)}";
+                });
+
+            // R-53: 치명타일 때만 터진다.
+            Register<OnCritExplosionEffect>(
+                (effect, scale) =>
+                {
+                    CritExplosionTrigger trigger = effect.CreateTrigger(scale);
+                    return $"치명타 시 폭발: 탄 피해의 {TextUtil.Percent(trigger.DamageRatio)} (반경 {TextUtil.Num(trigger.Radius, "0")}칸)";
+                },
+                (min, max, scale) => PercentRange(min.CreateTrigger(scale).DamageRatio, max.CreateTrigger(scale).DamageRatio));
 
             Register<OnHitKnockbackEffect>(
                 (effect, scale) => $"적중 시 밀치기 {TextUtil.Num(effect.CreateTrigger(scale).Distance, "0")}칸",
@@ -342,6 +365,8 @@ namespace TapedLoaded.App.Models
                         return $"{Rules.BigShotInterval}발마다 큰 탄: 피해 " + percent;
                     case GunStat.OverheatRecover:
                         return "과열이 열 " + TextUtil.Num(modifier.Value * 100f, "0") + "%까지만 식으면 풀림";
+                    case GunStat.RicochetDamageBonus:
+                        return "튕기거나 뚫을 때마다 피해 " + percent + " (쌓임)";
                 }
             }
 
@@ -459,6 +484,7 @@ namespace TapedLoaded.App.Models
                 case GunStat.OverheatBurstBonus:
                 case GunStat.BigShotBonus:
                 case GunStat.OverheatRecover:
+                case GunStat.RicochetDamageBonus:
                     return "%";
                 case GunStat.PatternSpread:
                 case GunStat.Inaccuracy:
@@ -500,6 +526,8 @@ namespace TapedLoaded.App.Models
             RegisterTrigger<SlowTrigger>("둔화");
             RegisterTrigger<BurnTrigger>("화상");
             RegisterTrigger<KnockbackTrigger>("밀치기");
+            RegisterTrigger<SoakTrigger>("젖음");
+            RegisterTrigger<CritExplosionTrigger>("치명 폭발");
         }
 
         public void RegisterTrigger<TTrigger>(string name)
@@ -526,6 +554,7 @@ namespace TapedLoaded.App.Models
             if (stats.Pierce > 0) lines.Add($"관통 {stats.Pierce}");
             if (stats.Bounce > 0) lines.Add($"튕김 {stats.Bounce}");
             if (stats.WallBounce > 0) lines.Add($"벽 튕김 {stats.WallBounce}");
+            if (stats.RicochetDamageBonus > 0f) lines.Add($"튕기거나 뚫을 때마다 피해 +{TextUtil.Percent(stats.RicochetDamageBonus)}");
             if (stats.Homing >= 0.5f) lines.Add($"유도 {TextUtil.Num(stats.Homing, "0")}°/초");
 
             if (stats.CritChance > 0f)
@@ -673,7 +702,25 @@ namespace TapedLoaded.App.Models
                     int count = CountOtherTag(gun.Parts, part, perTag.Tag);
                     lines.Add($"{part.DisplayName}: 다른 {UiText.TagName(perTag.Tag)} 부품 {count}개 → {PartTextFormatter.DescribeModifier(perTag.For(count))}");
                 }
+                else if (effects[e] is PerWeightStatEffect perWeight)
+                {
+                    float weight = OtherWeight(gun.Parts, part);
+                    string result = PerWeightStatEffect.UnitsOf(weight) > 0 ? PartTextFormatter.DescribeModifier(perWeight.For(weight)) : "아직 없음";
+                    lines.Add($"{part.DisplayName}: 다른 부품 무게 {TextUtil.Num(weight, "0.0")} → {result}");
+                }
             }
+        }
+
+        /// <summary>그 부품을 뺀 나머지 무게의 합(R-52).</summary>
+        private static float OtherWeight(IReadOnlyList<PartInstance> parts, PartInstance self)
+        {
+            float total = 0f;
+            for (int i = 0; i < parts.Count; i++)
+            {
+                if (!ReferenceEquals(parts[i], self)) total += parts[i].Weight;
+            }
+
+            return total;
         }
 
         /// <summary>그 부품을 뺀 나머지 가운데 태그가 있는 부품 수(R-33).</summary>
@@ -800,6 +847,10 @@ namespace TapedLoaded.App.Models
             if (b.Pierce != a.Pierce) lines.Add(CountLine("관통", a.Pierce, b.Pierce));
             if (b.Bounce != a.Bounce) lines.Add(CountLine("튕김", a.Bounce, b.Bounce));
             if (b.WallBounce != a.WallBounce) lines.Add(CountLine("벽 튕김", a.WallBounce, b.WallBounce));
+            if (Changed(a.RicochetDamageBonus, b.RicochetDamageBonus, 0.0001f))
+            {
+                lines.Add(Line("튕길수록 피해", "+" + TextUtil.Percent(a.RicochetDamageBonus), "+" + TextUtil.Percent(b.RicochetDamageBonus), Trend(a.RicochetDamageBonus, b.RicochetDamageBonus)));
+            }
             if (Changed(a.Homing, b.Homing, 0.5f)) lines.Add(Line("유도", TextUtil.Num(a.Homing, "0"), TextUtil.Num(b.Homing, "0"), Trend(a.Homing, b.Homing)));
 
             if (lines.Count > 3) lines.RemoveRange(3, lines.Count - 3);

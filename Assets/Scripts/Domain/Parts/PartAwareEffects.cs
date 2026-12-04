@@ -17,6 +17,9 @@ namespace TapedLoaded.Domain.Parts
         /// <summary>이 총에 붙은 다른 부품 가운데 태그가 있는 부품 수.</summary>
         int CountOtherTag(PartTag tag);
 
+        /// <summary>이 총에 붙은 다른 부품 무게의 합(R-52).</summary>
+        float OtherPartWeight { get; }
+
         /// <summary>
         /// R-39: 이 총의 공격 방식을 차지한다. 아직 방식이 없으면 정하고 true, 먼저 붙인 방식 부품이 이미 정했으면 false.
         /// 부품은 붙인 차례대로 적용되므로 먼저 붙인 방식 부품이 이긴다.
@@ -98,6 +101,47 @@ namespace TapedLoaded.Domain.Parts
             }
 
             return new LeanBuildEffect(MaxOtherParts, Modifier.LerpTo(end.Modifier, t));
+        }
+    }
+
+    /// <summary>
+    /// 이 총에 붙은 다른 부품 무게를 힘으로 바꾼다(R-52). 다른 부품 무게 1마다(내림) 수정치를 한 번씩 더한다. 자기 무게는 세지 않는다.
+    /// 예) 역기 원판: 다른 부품 무게 1마다 피해 +2. 무게 4.6이면 +8.
+    /// 무거운 부품과 적재 한도를 늘리는 부품을 같이 붙일 까닭이 되고, 무게 페널티(R-04)가 그 값을 치르게 한다.
+    /// 부품을 모르는 통로에 적용하면 아무것도 하지 않는다.
+    /// </summary>
+    public sealed class PerWeightStatEffect : IRollableEffect
+    {
+        public PerWeightStatEffect(StatModifier perUnit)
+        {
+            PerUnit = perUnit;
+        }
+
+        /// <summary>무게 1당 수정치.</summary>
+        public StatModifier PerUnit { get; }
+
+        /// <summary>센 무게 단위 수: 다른 부품 무게의 내림. 부동소수 오차로 3.9999가 3이 되지 않게 조금 올려 내린다.</summary>
+        public static int UnitsOf(float otherWeight) => otherWeight > 0f ? (int)Math.Floor(otherWeight + 1e-4f) : 0;
+
+        /// <summary>다른 부품 무게가 otherWeight일 때의 수정치.</summary>
+        public StatModifier For(float otherWeight, float scale = 1f) => PerUnit.Scaled(scale * UnitsOf(otherWeight));
+
+        public void ApplyTo(IBuildSink sink, float scale)
+        {
+            if (!(sink is IPartBuildSink parts)) return;
+            int units = UnitsOf(parts.OtherPartWeight);
+            if (units > 0) sink.AddModifier(PerUnit.Scaled(scale * units));
+        }
+
+        public IPartEffect Lerp(IPartEffect other, float t)
+        {
+            PerWeightStatEffect end = EffectRange.Expect<PerWeightStatEffect>(other);
+            if (!PerUnit.SameTarget(end.PerUnit))
+            {
+                throw new ArgumentException($"스탯이 다르면 범위를 만들 수 없습니다: {PerUnit}, {end.PerUnit}", nameof(other));
+            }
+
+            return new PerWeightStatEffect(PerUnit.LerpTo(end.PerUnit, t));
         }
     }
 }

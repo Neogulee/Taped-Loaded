@@ -99,6 +99,19 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
+        public void GasTorch_SecondOneOnTheSameGun_DoesNotCutTheRangeAgain()
+        {
+            // 방식은 먼저 붙인 하나만 켜진다(R-39). 두 번째 토치의 묶음(사거리 −6 포함)은 통째로 꺼져서 사거리 4가 그대로다.
+            Gun gun = YellowGun();
+            gun.Attach(Torch(1));
+            float range = gun.Build.Stats.Range;
+            gun.Attach(Torch(2));
+
+            Assert.AreEqual(range, gun.Build.Stats.Range, 1e-4f);
+            Assert.Greater(gun.Build.Stats.Range, 3f);
+        }
+
+        [Test]
         public void Flame_PassesThroughACrowd_ButOnlyReachesClose()
         {
             Gun torch = YellowGun();
@@ -129,7 +142,7 @@ namespace TapedLoaded.Tests
             PartInstance first = Torch(1);
 
             PartCardViewModel card = texts.CreateCard(first, 1);
-            Assert.AreEqual("공격 방식 → 화염 방사: 공속 ×8 · 피해 ÷7 · 관통 +3", card.Lines[0].Text);
+            Assert.AreEqual("공격 방식 → 화염 방사: 공속 ×8 · 피해 ÷7 · 관통 +3 · 사거리 -6", card.Lines[0].Text);
 
             GunPreviewViewModel preview = guns.CreatePreview(gun, 0, first);
             Assert.AreEqual("노란 화염방사기", preview.NewName, "방식이 바뀌는 건 새 이름으로 보인다");

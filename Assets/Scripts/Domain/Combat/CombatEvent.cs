@@ -42,6 +42,9 @@ namespace TapedLoaded.Domain.Combat
 
         /// <summary>총이 한 번 쐈다. 여러 발이 한꺼번에 나가도 한 번이다. 값은 그 한 번의 피해 합(한 발 × 발 수 × 강화 배율). 효과음용.</summary>
         GunFired,
+
+        /// <summary>젖은 적이 전기 연쇄를 배로 받았다(R-51). 값은 들어간 피해. 화면이 물보라 섞인 불꽃을 그린다.</summary>
+        WetShock,
     }
 
     /// <summary>

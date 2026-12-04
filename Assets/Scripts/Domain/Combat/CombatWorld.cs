@@ -358,6 +358,9 @@ namespace TapedLoaded.Domain.Combat
                 // R-23: 치명타는 쏠 때 정한다. 확률이 0이면 난수를 쓰지 않는다(기존 판의 결정성 유지).
                 if (stats.CritChance > 0f && _random.NextFloat() < stats.CritChance) projectile.MakeCritical(stats.CritMultiplier);
 
+                // R-50: 튕길 때마다 더할 피해는 치명·강화까지 곱한 이 발의 피해를 기준으로 한다.
+                if (stats.RicochetDamageBonus > 0f) projectile.ArmRicochet(stats.RicochetDamageBonus);
+
                 _projectiles.Add(projectile);
             }
         }
@@ -445,6 +448,7 @@ namespace TapedLoaded.Domain.Combat
             projectile.Direction = new Vec2(dx, dy);
             projectile.WallBounceLeft--;
             projectile.ForgetHits();
+            projectile.Ricochet();
             _events.Add(CombatEvent.At(CombatEventType.WallBounce, wallPoint, 0f, projectile.GunIndex));
         }
 
@@ -506,6 +510,7 @@ namespace TapedLoaded.Domain.Combat
                     Vec2 toNext = (next.Position - projectile.Position).Normalized;
                     if (toNext.SqrMagnitude > 0.5f) projectile.Direction = toNext;
                     projectile.BounceLeft--;
+                    projectile.Ricochet();
                     return;
                 }
             }
@@ -513,6 +518,7 @@ namespace TapedLoaded.Domain.Combat
             if (projectile.PierceLeft > 0)
             {
                 projectile.PierceLeft--;
+                projectile.Ricochet();
                 return;
             }
 
@@ -599,6 +605,16 @@ namespace TapedLoaded.Domain.Combat
                     {
                         enemy.SlowTimer = 0f;
                         enemy.SlowFactor = 0f;
+                    }
+                }
+
+                if (enemy.WetTimer > 0f)
+                {
+                    enemy.WetTimer -= deltaTime;
+                    if (enemy.WetTimer <= 0f)
+                    {
+                        enemy.WetTimer = 0f;
+                        enemy.WetShockMultiplier = 1f;
                     }
                 }
 
@@ -887,6 +903,21 @@ namespace TapedLoaded.Domain.Combat
         void IHitContext.DealTriggerDamage(ICombatTarget target, float amount, int gunIndex)
         {
             if (target is Enemy enemy) ApplyDamage(enemy, amount);
+        }
+
+        void IHitContext.DealShockDamage(ICombatTarget target, float amount, int gunIndex)
+        {
+            if (!(target is Enemy enemy)) return;
+            float multiplier = enemy.IsWet ? MathUtil.Max(1f, enemy.WetShockMultiplier) : 1f;
+            ApplyDamage(enemy, amount * multiplier);
+            if (multiplier > 1f) _events.Add(CombatEvent.At(CombatEventType.WetShock, enemy.Position, amount * multiplier, gunIndex));
+        }
+
+        void IHitContext.ApplyWet(ICombatTarget target, float duration, float shockMultiplier)
+        {
+            if (!(target is Enemy enemy) || !enemy.IsAlive || duration <= 0f) return;
+            enemy.WetTimer = MathUtil.Max(enemy.WetTimer, duration);
+            enemy.WetShockMultiplier = MathUtil.Max(enemy.WetShockMultiplier, shockMultiplier);
         }
 
         void IHitContext.ApplySlow(ICombatTarget target, float slowFactor, float duration)

@@ -7,7 +7,7 @@ using TapedLoaded.Domain.Stats;
 namespace TapedLoaded.Content
 {
     /// <summary>
-    /// 기본 부품 45종(흔함 15 · 드묾 17 · 희귀 8 · 전설 5). 수치는 1차 값이다.
+    /// 기본 부품 49종(흔함 16 · 드묾 19 · 희귀 9 · 전설 5). 수치는 1차 값이다.
     /// 희귀도는 부품 종류마다 정해져 있고 수치를 곱하지 않는다(R-26).
     /// 효과 한 줄은 고정값이거나 범위(최소~최대)다. 범위는 부품을 얻을 때 굴린다(R-20).
     /// 카드를 한눈에 읽을 수 있게 부품 하나의 효과·부작용은 합쳐서 3줄까지만 둔다(R-24).
@@ -19,6 +19,8 @@ namespace TapedLoaded.Content
     /// 숫자만 올리는 부품 말고도 총의 리듬이나 조건을 바꾸는 부품이 있다: 뜨거울수록 세지거나(숯), 과열을 무기로 바꾸거나(압력솥 추),
     /// 몇 발마다 큰 탄을 쏘거나(태엽), 벽에 튕기거나(타이어), 부품이 적을 때만 켜지거나(고무 패킹), 같은 태그를 모을수록 세진다(멀티탭).
     /// 공격 방식을 통째로 바꾸는 부품도 있다(가스 토치: 화염 방사, R-39).
+    /// 다른 부품이나 다른 총과 엮여야 값이 나는 부품도 있다: 튕기고 뚫을수록 세지는 탄(탱탱볼, R-50), 적을 적셔 전기를 배로(분무기, R-51),
+    /// 다른 부품 무게를 피해로(역기 원판, R-52), 치명타가 터지게(성냥갑, R-53).
     /// 방 루트 테이블이 부품을 이름으로 참조할 수 있게 속성으로 꺼내 둔다.
     /// </summary>
     public sealed class BuiltInParts
@@ -303,6 +305,36 @@ namespace TapedLoaded.Content
                 Effects(Flat(GunStat.HeatPerShot, 3f, 4f)),
                 uncommon);
 
+            // ───────── 엮어야 값이 나는 부품(R-50~53) ─────────
+
+            // 튕기거나 뚫을 때마다 다음 적중이 세진다(R-50). 혼자서는 튕김 1번뿐이라 약하고, 고무줄·이쑤시개·타이어·드릴과 붙이면 갈수록 아프다.
+            SuperBall = Part("super_ball", "탱탱볼", "뽑기 기계에서 나온 탱탱볼. 튕길 때마다 더 세게 튀어 오른다.", 0.7f, 11,
+                Tags(PartTag.Bounce),
+                Effects(Flat(GunStat.Bounce, 1f), Points(GunStat.RicochetDamageBonus, 25, 35)),
+                Effects(Points(GunStat.Damage, -2)),
+                uncommon);
+
+            // 맞은 로봇을 적신다. 젖은 로봇은 전기 연쇄를 두 배로 받는다(R-51). 어느 총이 적셨든 상관없어서 다른 총의 건전지·구리선과도 맞는다.
+            SprayBottle = Part("spray_bottle", "분무기", "화분에 물 주던 분무기. 젖은 로봇은 합선이 잘 난다. 총도 식는다.", 0.8f, 9,
+                Tags(PartTag.Cooling),
+                Effects(Soak(3f, 2f), Points(GunStat.CoolingRate, 4, 6)),
+                Effects(Points(GunStat.ProjectileSpeed, -2)),
+                common);
+
+            // 같은 총의 다른 부품 무게를 피해로 바꾼다(R-52). 무거운 부품·적재 부품과 맞고, 무게 페널티가 값을 치르게 한다.
+            BarbellPlate = Part("barbell_plate", "역기 원판", "헬스 기구에서 빼 온 원판. 총이 무거울수록 한 방이 묵직해진다. 이것부터가 무겁다.", 2.8f, 14,
+                Tags(PartTag.Heavy),
+                Effects(PerWeight(GunStat.Damage, 2, 3)),
+                Effects(Points(GunStat.FireRate, -1)),
+                rare);
+
+            // 치명타로 맞히면 터진다(R-53). 주사위·안경은 터지는 횟수를, 면도날은 세기를 키운다.
+            Matchbox = Part("matchbox", "성냥갑", "성냥 머리를 탄에 붙였다. 제대로 꽂히면 불꽃이 확 튄다.", 0.6f, 12,
+                Tags(PartTag.Critical, PartTag.Explosive),
+                Effects(CritBlast(0.8f, 1.2f, 1f), Points(GunStat.CritChance, 5)),
+                Effects(Points(GunStat.HeatPerShot, 2)),
+                uncommon);
+
             // ───────── 전설: 빌드를 통째로 바꾸는 부품 ─────────
 
             PowerDrill = Part("power_drill", "전동 드릴", "총구에 드릴 날을 물렸다. 뭐든 뚫는다. 대신 엄청 뜨거워진다.", 2.5f, 22,
@@ -334,10 +366,12 @@ namespace TapedLoaded.Content
             // 탄은 그대로 탄이라 다른 부품이 다 섞인다: 빨대는 불길을 늘리고, +자 배관은 불길을 세 갈래로, 고무 타이어는 벽에 튀는 불꽃으로.
             // 연사 ×8 · 피해 ×0.14로 한 마리에게 가는 탄 피해는 거의 그대로(×1.12)이고, 굵고 느린 불길이 3마리를 더 지나간다.
             // 발당 열기 ×0.125라 초당 열도 그대로다. 값은 사거리(10 → 4)로 치른다.
+            // 사거리 −6은 방식 묶음 안에 있다. 따로 부작용 줄로 두었더니 두 번째 토치(방식은 안 켜짐)의 사거리 −6까지 붙어서
+            // 사거리가 1로 줄어 총이 아무것도 못 쐈다(짝 측정에서 가스 토치 ×2 = ×0.00).
             GasTorch = Part("gas_torch", "가스 토치", "요리용 가스 토치를 총구에 물렸다. 탄 대신 불길이 쉼 없이 뿜어진다. 대신 코앞까지만 닿는다.", 2.4f, 24,
                 Tags(PartTag.Fire),
                 Effects(Flamethrower(), Burn(1.2f, 1.6f, 2f)),
-                Effects(Points(GunStat.Range, -6)),
+                None(),
                 legendary);
 
             All = new[]
@@ -355,6 +389,7 @@ namespace TapedLoaded.Content
                 Plunger, HairDryer,
                 PowerDrill, CarBattery, FireExtinguisher, BlenderBlade,
                 GasTorch,
+                SuperBall, SprayBottle, BarbellPlate, Matchbox,
             };
         }
 
@@ -449,6 +484,18 @@ namespace TapedLoaded.Content
         /// <summary>공격 방식을 화염 방사로 바꾼다(R-39).</summary>
         public PartDefinition GasTorch { get; }
 
+        /// <summary>튕기거나 뚫을 때마다 피해가 오른다(R-50).</summary>
+        public PartDefinition SuperBall { get; }
+
+        /// <summary>맞은 적을 적셔 전기 연쇄를 배로 받게 한다(R-51).</summary>
+        public PartDefinition SprayBottle { get; }
+
+        /// <summary>다른 부품 무게를 피해로 바꾼다(R-52).</summary>
+        public PartDefinition BarbellPlate { get; }
+
+        /// <summary>치명타가 터진다(R-53).</summary>
+        public PartDefinition Matchbox { get; }
+
         public IReadOnlyList<PartDefinition> All { get; }
 
         private static PartDefinition Part(
@@ -504,10 +551,18 @@ namespace TapedLoaded.Content
 
         private static EffectRange Knockback(float distance) => Fixed(new OnHitKnockbackEffect(distance));
 
+        /// <summary>젖음(R-51). 시간과 전기 배율은 고정이다.</summary>
+        private static EffectRange Soak(float duration, float shockMultiplier) => Fixed(new OnHitSoakEffect(duration, shockMultiplier));
+
+        /// <summary>치명타 폭발(R-53). 비율만 범위로 둔다.</summary>
+        private static EffectRange CritBlast(float ratioMin, float ratioMax, float radius) =>
+            Between(new OnCritExplosionEffect(ratioMin, radius), new OnCritExplosionEffect(ratioMax, radius));
+
         // ───────── 공격 방식(R-39) ─────────
 
         /// <summary>
-        /// 화염 방사. 카드에는 앞의 셋(연사·피해·관통)만 적고, 탄속·탄 크기·발당 열기는 미리보기와 총 정보에서 숫자로 보인다.
+        /// 화염 방사. 카드에는 앞의 넷(연사·피해·관통·사거리)만 적고, 탄속·탄 크기·발당 열기는 미리보기와 총 정보에서 숫자로 보인다.
+        /// 사거리 −6도 묶음에 넣어서 방식이 안 켜진 두 번째 토치는 사거리를 깎지 않는다.
         /// 방식은 굴리지 않는다(고정).
         /// </summary>
         private static EffectRange Flamethrower() => Fixed(new FireModeEffect(FireMode.Flame, new[]
@@ -515,10 +570,11 @@ namespace TapedLoaded.Content
             StatModifier.Multiply(GunStat.FireRate, 8f),
             StatModifier.Multiply(GunStat.Damage, 1f / 7f),
             StatModifier.Flat(GunStat.Pierce, 3f),
+            StatModifier.Flat(GunStat.Range, -6f),
             StatModifier.Multiply(GunStat.ProjectileSpeed, 0.5f),
             StatModifier.Multiply(GunStat.ProjectileRadius, 2.5f),
             StatModifier.Multiply(GunStat.HeatPerShot, 0.125f),
-        }, 3));
+        }, 4));
 
         // ───────── 같은 총의 부품을 보는 효과(R-33) ─────────
 
@@ -529,6 +585,10 @@ namespace TapedLoaded.Content
         /// <summary>같은 총의 다른 부품이 maxOthers개 이하일 때만 보이는 칸 수만큼(R-42).</summary>
         private static EffectRange IfOthersAtMost(int maxOthers, GunStat stat, int min, int max) =>
             Between(new LeanBuildEffect(maxOthers, PointsOf(stat, min)), new LeanBuildEffect(maxOthers, PointsOf(stat, max)));
+
+        /// <summary>같은 총의 다른 부품 무게 1마다 보이는 칸 수만큼(R-52, R-42).</summary>
+        private static EffectRange PerWeight(GunStat stat, int min, int max) =>
+            Between(new PerWeightStatEffect(PointsOf(stat, min)), new PerWeightStatEffect(PointsOf(stat, max)));
 
         private static StatModifier PointsOf(GunStat stat, int points) => StatModifier.Flat(stat, points * GunStatInfo.DisplayStep(stat));
 

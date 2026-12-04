@@ -86,6 +86,20 @@ namespace TapedLoaded.Domain.Guns
 
             public int OtherPartCount => Applying >= 0 && Applying < _parts.Count ? _parts.Count - 1 : _parts.Count;
 
+            public float OtherPartWeight
+            {
+                get
+                {
+                    float total = 0f;
+                    for (int i = 0; i < _parts.Count; i++)
+                    {
+                        if (i != Applying) total += _parts[i].Weight;
+                    }
+
+                    return total;
+                }
+            }
+
             public int CountOtherTag(PartTag tag)
             {
                 int count = 0;
