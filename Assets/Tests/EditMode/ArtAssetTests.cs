@@ -34,13 +34,6 @@ namespace TapedLoaded.Tests
             }
         }
 
-        /// <summary>아직 카드 아이콘을 뽑지 않은 부품(시너지 부품, R-51~64). 카드는 아이콘 없이 예전 배치로 그린다. 그림을 넣으면 여기서 뺀다.</summary>
-        private static readonly HashSet<string> PartsWithoutIconYet = new HashSet<string>
-        {
-            "super_ball", "spray_bottle", "barbell_plate", "matchbox", "popcorn", "steam_valve", "ice_pick",
-            "bellows", "odd_socks", "funnel", "cooking_oil", "highlighter", "dry_ice", "bowling_ball",
-        };
-
         /// <summary>부품 카드 아이콘: 부품마다 part-&lt;id&gt;.png가 있고 모두 32px 판이다(UI가 1배·2배 정수 배로 그린다).</summary>
         [Test]
         public void EveryPart_HasA32pxCardIcon()
@@ -48,12 +41,6 @@ namespace TapedLoaded.Tests
             foreach (PartDefinition part in new BuiltInContentCatalog().Parts)
             {
                 Texture2D icon = Resources.Load<Texture2D>("Art/part-" + part.Id);
-                if (PartsWithoutIconYet.Contains(part.Id))
-                {
-                    Assert.IsNull(icon, part.Id + " 아이콘이 들어왔으니 PartsWithoutIconYet에서 뺀다");
-                    continue;
-                }
-
                 Assert.IsNotNull(icon, ArtFolder + "/part-" + part.Id + ".png가 없다");
                 Assert.AreEqual(32, icon.width, part.Id + " 아이콘 폭");
                 Assert.AreEqual(32, icon.height, part.Id + " 아이콘 높이");
