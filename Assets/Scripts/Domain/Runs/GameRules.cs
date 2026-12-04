@@ -1,6 +1,7 @@
 using TapedLoaded.Domain.Combat;
 using TapedLoaded.Domain.Economy;
 using TapedLoaded.Domain.Guns;
+using TapedLoaded.Domain.Inventory;
 using TapedLoaded.Domain.Map;
 using TapedLoaded.Domain.Rewards;
 
@@ -45,9 +46,20 @@ namespace TapedLoaded.Domain.Runs
     /// <summary>결과 화면에 보여 줄 기록.</summary>
     public sealed class RunStatistics
     {
+        private readonly float[] _damageByGun = new float[Loadout.GunCount];
+
         public int Kills { get; internal set; }
 
         public float DamageDealt { get; internal set; }
+
+        /// <summary>R-50: 총 자리마다 런 내내 실제로 깎은 체력. 자리가 없으면 0.</summary>
+        public float DamageDealtBy(int gunIndex) =>
+            gunIndex >= 0 && gunIndex < _damageByGun.Length ? _damageByGun[gunIndex] : 0f;
+
+        internal void AddGunDamage(int gunIndex, float amount)
+        {
+            if (gunIndex >= 0 && gunIndex < _damageByGun.Length) _damageByGun[gunIndex] += amount;
+        }
 
         public float CombatSeconds { get; internal set; }
 

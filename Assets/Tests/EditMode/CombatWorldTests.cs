@@ -272,6 +272,57 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
+        public void DamageDealtBy_CountsEachGunSeparately()
+        {
+            // R-50: 두 총이 한 발씩 같은 적을 맞히면 각자 자기 피해만 센다. 쏘지 않는 셋째 총은 0이다.
+            Loadout loadout = TestData.Loadout(_gunRules,
+                TestData.Gun(damage: 10f, fireRate: 1f),
+                TestData.Gun(damage: 3f, fireRate: 1f));
+            var world = new CombatWorld(TestData.Setup(loadout), new SplitMix64Random(1));
+            world.SpawnEnemy(TestData.Enemy(health: 1000f), new Vec2(5f, 0f));
+
+            TestData.StepFor(world, 0.5f);
+
+            Assert.AreEqual(10f, world.DamageDealtBy(0), 1e-3f);
+            Assert.AreEqual(3f, world.DamageDealtBy(1), 1e-3f);
+            Assert.AreEqual(0f, world.DamageDealtBy(2));
+            Assert.AreEqual(13f, world.DamageDealt, 1e-3f);
+            Assert.AreEqual(0f, world.DamageDealtBy(-1));
+            Assert.AreEqual(0f, world.DamageDealtBy(3));
+        }
+
+        [Test]
+        public void DamageDealtBy_CountsBurnForTheGunThatLitIt()
+        {
+            // R-50: 화상 피해도 불을 붙인 총에 센다. 탄 10 + 화상 10 = 20.
+            Loadout loadout = TestData.Loadout(_gunRules, TestData.InertGun(), TestData.Gun(damage: 10f, fireRate: 0.1f));
+            loadout[1].Attach(TestData.Instance(TestData.Part("lighter", benefits: new IPartEffect[] { new OnHitBurnEffect(0.5f, 2f) })));
+            var world = new CombatWorld(TestData.Setup(loadout), new SplitMix64Random(11));
+            Enemy target = world.SpawnEnemy(TestData.Enemy(health: 100f), new Vec2(5f, 0f));
+
+            Assert.IsTrue(TestData.StepUntil(world, () => target.Health < 100f));
+            TestData.StepFor(world, 3f);
+
+            Assert.AreEqual(20f, world.DamageDealtBy(1), 0.05f);
+            Assert.AreEqual(0f, world.DamageDealtBy(0));
+            Assert.AreEqual(-1, target.BurnGunIndex, "다 타면 불붙인 총도 잊는다");
+        }
+
+        [Test]
+        public void DamageDealtBy_LeavesOutOverkill()
+        {
+            // R-50: 체력 10인 적에게 30을 넣으면 실제로 준 피해는 10이다.
+            Loadout loadout = TestData.Loadout(_gunRules, TestData.Gun(damage: 30f, fireRate: 1f));
+            var world = new CombatWorld(TestData.Setup(loadout), new SplitMix64Random(1));
+            Enemy target = world.SpawnEnemy(TestData.Enemy(health: 10f), new Vec2(5f, 0f));
+
+            Assert.IsTrue(TestData.StepUntil(world, () => !target.IsAlive));
+
+            Assert.AreEqual(10f, world.DamageDealtBy(0), 1e-3f);
+            Assert.AreEqual(10f, world.DamageDealt, 1e-3f);
+        }
+
+        [Test]
         public void Knockback_PushesEnemyAlongTheShot()
         {
             // R-22: 탄이 날아가던 방향으로 정해진 거리만큼 밀려난다.

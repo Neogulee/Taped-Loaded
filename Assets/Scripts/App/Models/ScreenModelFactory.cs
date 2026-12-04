@@ -439,28 +439,46 @@ namespace TapedLoaded.App.Models
             bool victory = run.Status == RunStatus.Victory;
             RunStatistics stats = run.Statistics;
 
-            var lines = new List<string>
+            var lines = new[]
             {
                 $"도달한 스테이지 {MathUtil.Min(run.StageIndex + 1, run.TotalStages)}/{run.TotalStages}",
-                $"처치 {stats.Kills} · 준 피해 {TextUtil.Num(stats.DamageDealt, "0")}",
+                $"처치 {stats.Kills} · 준 피해 {DamageText(stats.DamageDealt)}",
                 $"전투 시간 {TextUtil.Num(stats.CombatSeconds, "0")}초 · 주운 잡동사니 {stats.JunkCollected}",
                 $"붙인 부품 {stats.PartsAttached} · 분해 {stats.PartsScrapped} · 리롤 {stats.RerollsUsed}",
-                string.Empty,
             };
 
-            for (int i = 0; i < Loadout.GunCount; i++)
+            // R-50: 총마다 실제로 깎은 체력과 그 몫. 몫은 세 총이 준 피해의 합에 대한 비율이다.
+            float gunTotal = 0f;
+            for (int i = 0; i < Loadout.GunCount; i++) gunTotal += stats.DamageDealtBy(i);
+
+            var guns = new ResultGunViewModel[Loadout.GunCount];
+            for (int i = 0; i < guns.Length; i++)
             {
                 Gun gun = run.Loadout[i];
-                lines.Add($"{GunNamer.NameOf(gun)}: {DescribeParts(gun)}");
+                float damage = stats.DamageDealtBy(i);
+                float share = gunTotal > 0f ? damage / gunTotal : 0f;
+                guns[i] = new ResultGunViewModel
+                {
+                    Name = GunNamer.NameOf(gun),
+                    ColorHex = gun.Definition.ColorHex,
+                    Damage = damage,
+                    Share = share,
+                    DamageText = $"준 피해 {DamageText(damage)} ({TextUtil.Percent(share)})",
+                    PartsText = DescribeParts(gun),
+                };
             }
 
             return new ResultViewModel
             {
                 Victory = victory,
                 Title = victory ? "집을 되찾았다!" : "쓰러졌다…",
-                Lines = lines.ToArray(),
+                Lines = lines,
+                Guns = guns,
             };
         }
+
+        /// <summary>결과 화면의 피해 수. 반올림한 정수에 세 자리마다 쉼표를 찍는다. 예) 12,345</summary>
+        private static string DamageText(float damage) => TextUtil.Num(damage, "#,0");
 
         private static string DescribeParts(Gun gun)
         {
