@@ -272,6 +272,70 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
+        public void BurnDamage_IsReportedEveryHalfSecond_AndAddsUpToTheBurn()
+        {
+            // R-65: 화상 초당 5 × 2초 = 10을 0.5초마다 묶어 알린다(2.5씩 네 번, 끝에 아주 작은 나머지가 하나 더 올 수 있다).
+            Loadout loadout = TestData.Loadout(_gunRules, TestData.Gun(damage: 10f, fireRate: 0.1f));
+            loadout[0].Attach(TestData.Instance(TestData.Part("lighter", benefits: new IPartEffect[] { new OnHitBurnEffect(0.5f, 2f) })));
+            var world = new CombatWorld(TestData.Setup(loadout), new SplitMix64Random(11));
+            Enemy target = world.SpawnEnemy(TestData.Enemy(health: 100f), new Vec2(5f, 0f));
+
+            Assert.IsTrue(TestData.StepUntil(world, () => target.Health < 100f));
+
+            int reports = 0;
+            float total = 0f;
+            float biggest = 0f;
+            for (int i = 0; i < 180; i++)
+            {
+                world.Step(TestData.Step, new CombatInput(Vec2.Zero));
+                foreach (CombatEvent e in world.Events)
+                {
+                    if (e.Type == CombatEventType.Hit) Assert.Fail("화상은 적중이 아니다");
+                    if (e.Type != CombatEventType.BurnDamage) continue;
+                    reports++;
+                    total += e.Value;
+                    biggest = Math.Max(biggest, e.Value);
+                    Assert.AreEqual(0, e.GunIndex, "불붙인 총");
+                }
+            }
+
+            Assert.IsFalse(target.IsBurning);
+            Assert.AreEqual(10f, total, 0.05f, "알린 합이 실제 화상 피해와 같다");
+            Assert.AreEqual(90f - total, target.Health, 0.05f);
+            Assert.That(reports, Is.InRange(4, 5), "매 스텝이 아니라 0.5초마다");
+            Assert.AreEqual(2.5f, biggest, 0.05f);
+        }
+
+        [Test]
+        public void BurnDamage_ReportsWhatIsLeft_WhenTheEnemyBurnsDown()
+        {
+            // R-65: 0.5초가 차기 전에 타 죽어도 그동안의 화상 피해를 알린다. 체력 12 - 탄 10 = 2 → 화상 초당 5로 0.4초.
+            Loadout loadout = TestData.Loadout(_gunRules, TestData.Gun(damage: 10f, fireRate: 0.1f));
+            loadout[0].Attach(TestData.Instance(TestData.Part("lighter", benefits: new IPartEffect[] { new OnHitBurnEffect(0.5f, 2f) })));
+            var world = new CombatWorld(TestData.Setup(loadout), new SplitMix64Random(11));
+            Enemy target = world.SpawnEnemy(TestData.Enemy(health: 12f), new Vec2(5f, 0f));
+
+            Assert.IsTrue(TestData.StepUntil(world, () => target.Health < 12f));
+
+            int reports = 0;
+            float total = 0f;
+            for (int i = 0; i < 60 && target.IsAlive; i++)
+            {
+                world.Step(TestData.Step, new CombatInput(Vec2.Zero));
+                foreach (CombatEvent e in world.Events)
+                {
+                    if (e.Type != CombatEventType.BurnDamage) continue;
+                    reports++;
+                    total += e.Value;
+                }
+            }
+
+            Assert.IsFalse(target.IsAlive);
+            Assert.AreEqual(1, reports);
+            Assert.AreEqual(2f, total, 0.1f);
+        }
+
+        [Test]
         public void DamageDealtBy_CountsEachGunSeparately()
         {
             // R-50: 두 총이 한 발씩 같은 적을 맞히면 각자 자기 피해만 센다. 쏘지 않는 셋째 총은 0이다.

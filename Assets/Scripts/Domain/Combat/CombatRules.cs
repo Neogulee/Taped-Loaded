@@ -88,6 +88,9 @@ namespace TapedLoaded.Domain.Combat
         /// <summary>분열(R-43): 부서진 적에서 튀어나온 조각이 밀려 나가는 거리. 한 점에 겹쳐 나오지 않게 한다.</summary>
         public float SplitPopDistance { get; set; } = 1.2f;
 
+        /// <summary>R-65: 화상 피해를 이만큼(초)씩 묶어 한 번에 알린다. 매 스텝 알리면 화면 숫자가 1~2짜리로 쏟아진다.</summary>
+        public float BurnReportInterval { get; set; } = 0.5f;
+
         /// <summary>바닥 위험 지대(R-48)가 한꺼번에 깔릴 수 있는 최대 수. 넘으면 새로 까는 것을 버린다.</summary>
         public int MaxHazards { get; set; } = 160;
     }

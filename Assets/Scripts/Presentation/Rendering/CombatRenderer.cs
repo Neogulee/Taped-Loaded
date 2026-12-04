@@ -400,6 +400,9 @@ namespace TapedLoaded.Presentation.Rendering
                         SpawnDebris(e.Position, boss ? 36 : 8, boss ? 7f : 4f);
                         if (boss) Shake(BossKillShake);
                         break;
+                    case CombatEventType.BurnDamage:
+                        _damageNumbers.Spawn(ToVector2(e.Position), e.Value, DamageNumberKind.Burn);
+                        break;
                     case CombatEventType.PlayerHurt:
                         _damageNumbers.Spawn(ToVector2(e.Position), e.Value, DamageNumberKind.PlayerHurt);
                         _hurtFlash = 0.25f;

@@ -17,6 +17,12 @@ namespace TapedLoaded.Presentation.Rendering
 
         /// <summary>주인공이 다쳤다. 빨간색.</summary>
         PlayerHurt,
+
+        /// <summary>
+        /// 화상 피해(R-65). 세계가 이미 0.5초씩 묶어 알리므로 합치지 않는다. 주황색 앞에 불꽃 글리프가 붙고(치명타 노랑과 색만으로 갈리지 않아서),
+        /// 탄 피해 숫자와 겹치지 않게 오른쪽으로 비켜 덜 떠오른다.
+        /// </summary>
+        Burn,
     }
 
     /// <summary>
@@ -37,6 +43,11 @@ namespace TapedLoaded.Presentation.Rendering
         private const float StartLift = 0.35f;
         private const float JitterUnits = 0.18f;
 
+        // 화상 숫자(R-65): 탄 숫자보다 낮고 오른쪽에서, 반만 떠오른다. 불타는 적이 맞으면 두 숫자가 같이 뜬다.
+        private const float BurnStartLift = 0.15f;
+        private const float BurnSideUnits = 0.3f;
+        private const float BurnRiseScale = 0.5f;
+
         /// <summary>이만큼 안에 같은 자리(MergeDistance 안)에 같은 종류가 또 맞으면 새로 띄우지 않고 더한다.</summary>
         private const float MergeSeconds = 0.12f;
         private const float MergeDistance = 0.6f;
@@ -48,6 +59,7 @@ namespace TapedLoaded.Presentation.Rendering
         private static readonly Color CriticalColor = new Color(1f, 0.9f, 0.25f);
         private static readonly Color BlockedColor = new Color(0.62f, 0.68f, 0.78f);
         private static readonly Color PlayerHurtColor = new Color(1f, 0.32f, 0.28f);
+        private static readonly Color BurnColor = new Color(1f, 0.55f, 0.15f);
 
         private static readonly Color32 Outline = new Color32(0x18, 0x14, 0x25, 255);
         private static readonly Color32 Fill = new Color32(255, 255, 255, 255);
@@ -57,6 +69,8 @@ namespace TapedLoaded.Presentation.Rendering
         private readonly int[] _digitWidths = new int[10];
         private Sprite _bang;
         private int _bangWidth;
+        private Sprite _flame;
+        private int _flameWidth;
 
         private readonly List<Popup> _popups = new List<Popup>(MaxPopups);
         private readonly SpritePool _glyphs;
@@ -79,25 +93,34 @@ namespace TapedLoaded.Presentation.Rendering
         {
             if (amount <= 0f) return;
 
-            for (int i = _popups.Count - 1; i >= 0; i--)
+            for (int i = _popups.Count - 1; kind != DamageNumberKind.Burn && i >= 0; i--)
             {
-                Popup p = _popups[i];
-                if (p.Kind != kind || p.Age > MergeSeconds) continue;
-                if ((p.Origin - at).sqrMagnitude > MergeDistance * MergeDistance) continue;
-                p.Amount += amount;
-                _popups[i] = p;
-                return;
+                if (TryMerge(i, at, amount, kind)) return;
             }
 
             if (_popups.Count >= MaxPopups) _popups.RemoveAt(0);
+            bool burn = kind == DamageNumberKind.Burn;
             _popups.Add(new Popup
             {
                 Origin = at,
-                Offset = new Vector2(Random.Range(-JitterUnits, JitterUnits), StartLift),
+                Offset = burn
+                    ? new Vector2(BurnSideUnits + Random.Range(0f, JitterUnits), BurnStartLift)
+                    : new Vector2(Random.Range(-JitterUnits, JitterUnits), StartLift),
                 Amount = amount,
                 Kind = kind,
                 Age = 0f,
             });
+        }
+
+        /// <summary>i번 숫자가 같은 종류이고 막 뜬 것이며 가까우면 amount를 더한다.</summary>
+        private bool TryMerge(int i, Vector2 at, float amount, DamageNumberKind kind)
+        {
+            Popup p = _popups[i];
+            if (p.Kind != kind || p.Age > MergeSeconds) return false;
+            if ((p.Origin - at).sqrMagnitude > MergeDistance * MergeDistance) return false;
+            p.Amount += amount;
+            _popups[i] = p;
+            return true;
         }
 
         public void Draw(float deltaTime)
@@ -121,6 +144,7 @@ namespace TapedLoaded.Presentation.Rendering
         {
             float t = p.Age / LifeSeconds;
             float rise = 1f - (1f - t) * (1f - t) * (1f - t); // 처음엔 빠르게, 끝에서 멈추듯
+            if (p.Kind == DamageNumberKind.Burn) rise *= BurnRiseScale;
             float alpha = Mathf.Clamp01((LifeSeconds - p.Age) / FadeSeconds);
             Color color = ColorOf(p.Kind);
             color.a = alpha;
@@ -135,17 +159,25 @@ namespace TapedLoaded.Presentation.Rendering
             } while (value > 0 && count < _digitBuffer.Length);
 
             bool bang = p.Kind == DamageNumberKind.Critical;
+            bool flame = p.Kind == DamageNumberKind.Burn;
 
             // 글리프는 외곽선 1도트씩을 포함해 (폭 + 2)이고, 이웃 글리프와 외곽선 한 줄을 겹친다.
             int widthPx = 1;
             for (int k = count - 1; k >= 0; k--) widthPx += _digitWidths[_digitBuffer[k]] + 1;
             if (bang) widthPx += _bangWidth + 1;
+            if (flame) widthPx += _flameWidth + 1;
 
             Vector2 center = p.Origin + p.Offset + new Vector2(0f, rise * RiseUnits);
             float left = Mathf.Round(center.x * PixelsPerUnit - widthPx * 0.5f);
             float bottom = Mathf.Round(center.y * PixelsPerUnit - (GlyphHeight + 2) * 0.5f);
 
             float x = left;
+            if (flame)
+            {
+                Place(_flame, x, bottom, color);
+                x += _flameWidth + 1;
+            }
+
             for (int k = count - 1; k >= 0; k--)
             {
                 int digit = _digitBuffer[k];
@@ -174,6 +206,7 @@ namespace TapedLoaded.Presentation.Rendering
                 case DamageNumberKind.Critical: return CriticalColor;
                 case DamageNumberKind.Blocked: return BlockedColor;
                 case DamageNumberKind.PlayerHurt: return PlayerHurtColor;
+                case DamageNumberKind.Burn: return BurnColor;
                 default: return NormalColor;
             }
         }
@@ -204,6 +237,9 @@ namespace TapedLoaded.Presentation.Rendering
 
             _bang = CreateGlyph(new[] { "#", "#", "#", "#", "#", ".", "#" }, "TL Digit !");
             _bangWidth = 1;
+
+            _flame = CreateGlyph(new[] { "..#..", ".##..", ".##.#", "#####", "##.##", "#...#", ".###." }, "TL Digit Flame");
+            _flameWidth = GlyphWidth;
         }
 
         /// <summary>rows(위 줄부터, '#' = 칠함)를 1도트 외곽선을 두른 스프라이트로 만든다. 기준점은 왼쪽 아래 모서리.</summary>
