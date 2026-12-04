@@ -194,9 +194,10 @@ namespace TapedLoaded.Content
                 Effects(Points(GunStat.HeatPerShot, 4, 5)),
                 uncommon);
 
+            // 흔함인데 폭발 25~40%·반경 2로 평균 ×2.17, 드묾 폭죽(×1.93)보다 셌다(balance-notes 2-5). 20~30%로 내렸다.
             Balloon = Part("balloon", "풍선", "펑! 넓게 터지지만 약하다. 탄이 둥실둥실 느려진다.", 0.6f, 12,
                 Tags(PartTag.Explosive),
-                Effects(Explode(0.25f, 0.4f, 2f)),
+                Effects(Explode(0.2f, 0.3f, 2f)),
                 Effects(Points(GunStat.ProjectileSpeed, -5, -4)),
                 common);
 
@@ -313,9 +314,10 @@ namespace TapedLoaded.Content
             // ───────── 엮어야 값이 나는 부품(R-50~53) ─────────
 
             // 튕기거나 뚫을 때마다 다음 적중이 세진다(R-50). 혼자서는 튕김 1번뿐이라 약하고, 고무줄·이쑤시개·타이어·드릴과 붙이면 갈수록 아프다.
+            // 처음 +25~35%는 빌드 측정에서 튕김 빌드(탱탱볼·고무줄·이쑤시개 ×3)가 ×4.14로 다른 빌드보다 한참 세서 +20~30%로 내렸다.
             SuperBall = Part("super_ball", "탱탱볼", "뽑기 기계에서 나온 탱탱볼. 튕길 때마다 더 세게 튀어 오른다.", 0.7f, 11,
                 Tags(PartTag.Bounce),
-                Effects(Flat(GunStat.Bounce, 1f), Points(GunStat.RicochetDamageBonus, 25, 35)),
+                Effects(Flat(GunStat.Bounce, 1f), Points(GunStat.RicochetDamageBonus, 20, 30)),
                 Effects(Points(GunStat.Damage, -2)),
                 uncommon);
 
@@ -335,9 +337,10 @@ namespace TapedLoaded.Content
                 rare);
 
             // 치명타로 맞히면 터진다(R-53). 주사위·안경은 터지는 횟수를, 면도날은 세기를 키운다.
+            // 처음 80~120%는 치명 빌드에 넣었을 때 +63%(성냥갑 대신 면도날 대비)로 커서 60~100%로 내렸다.
             Matchbox = Part("matchbox", "성냥갑", "성냥 머리를 탄에 붙였다. 제대로 꽂히면 불꽃이 확 튄다.", 0.6f, 12,
                 Tags(PartTag.Critical, PartTag.Explosive),
-                Effects(CritBlast(0.8f, 1.2f, 1f), Points(GunStat.CritChance, 5)),
+                Effects(CritBlast(0.6f, 1.0f, 1f), Points(GunStat.CritChance, 5)),
                 Effects(Points(GunStat.HeatPerShot, 2)),
                 uncommon);
 
@@ -392,10 +395,11 @@ namespace TapedLoaded.Content
                 common);
 
             // 맞힌 로봇에 표시를 한다. 표시된 로봇은 모든 총의 탄 피해를 더 받는다(R-61). 혼자서는 피해 부작용 탓에 본전이고, 다른 총을 세게 한다.
+            // 처음(+25~35%, 피해 −3)은 빌드에서 +10%뿐이었다. 총마다 가까운 적이 달라 표시가 헛도는 일이 많아서 +30~40%, 피해 −2로 올렸다.
             Highlighter = Part("highlighter", "형광펜", "시험공부 하던 형광펜. 칠해 둔 곳은 눈에 확 띄어서 다들 거길 노린다.", 0.4f, 11,
                 Tags(PartTag.Precision),
-                Effects(Mark(3f, 0.25f, 0.35f)),
-                Effects(Points(GunStat.Damage, -3)),
+                Effects(Mark(3f, 0.3f, 0.4f)),
+                Effects(Points(GunStat.Damage, -2)),
                 uncommon);
 
             // ───────── 전설: 빌드를 통째로 바꾸는 부품 ─────────
