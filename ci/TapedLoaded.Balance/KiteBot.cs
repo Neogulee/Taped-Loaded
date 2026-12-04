@@ -9,15 +9,15 @@ namespace TapedLoaded.Balance
     ///
     /// - 가까운 적·적 탄·바닥 위험에서 멀어진다(가까울수록 세게, 1/거리²).
     /// - 벽 4칸 안에서는 벽에서 밀려난다. 구석에 몰리지 않게 방 가운데로 조금 끌린다.
-    /// - 3칸 안에 적이 없으면 8칸 안의 가장 가까운 잡동사니를 주우러 간다(줍는 범위 몫이 잡히게).
+    /// - 5칸 안에 적이 없으면 5칸 안의 가장 가까운 잡동사니를 주우러 간다(줍는 범위 몫이 잡히게).
     /// </summary>
     public static class KiteBot
     {
         private const float ThreatRadius = 7f;
         private const float ShotRadius = 4f;
         private const float WallMargin = 4f;
-        private const float SafeRadius = 3f;
-        private const float PickupSearch = 8f;
+        private const float SafeRadius = 5f;
+        private const float PickupSearch = 5f;
 
         public static Vec2 Decide(CombatWorld world)
         {

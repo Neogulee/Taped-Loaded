@@ -24,17 +24,18 @@ namespace TapedLoaded.Balance
     /// 자동 조종(<see cref="KiteBot"/>)이 피하는 동안 몇 초 버티는지 잰다. 공격(빨리 잡기)과 생존(덜 아프기)이 같은 잣대에 담긴다.
     ///
     /// - 기준 빌드: 시작 총 3자루에 흔한 부품 5개(중반쯤). 총 0: 포크·스프링, 총 1: 라이터·이쑤시개, 총 2: 육각 너트.
-    /// - 장면: 전투 방 4곳 × 씨앗 <see cref="Seeds"/>개, 스테이지 번호 <see cref="Stage"/>, 생존 목표 <see cref="Cap"/>초(그 뒤로는 끝난 셈).
-    /// - 부품마다 "총 2에 붙였을 때"와 "방어구에 붙였을 때" 버틴 시간을 기준 빌드와 견준다.
+    /// - 장면: 전투 방 4곳 × 씨앗 <see cref="Seeds"/>개, 스테이지 번호 <see cref="Stage"/>, 실제 버티기 방과 같은 <see cref="Cap"/>초.
+    /// - 점수: 쓰러지면 버틴 시간 ÷ 60(0~1), 버티면 1 + 남은 체력 비율(1~2). 클리어 확률과 여유를 한 숫자로 본다.
+    /// - 부품마다 "총 2에 붙였을 때"와 "방어구에 붙였을 때" 점수를 기준 빌드와 견준다.
     /// - 몸 능력치 한 단위(방어력 +20 등)의 값도 따로 잰다. 환산 비율을 고를 때 쓴다.
     /// 결과는 표준 출력과 (인자가 있으면) 그 파일에 마크다운으로 쓴다.
     /// </summary>
     public static class Survival
     {
         private const float Step = 1f / 60f;
-        private const float Cap = 150f;
+        private const float Cap = 60f;
         private const int Stage = 3;
-        private const int Seeds = 3;
+        private const int Seeds = 10;
         private const int CandidateGun = 2;
 
         private static readonly string[][] BaselineBuild =
@@ -50,56 +51,55 @@ namespace TapedLoaded.Balance
             var sb = new StringBuilder();
             var rules = new BodyRules();
             sb.Append("## 생존 측정 (R-51)\n\n");
-            sb.Append($"스테이지 {Stage + 1}, 방 4곳 × 씨앗 {Seeds}, 최대 {Cap:0}초. 버틴 시간은 평균(초), 괄호는 기준 빌드 대비 차이.\n");
+            sb.Append($"방 4곳 × 씨앗 {Seeds}, 버티기 {Cap:0}초. 점수 = 쓰러지면 버틴 시간/60, 버티면 1 + 남은 체력 비율. ±는 표준오차.\n");
             sb.Append($"환산: 피해 1%→방어력 {rules.DefensePerDamagePercent:0.###}, 공속 1%→재생 {rules.RegenPerFireRatePercent:0.####}/초, ");
             sb.Append($"탄속 1%→이속 {rules.MoveSpeedPerProjectileSpeedPercent * 100f:0.###}%, 사거리 1%→줍는 범위 {rules.MagnetPerRangePercent * 100f:0.###}%, ");
             sb.Append($"탄 크기 1%→체력 {rules.HealthPerRadiusPercent:0.###}, 탄 1발→체력 {rules.HealthPerExtraProjectile:0.#}, 방어구 적재 {rules.BaseWeightCapacity:0.#}.\n\n");
 
             // 1) 난이도 눈금: 기준 빌드가 스테이지마다 얼마나 버티나.
-            sb.Append("### 기준 빌드의 스테이지별 버틴 시간\n\n| 스테이지 | 버틴 시간 | 끝까지 버틴 비율 |\n|---|---|---|\n");
-            for (int stage = 1; stage <= 5; stage++)
+            sb.Append("### 기준 빌드의 스테이지별 결과\n\n| 스테이지 | 클리어 | 점수 | 받은 피해 |\n|---|---|---|---|\n");
+            for (int stage = 2; stage <= 6; stage++)
             {
                 Result r = Measure(stage, null, Placement.None, null);
-                sb.Append($"| {stage + 1} | {r.Seconds:0.0} | {r.SurvivedShare:P0} |\n");
+                sb.Append($"| {stage + 1} | {r.Cleared:P0} | {r.Score:0.00} ±{r.ScoreError:0.00} | {r.DamageTaken:0} |\n");
             }
 
             Result baseline = Measure(Stage, null, Placement.None, null);
-            sb.Append($"\n기준(스테이지 {Stage + 1}): {baseline.Seconds:0.0}초, 받은 피해 {baseline.DamageTaken:0}, 잡동사니 {baseline.Junk:0.0}/분\n\n");
+            sb.Append($"\n기준(스테이지 {Stage + 1}): 클리어 {baseline.Cleared:P0}, 점수 {baseline.Score:0.00} ±{baseline.ScoreError:0.00}, 받은 피해 {baseline.DamageTaken:0}, 잡동사니 {baseline.Junk:0.0}/분\n\n");
 
             // 2) 몸 능력치 한 단위의 값(환산 비율과 상관없이).
-            sb.Append("### 몸 능력치 한 단위의 값\n\n| 몸 | 버틴 시간 | 잡동사니/분 |\n|---|---|---|\n");
+            sb.Append("### 몸 능력치 한 단위의 값\n\n| 몸 | 클리어 | 점수 | 잡동사니/분 |\n|---|---|---|---|\n");
             foreach (UnitBody unit in UnitBody.All)
             {
                 Result r = Measure(Stage, null, Placement.Armor, unit);
-                sb.Append($"| {unit.Name} | {r.Seconds:0.0} ({r.Seconds - baseline.Seconds:+0.0;-0.0}) | {r.Junk:0.0} ({r.Junk - baseline.Junk:+0.0;-0.0}) |\n");
+                sb.Append($"| {unit.Name} | {r.Cleared:P0} | {r.Score:0.00} ({r.Score - baseline.Score:+0.00;-0.00}) | {r.Junk:0.0} ({r.Junk - baseline.Junk:+0.0;-0.0}) |\n");
             }
 
-            // 3) 부품마다: 총에 붙이기 vs 방어구에 붙이기.
-            sb.Append("\n### 부품마다 총 vs 방어구\n\n| 부품 | 희귀도 | 총 2에 | 방어구에 | 방어구/총 | 방어구 몫 |\n|---|---|---|---|---|---|\n");
+            // 3) 부품마다: 총에 붙이기 vs 방어구에 붙이기. 방어구 몫이 없는 부품은 방어구에서 기준과 똑같으므로 돌리지 않는다.
+            sb.Append("\n### 부품마다 총 vs 방어구 (점수 차이)\n\n| 부품 | 희귀도 | 총 2에 | 방어구에 | 방어구 몫 |\n|---|---|---|---|---|\n");
             var catalog = new BuiltInContentCatalog();
-            var gains = new List<(float gun, float armor)>();
+            var gains = new List<(float gun, float armor, bool hasArmor)>();
             for (int p = 0; p < catalog.Parts.Count; p++)
             {
                 PartDefinition part = catalog.Parts[p];
+                bool hasArmor = !BodyContribution.Of(new PartInstance(1, part, new MiddleRandom()), rules).IsEmpty;
                 Result onGun = Measure(Stage, part.Id, Placement.Gun, null);
-                Result onArmor = Measure(Stage, part.Id, Placement.Armor, null);
-                float gunGain = onGun.Seconds - baseline.Seconds;
-                float armorGain = onArmor.Seconds - baseline.Seconds;
-                gains.Add((gunGain, armorGain));
-                string ratio = Math.Abs(gunGain) >= 1f ? (armorGain / gunGain).ToString("0.00") : "-";
-                sb.Append($"| {part.DisplayName} | {part.Rarity.DisplayName} | {gunGain:+0.0;-0.0} | {armorGain:+0.0;-0.0} | {ratio} | {Describe(part, rules)} |\n");
+                float gunGain = onGun.Score - baseline.Score;
+                float armorGain = 0f;
+                if (hasArmor) armorGain = Measure(Stage, part.Id, Placement.Armor, null).Score - baseline.Score;
+                gains.Add((gunGain, armorGain, hasArmor));
+                string armorText = hasArmor ? armorGain.ToString("+0.00;-0.00") : "·";
+                sb.Append($"| {part.DisplayName} | {part.Rarity.DisplayName} | {gunGain:+0.00;-0.00} | {armorText} | {Describe(part, rules)} |\n");
             }
 
-            int armorBetter = gains.Count(g => g.armor > g.gun + 1f);
-            float meanGun = gains.Average(g => g.gun);
-            float meanArmor = gains.Average(g => g.armor);
-            var statParts = gains.Where(g => Math.Abs(g.armor) >= 1f).ToList();
-            sb.Append($"\n평균 이득: 총 {meanGun:+0.0;-0.0}초, 방어구 {meanArmor:+0.0;-0.0}초. 방어구가 1초 넘게 나은 부품 {armorBetter}/{gains.Count}개. ");
-            sb.Append($"방어구에서 1초 넘게 움직이는 부품 {statParts.Count}개의 평균: 총 {(statParts.Count > 0 ? statParts.Average(g => g.gun) : 0f):+0.0;-0.0}, 방어구 {(statParts.Count > 0 ? statParts.Average(g => g.armor) : 0f):+0.0;-0.0}.\n");
+            var withArmor = gains.Where(g => g.hasArmor).ToList();
+            sb.Append($"\n평균 점수 이득: 총 {gains.Average(g => g.gun):+0.00;-0.00}. 방어구 몫이 있는 부품 {withArmor.Count}개: ");
+            sb.Append($"총 {withArmor.Average(g => g.gun):+0.00;-0.00}, 방어구 {withArmor.Average(g => g.armor):+0.00;-0.00}, ");
+            sb.Append($"방어구가 0.05 넘게 나은 부품 {withArmor.Count(g => g.armor > g.gun + 0.05f)}개, 방어구가 손해(−0.05 밑)인 부품 {withArmor.Count(g => g.armor < -0.05f)}개.\n");
 
             // 4) 몰빵: 기준 빌드 부품 5개를 모두 방어구로 옮기면.
             Result allArmor = Measure(Stage, null, Placement.AllArmor, null);
-            sb.Append($"\n기준 빌드 5개를 모두 방어구에: {allArmor.Seconds:0.0}초 ({allArmor.Seconds - baseline.Seconds:+0.0;-0.0}), 받은 피해 {allArmor.DamageTaken:0}\n");
+            sb.Append($"\n기준 빌드 5개를 모두 방어구에: 클리어 {allArmor.Cleared:P0}, 점수 {allArmor.Score:0.00} ({allArmor.Score - baseline.Score:+0.00;-0.00}), 받은 피해 {allArmor.DamageTaken:0}\n");
             sb.Append($"\n측정 {clock.Elapsed.TotalSeconds:0}초.\n");
 
             string markdown = sb.ToString();
@@ -131,8 +131,9 @@ namespace TapedLoaded.Balance
 
         private sealed class Result
         {
-            public float Seconds;
-            public float SurvivedShare;
+            public float Cleared;
+            public float Score;
+            public float ScoreError;
             public float DamageTaken;
             public float Junk;
         }
@@ -142,26 +143,29 @@ namespace TapedLoaded.Balance
         {
             const int rooms = 4;
             int runs = rooms * Seeds;
-            var seconds = new float[runs];
+            var score = new float[runs];
             var survived = new bool[runs];
             var damage = new float[runs];
             var junk = new float[runs];
             Parallel.For(0, runs, i =>
             {
-                RunOnce(stage, i % rooms, 1 + i / rooms, partId, placement, unit, out seconds[i], out survived[i], out damage[i], out junk[i]);
+                RunOnce(stage, i % rooms, 1 + i / rooms, partId, placement, unit, out score[i], out survived[i], out damage[i], out junk[i]);
             });
 
+            float mean = score.Average();
+            float variance = score.Sum(x => (x - mean) * (x - mean)) / MathUtil.Max(1, runs - 1);
             return new Result
             {
-                Seconds = seconds.Average(),
-                SurvivedShare = survived.Count(s => s) / (float)runs,
+                Cleared = survived.Count(x => x) / (float)runs,
+                Score = mean,
+                ScoreError = (float)Math.Sqrt(variance / runs),
                 DamageTaken = damage.Average(),
                 Junk = junk.Average(),
             };
         }
 
         private static void RunOnce(int stage, int roomIndex, int seed, string partId, Placement placement, UnitBody unit,
-            out float seconds, out bool survived, out float damageTaken, out float junkPerMinute)
+            out float score, out bool survived, out float damageTaken, out float junkPerMinute)
         {
             var catalog = new BuiltInContentCatalog();
             var gunRules = new GunRules();
@@ -208,8 +212,8 @@ namespace TapedLoaded.Balance
                 }
             }
 
-            seconds = MathUtil.Min(world.Elapsed, Cap);
             survived = world.Outcome == CombatOutcome.Cleared;
+            score = survived ? 1f + world.Player.Health / world.Player.MaxHealth : MathUtil.Min(world.Elapsed, Cap) / Cap;
             damageTaken = hurt;
             junkPerMinute = world.Elapsed > 0f ? world.TotalJunkCollected / world.Elapsed * 60f : 0f;
         }
@@ -241,14 +245,18 @@ namespace TapedLoaded.Balance
 
             public static readonly UnitBody[] All =
             {
-                new UnitBody("방어력 +20", GunStat.Damage, 0.2f),
+                new UnitBody("방어력 +25", GunStat.Damage, 0.25f),
                 new UnitBody("방어력 +50", GunStat.Damage, 0.5f),
-                new UnitBody("체력 +20", GunStat.ProjectileRadius, 0.2f),
+                new UnitBody("방어력 +100", GunStat.Damage, 1f),
+                new UnitBody("방어력 −25", GunStat.Damage, -0.25f),
+                new UnitBody("체력 +25", GunStat.ProjectileRadius, 0.25f),
                 new UnitBody("체력 +50", GunStat.ProjectileRadius, 0.5f),
-                new UnitBody("재생 +0.3/초", GunStat.FireRate, 0.3f),
+                new UnitBody("체력 +100", GunStat.ProjectileRadius, 1f),
+                new UnitBody("재생 +0.5/초", GunStat.FireRate, 0.5f),
                 new UnitBody("재생 +1/초", GunStat.FireRate, 1f),
+                new UnitBody("재생 +2/초", GunStat.FireRate, 2f),
                 new UnitBody("이속 +10%", GunStat.ProjectileSpeed, 0.1f),
-                new UnitBody("이속 +25%", GunStat.ProjectileSpeed, 0.25f),
+                new UnitBody("이속 +20%", GunStat.ProjectileSpeed, 0.2f),
                 new UnitBody("이속 −10%", GunStat.ProjectileSpeed, -0.1f),
                 new UnitBody("줍는 범위 +50%", GunStat.Range, 0.5f),
             };
