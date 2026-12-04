@@ -23,6 +23,9 @@ namespace TapedLoaded.Balance
     /// - 잰 값: 30초 동안 준 피해 ÷ 30. 열이 0에서 시작하므로 과열도 들어간다. 화상·폭발·연쇄 피해를 모두 센다.
     /// - 부품 수치는 굴림 범위의 가운데 값. 장면마다 배치를 3번(씨앗 3개) 바꿔 평균한다.
     /// 결과는 표준 출력과 (인자가 있으면) 그 파일에 마크다운으로 쓴다.
+    ///
+    /// <c>--pairs [파일]</c>이면 부품 짝 측정(<see cref="PairReport"/>): 모든 부품 짝(같은 부품 둘 포함)을 같은 총에 붙여
+    /// 같은 장면에서 잰다. 시너지 = 짝의 배율 ÷ 각자 배율의 곱. 1보다 크면 둘이 서로를 키운다.
     /// </summary>
     public static class Program
     {
@@ -30,6 +33,7 @@ namespace TapedLoaded.Balance
         private const float Step = 1f / 60f;
         private const float EnemyRadius = 0.4f;
         private const int Seeds = 3;
+        private const int PairSeeds = 2; // 짝은 천 개가 넘어서 배치를 2번만 바꾼다
         private const float ReturnSpeed = 2f; // 밀려났을 때 제자리로 돌아오는 속도(기본 적 2~3.5)
 
         public static int Main(string[] args)
@@ -40,6 +44,14 @@ namespace TapedLoaded.Balance
             var parts = new BuiltInParts(new BuiltInRarities());
             var rules = new GunRules();
             Scenario[] scenarios = Scenario.All;
+
+            if (args.Length > 0 && args[0] == "--pairs")
+            {
+                string report = PairReport.Build(parts.All, rules, scenarios, PairSeeds);
+                Console.Write(report);
+                if (args.Length > 1) File.WriteAllText(args[1], report, new UTF8Encoding(false));
+                return 0;
+            }
 
             var rows = new List<Row>();
             float[] baseline = Measure(null, rules, scenarios);
@@ -56,23 +68,27 @@ namespace TapedLoaded.Balance
         }
 
         /// <summary>장면마다 씨앗 평균 DPS.</summary>
-        private static float[] Measure(PartDefinition part, GunRules rules, Scenario[] scenarios)
+        private static float[] Measure(PartDefinition part, GunRules rules, Scenario[] scenarios) =>
+            Measure(part == null ? Array.Empty<PartDefinition>() : new[] { part }, rules, scenarios, Seeds);
+
+        /// <summary>부품 여럿을 붙인 순서대로 같은 총에 붙이고 장면마다 씨앗 평균 DPS를 잰다.</summary>
+        internal static float[] Measure(PartDefinition[] parts, GunRules rules, Scenario[] scenarios, int seeds)
         {
             var result = new float[scenarios.Length];
             for (int s = 0; s < scenarios.Length; s++)
             {
                 float total = 0f;
-                for (int seed = 1; seed <= Seeds; seed++) total += RunOnce(part, rules, scenarios[s], seed);
-                result[s] = total / Seeds;
+                for (int seed = 1; seed <= seeds; seed++) total += RunOnce(parts, rules, scenarios[s], seed);
+                result[s] = total / seeds;
             }
 
             return result;
         }
 
-        private static float RunOnce(PartDefinition part, GunRules rules, Scenario scenario, int seed)
+        private static float RunOnce(PartDefinition[] parts, GunRules rules, Scenario scenario, int seed)
         {
             var gun = new Gun(BuiltInGuns.JunkGun("junk_gun_yellow", "노란", "#F2C94C"), rules);
-            if (part != null) gun.Attach(new PartInstance(1, part, new MiddleRandom()));
+            for (int i = 0; i < parts.Length; i++) gun.Attach(new PartInstance(i + 1, parts[i], new MiddleRandom()));
             var loadout = new Loadout(new[] { gun, new Gun(EmptyGun(), rules), new Gun(EmptyGun(), rules) });
 
             var setup = new CombatSetup(loadout, SpawnTable.None, StageGoal.Survive(999f), 0,

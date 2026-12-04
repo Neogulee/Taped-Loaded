@@ -69,3 +69,21 @@ jobs:
 
       - name: 결과 표를 주석으로
         run: python3 tools/ci/notice_file.py "부품 밸런스 측정" ci/out/balance.md
+
+  pairs:
+    # 부품 짝 측정(ci/TapedLoaded.Balance --pairs, docs/balance-notes.md 5절). 모든 부품 짝을 같은 총에 붙여 시너지를 잰다.
+    name: 부품 조합 측정
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: 측정 (모든 부품 짝)
+        run: dotnet run --project ci/TapedLoaded.Balance/TapedLoaded.Balance.csproj -c Release -- --pairs ci/out/pairs.md
+
+      - name: 결과 표를 주석으로
+        run: python3 tools/ci/notice_file.py "부품 조합 측정" ci/out/pairs.md
