@@ -178,6 +178,21 @@ PART_ICONS = [
     ("fire_extinguisher", "소화기", "a red fire extinguisher with a black hose and a silver handle, upright"),
     ("blender_blade", "믹서기 칼날", "a silver four-pronged blender blade assembly with sharp angled blades on a dark hub, top view"),
     ("gas_torch", "가스 토치", "a handheld kitchen butane blow torch with a red body, black nozzle and a blue flame shooting right"),
+    # 시너지 부품 14종(R-51~64, 2026-12-04). 같은 방식으로 뽑았다. 팝콘은 컵에 담은 그림(seed 7·11)이 복잡해서 알갱이 셋(seed 13)으로, 양말은 seed 11.
+    ("super_ball", "탱탱볼", "a small bouncy rubber super ball, bright magenta with swirling yellow stripes and a shine"),
+    ("spray_bottle", "분무기", "a plastic spray bottle with a blue trigger nozzle head and light blue liquid inside"),
+    ("barbell_plate", "역기 원판", "a heavy black iron barbell weight plate with a center hole and a raised rim, seen at a slight angle"),
+    ("matchbox", "성냥갑", "a small open red matchbox with a few red-tipped wooden matches sticking out"),
+    ("popcorn", "팝콘 알갱이", "three big puffy yellow popcorn kernels with orange shading, simple flat shapes"),
+    ("steam_valve", "증기 밸브", "a brass steam valve with a red round handwheel on top of a short metal pipe"),
+    ("ice_pick", "얼음 송곳", "an ice pick with a long sharp steel spike and a red wooden handle, diagonal"),
+    ("bellows", "풀무", "a wooden fireplace bellows with brown leather pleats and a brass nozzle, side view"),
+    ("odd_socks", "짝짝이 양말", "a pair of mismatched socks, one red striped sock and one blue sock, crossed over each other"),
+    ("funnel", "깔때기", "an orange plastic kitchen funnel with a wide cone top and a narrow spout"),
+    ("cooking_oil", "식용유", "a clear plastic bottle of golden yellow cooking oil with a green cap and a green label"),
+    ("highlighter", "형광펜", "a neon green highlighter marker pen with its cap off showing the chisel tip, diagonal"),
+    ("dry_ice", "드라이아이스", "a chunk of pale blue dry ice block with wisps of cold vapor curling off it"),
+    ("bowling_ball", "볼링공", "a glossy dark purple bowling ball with three finger holes and a white shine highlight"),
 ]
 
 # 제공자별 설정. 값은 generate.py로 먼저 본다(--yes 없으면 청구 없음).
