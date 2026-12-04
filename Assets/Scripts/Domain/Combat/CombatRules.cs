@@ -51,8 +51,11 @@ namespace TapedLoaded.Domain.Combat
 
         public float HomingSearchRadius { get; set; } = 7f;
 
-        /// <summary>여러 발일 때 탄 사이 최소 각도(R-07).</summary>
-        public float MinimumPatternGapDegrees { get; set; } = 4f;
+        /// <summary>
+        /// 여러 발일 때 탄 사이 최소 각도(R-07). 분열 부품은 퍼짐 각도를 따로 적지 않아서(R-67) 이 값이 곧 퍼짐이다:
+        /// 탄 n발이면 (n − 1) × 10°. 4°이던 때 분열 부품이 퍼짐 +20~40°를 따로 붙였던 것과 비슷한 폭이 되게 골랐다.
+        /// </summary>
+        public float MinimumPatternGapDegrees { get; set; } = 10f;
 
         public float GridCellSize { get; set; } = 1.5f;
 

@@ -51,12 +51,12 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
-        public void EveryPart_HasAtMostThreeEffectLines()
+        public void EveryPart_HasAtMostTwoEffectLines()
         {
-            // R-24: 카드를 한눈에 읽을 수 있게 효과 + 부작용은 3줄까지
+            // R-67: 카드를 한눈에 읽을 수 있게 효과 + 부작용은 2줄까지(R-24의 3줄에서 줄였다)
             foreach (PartDefinition part in _catalog.Parts)
             {
-                Assert.LessOrEqual(part.Benefits.Count + part.Drawbacks.Count, 3, part.Id);
+                Assert.LessOrEqual(part.Benefits.Count + part.Drawbacks.Count, 2, part.Id);
             }
         }
 
