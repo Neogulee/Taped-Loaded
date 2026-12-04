@@ -108,7 +108,16 @@ namespace TapedLoaded.Presentation.Rendering
         private static readonly Color BurnSpreadColor = new Color(1f, 0.45f, 0.1f, 0.35f);
         private static readonly Color DripColor = new Color(0.55f, 0.85f, 1f, 0.9f);
         private static readonly Color CriticalColor = new Color(1f, 0.95f, 0.35f, 1f);
-        private static readonly Color EnemyShotColor = new Color(0.86f, 0.72f, 1f);
+        // 적 탄: 빨간 몸(ENDESGA #e43b44)에 거의 흰 달아오른 속, 뒤에 진한 붉은 빛 번짐(블룸). 위험은 빨강으로 읽히고, 빛 번짐이 있어서
+        // 꼬리를 단 플레이어 탄(빨간 총 포함)과도 갈린다. 번짐은 탄마다 다른 박자로 조금 일렁인다.
+        private static readonly Color EnemyShotColor = new Color32(0xe4, 0x3b, 0x44, 255);
+        private static readonly Color EnemyShotCoreColor = new Color(1f, 0.94f, 0.9f);
+        private static readonly Color EnemyShotGlowColor = new Color(1f, 0.24f, 0.2f);
+        private const float EnemyShotCoreRatio = 0.55f;
+        private const float EnemyShotGlowScale = 3.6f;
+        private const float EnemyShotGlowMinAlpha = 0.7f;
+        private const float EnemyShotGlowMaxAlpha = 0.85f;
+        private const float EnemyShotGlowPulsePerSecond = 1.6f;
         private static readonly Color TelegraphColor = new Color(1f, 0.3f, 0.25f, 0.85f);
         private static readonly Color WallBounceColor = new Color(1f, 1f, 1f, 0.6f);
         private static readonly Color MuzzleColor = new Color(1f, 0.95f, 0.7f);
@@ -180,7 +189,9 @@ namespace TapedLoaded.Presentation.Rendering
         private SpritePool _rings;
         private SpritePool _lines;
         private SpritePool _sparks;
+        private SpritePool _enemyShotGlows;
         private SpritePool _enemyShots;
+        private SpritePool _enemyShotCores;
         private SpritePool _telegraphLines;
         private SpritePool _telegraphRings;
         private SpritePool _eliteRings;
@@ -243,7 +254,9 @@ namespace TapedLoaded.Presentation.Rendering
             _guns = new SpritePool(root, "Guns", sprites.Square, material, GunBackOrder);
             _player = CreateSingle(root, "Player", sprites.Circle, material, 20);
             _projectiles = new SpritePool(root, "Projectiles", sprites.Circle, material, 30);
-            _enemyShots = new SpritePool(root, "EnemyShots", sprites.Circle, material, 31);
+            _enemyShotGlows = new SpritePool(root, "EnemyShotGlows", sprites.Glow, material, 31);
+            _enemyShots = new SpritePool(root, "EnemyShots", sprites.Circle, material, 32);
+            _enemyShotCores = new SpritePool(root, "EnemyShotCores", sprites.Circle, material, 33);
             _rings = new SpritePool(root, "Rings", sprites.Ring, material, 40);
             _lines = new SpritePool(root, "Lines", sprites.Square, material, 41);
             _sparks = new SpritePool(root, "Sparks", sprites.Pixel, material, 42);
@@ -837,18 +850,34 @@ namespace TapedLoaded.Presentation.Rendering
             _telegraphRings.End();
         }
 
+        /// <summary>적 탄: 붉은 빛 번짐 → 빨간 탄(외곽선) → 달아오른 속 순서로 겹친다.</summary>
         private void DrawEnemyShots()
         {
+            _enemyShotGlows.Begin();
             _enemyShots.Begin();
+            _enemyShotCores.Begin();
             IReadOnlyList<EnemyShot> shots = _world.EnemyShots;
+            float time = Time.time;
             for (int i = 0; i < shots.Count; i++)
             {
                 EnemyShot shot = shots[i];
                 if (!shot.IsAlive) continue;
-                PlaceDisc(_enemyShots.Next(), ToVector2(shot.Position), shot.Radius * 2f, EnemyShotColor);
+                Vector2 at = ToVector2(shot.Position);
+                float diameter = shot.Radius * 2f;
+
+                float phase = (RuntimeHelpers.GetHashCode(shot) & 1023) / 1023f;
+                float pulse = 0.5f + 0.5f * Mathf.Sin((time * EnemyShotGlowPulsePerSecond + phase) * Mathf.PI * 2f);
+                Color glow = EnemyShotGlowColor;
+                glow.a = Mathf.Lerp(EnemyShotGlowMinAlpha, EnemyShotGlowMaxAlpha, pulse);
+                PlaceGlow(_enemyShotGlows.Next(), at, diameter * EnemyShotGlowScale * (0.95f + 0.1f * pulse), glow);
+
+                PlaceDisc(_enemyShots.Next(), at, diameter, EnemyShotColor);
+                PlaceDot(_enemyShotCores.Next(), at, diameter * EnemyShotCoreRatio, EnemyShotCoreColor);
             }
 
+            _enemyShotGlows.End();
             _enemyShots.End();
+            _enemyShotCores.End();
         }
 
         private void DrawPlayer(float deltaTime)
@@ -1239,6 +1268,29 @@ namespace TapedLoaded.Presentation.Rendering
             t.position = Snap(center.x, center.y, px, px);
             t.rotation = Quaternion.identity;
             t.localScale = new Vector3(px * Px, px * Px, 1f);
+            sprite.color = color;
+        }
+
+        /// <summary>외곽선 없는 도트 원을 지름에 맞는 도트 수로 놓는다.</summary>
+        private void PlaceDot(SpriteRenderer sprite, Vector2 center, float diameter, Color color)
+        {
+            int px = Mathf.Max(2, Mathf.RoundToInt(diameter * WorldPixelsPerUnit));
+            sprite.sprite = _shapes.Dot(px);
+            sprite.flipX = false;
+            Transform t = sprite.transform;
+            t.position = Snap(center.x, center.y, px, px);
+            t.rotation = Quaternion.identity;
+            t.localScale = new Vector3(px * Px, px * Px, 1f);
+            sprite.color = color;
+        }
+
+        /// <summary>빛 번짐(부드러운 그러데이션)은 도트가 아니라서 격자에 맞추지 않고 가운데에 놓는다.</summary>
+        private static void PlaceGlow(SpriteRenderer sprite, Vector2 center, float diameter, Color color)
+        {
+            Transform t = sprite.transform;
+            t.position = new Vector3(center.x, center.y, 0f);
+            t.rotation = Quaternion.identity;
+            t.localScale = new Vector3(diameter, diameter, 1f);
             sprite.color = color;
         }
 

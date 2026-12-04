@@ -6,7 +6,7 @@ namespace TapedLoaded.Presentation.Rendering
     /// <summary>
     /// 에셋 없이 쓰는 스프라이트를 코드로 만든다. 모두 1유닛 크기다.
     /// 그림과 섞여도 어색하지 않게 모두 점 필터·딱딱한 가장자리의 도트로 만든다(플레이테스트 6차). 예전 원·고리는 부드러운
-    /// 64px 원이라 픽셀 그림 사이에서 혼자 매끈해 보였다. 비네트만 부드러운 그러데이션이다(빛이라서).
+    /// 64px 원이라 픽셀 그림 사이에서 혼자 매끈해 보였다. 비네트와 빛 번짐(Glow)만 부드러운 그러데이션이다(빛이라서).
     /// </summary>
     public sealed class SpriteFactory
     {
@@ -48,15 +48,38 @@ namespace TapedLoaded.Presentation.Rendering
         /// 지름 diameter 도트의 탄 모양(1유닛). 1도트 어두운 외곽선 안이 흰색이라, 색을 곱하면 속만 그 색이 되고 외곽선은 남는다.
         /// 4도트보다 작으면 외곽선 없이 흰 점이다. 크기마다 한 번 만든다.
         /// </summary>
-        public Sprite Disc(int diameter)
+        public Sprite Disc(int diameter) => BuildDisc(diameter, true);
+
+        /// <summary>외곽선 없는 흰 도트 원(지름 diameter 도트, 1유닛). 적 탄의 달아오른 속처럼 원 위에 얹는 점에 쓴다.</summary>
+        public Sprite Dot(int diameter) => BuildDisc(diameter, false);
+
+        /// <summary>
+        /// 가운데가 가장 진하고 가장자리로 갈수록 사라지는 흰 빛 번짐(1유닛, 지름이 곧 1유닛). 적 탄의 빛 번짐에 쓴다.
+        /// 비네트처럼 빛이라서 도트가 아니라 부드러운 그러데이션이다. 색을 곱해 쓴다.
+        /// </summary>
+        public Sprite Glow
+        {
+            get
+            {
+                if (_glow == null) _glow = CreateGlow(32);
+                return _glow;
+            }
+        }
+
+        private Sprite _glow;
+
+        private const float GlowFalloffPower = 1.8f;
+
+        private Sprite BuildDisc(int diameter, bool outline)
         {
             diameter = Mathf.Clamp(diameter, 1, 48);
-            if (_discs.TryGetValue(diameter, out Sprite cached)) return cached;
+            int key = outline ? diameter : -diameter;
+            if (_discs.TryGetValue(key, out Sprite cached)) return cached;
 
-            var texture = NewTexture(diameter, diameter, "TL Disc " + diameter);
+            var texture = NewTexture(diameter, diameter, (outline ? "TL Disc " : "TL Dot ") + diameter);
             var pixels = new Color32[diameter * diameter];
             float r = diameter * 0.5f;
-            bool outlined = diameter >= 4;
+            bool outlined = outline && diameter >= 4;
             for (int y = 0; y < diameter; y++)
             {
                 for (int x = 0; x < diameter; x++)
@@ -73,8 +96,36 @@ namespace TapedLoaded.Presentation.Rendering
             texture.SetPixels32(pixels);
             texture.Apply(false, true);
             Sprite sprite = Sprite.Create(texture, new Rect(0f, 0f, diameter, diameter), new Vector2(0.5f, 0.5f), diameter);
-            _discs[diameter] = sprite;
+            _discs[key] = sprite;
             return sprite;
+        }
+
+        /// <summary>알파 = (1 − r)^1.8(r: 가운데 0 ~ 가장자리 1). 가운데가 진하고 바깥은 길게 옅어져 빛이 번진 것처럼 보인다.</summary>
+        private static Sprite CreateGlow(int size)
+        {
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                name = "TL Glow",
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp,
+            };
+
+            var pixels = new Color32[size * size];
+            float half = size * 0.5f;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = (x + 0.5f - half) / half;
+                    float dy = (y + 0.5f - half) / half;
+                    float falloff = Mathf.Clamp01(1f - Mathf.Sqrt(dx * dx + dy * dy));
+                    pixels[y * size + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(255f * Mathf.Pow(falloff, GlowFalloffPower)));
+                }
+            }
+
+            texture.SetPixels32(pixels);
+            texture.Apply(false, true);
+            return Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), size);
         }
 
         private static Texture2D NewTexture(int w, int h, string name) =>
