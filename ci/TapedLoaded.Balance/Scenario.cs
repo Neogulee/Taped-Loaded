@@ -17,13 +17,17 @@ namespace TapedLoaded.Balance
         /// <summary>죽지 않는 적의 체력. 측정 내내 밀도가 그대로다.</summary>
         public const float Unkillable = 1000000f;
 
-        private Scenario(string name, string description, System.Func<IRandom, List<Vec2>> place, float health = Unkillable)
+        private Scenario(string name, string description, System.Func<IRandom, List<Vec2>> place, float health = Unkillable, Vec2 arenaHalfSize = default)
         {
             Name = name;
             Description = description;
             _place = place;
             Health = health;
+            ArenaHalfSize = arenaHalfSize;
         }
+
+        /// <summary>방의 절반 너비·높이. 0이면 기본 방(48 × 30칸)이다. 좁은 방에서는 벽이 사거리 안에 들어와 벽 튕김(R-32)이 잡힌다.</summary>
+        public Vec2 ArenaHalfSize { get; }
 
         /// <summary>
         /// 적 체력. <see cref="Unkillable"/>이 아니면 부서지는 적이고, 부서진 자리에 잠시 뒤 새 적이 나온다(<see cref="RespawnSeconds"/>).
@@ -53,6 +57,7 @@ namespace TapedLoaded.Balance
             new Scenario("한 줄", "한 방향으로 거리 2~9에 1 간격 8마리", Line),
             new Scenario("둘러쌈", "반지름 4 원 위에 고르게 16마리", r => Ring(r, 4f, 16)),
             new Scenario("약한 무리", "거리 5 둘레 반지름 2.5 안에 체력 40인 18마리, 부서지면 0.5초 뒤 그 자리에 다시", r => Cluster(r, 5f, 2.5f, 18), 40f),
+            new Scenario("좁은 방", "12 × 8칸 방 안 아무 데나 12마리(벽이 사거리 안)", r => Room(r, 5.4f, 3.4f, 12), Unkillable, new Vec2(6f, 4f)),
         };
 
         private static List<Vec2> Single(IRandom random, float distance) =>
@@ -67,6 +72,20 @@ namespace TapedLoaded.Balance
                 // 원판 안에 고르게: 반지름은 √u
                 float r = radius * MathUtil.Sqrt(random.NextFloat());
                 Vec2 p = center + Vec2.FromAngleDegrees(random.NextFloat() * 360f) * r;
+                if (p.Magnitude < KeepAway || TooClose(placed, p)) continue;
+                placed.Add(p);
+            }
+
+            return placed;
+        }
+
+        /// <summary>방(가운데가 플레이어) 안에 고르게. 벽에서 반지름만큼은 띄운다.</summary>
+        private static List<Vec2> Room(IRandom random, float halfWidth, float halfHeight, int count)
+        {
+            var placed = new List<Vec2>(count);
+            for (int attempt = 0; placed.Count < count && attempt < count * 400; attempt++)
+            {
+                var p = new Vec2((random.NextFloat() * 2f - 1f) * halfWidth, (random.NextFloat() * 2f - 1f) * halfHeight);
                 if (p.Magnitude < KeepAway || TooClose(placed, p)) continue;
                 placed.Add(p);
             }

@@ -68,6 +68,8 @@ namespace TapedLoaded.Content
                 common);
 
             // ───────── 분열 ─────────
+            // 피해 부작용은 고정값이라 분열 부품을 둘 붙이면 두 번 깎인다. 예전 값(포크·샤워기 −7~−5)으로는 둘째 분열 부품이 오히려 손해였다
+            // (짝 측정: 포크 ×2 ×1.17, 샤워기 헤드 + 포크 ×1.09로 각자 하나보다 약함). 그래서 깎는 양을 줄였다(포크 −5~−3, 샤워기 −6~−4).
 
             CrossPipe = Part("cross_pipe", "+자 배관", "물줄기가 셋으로 갈라지듯 탄도 갈라진다. 대신 약해진다.", 2.0f, 14,
                 Tags(PartTag.Split),
@@ -78,13 +80,13 @@ namespace TapedLoaded.Content
             ShowerHead = Part("shower_head", "샤워기 헤드", "넓게 뿌린다. 한 줄기 한 줄기는 약하다.", 1.6f, 11,
                 Tags(PartTag.Split),
                 Effects(Flat(GunStat.ProjectileCount, 3f), Flat(GunStat.PatternSpread, 40f)),
-                Effects(Points(GunStat.Damage, -7, -5)),
+                Effects(Points(GunStat.Damage, -6, -4)),
                 uncommon);
 
             Fork = Part("fork", "포크", "포크 날처럼 탄이 세 갈래로 나간다. 한 발 한 발은 약해진다.", 1.1f, 11,
                 Tags(PartTag.Split),
                 Effects(Flat(GunStat.ProjectileCount, 2f), Flat(GunStat.PatternSpread, 20f)),
-                Effects(Points(GunStat.Damage, -7, -5)),
+                Effects(Points(GunStat.Damage, -5, -3)),
                 common);
 
             // ───────── 튕김 ─────────
@@ -316,11 +318,11 @@ namespace TapedLoaded.Content
                 Effects(Points(GunStat.Damage, -2)),
                 uncommon);
 
-            // 맞은 자리 둘레 2칸을 적신다. 젖은 로봇은 전기 연쇄를 두 배로 받는다(R-51). 같은 총의 건전지·구리선은 물론,
+            // 맞은 자리 둘레 2칸을 적신다. 젖은 로봇은 전기 연쇄를 세 배로 받는다(R-51). 처음엔 두 배였는데 짝 측정에서 전기 부품과의 시너지가 1.1~1.2로 작았다. 같은 총의 건전지·구리선은 물론,
             // 어느 총이 적셨든 상관없어서 다른 총의 전기와도 맞는다.
-            SprayBottle = Part("spray_bottle", "분무기", "화분에 물 주던 분무기. 젖은 로봇은 합선이 잘 난다. 총도 식는다.", 0.8f, 9,
+            SprayBottle = Part("spray_bottle", "분무기", "화분에 물 주던 분무기. 젖은 로봇은 합선이 크게 난다. 총도 식는다.", 0.8f, 9,
                 Tags(PartTag.Cooling),
-                Effects(Soak(3f, 2f, 2f), Points(GunStat.CoolingRate, 4, 6)),
+                Effects(Soak(3f, 3f, 2f), Points(GunStat.CoolingRate, 4, 6)),
                 Effects(Points(GunStat.ProjectileSpeed, -2)),
                 common);
 

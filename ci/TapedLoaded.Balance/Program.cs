@@ -96,8 +96,14 @@ namespace TapedLoaded.Balance
             for (int i = 0; i < parts.Length; i++) gun.Attach(new PartInstance(i + 1, parts[i], new MiddleRandom()));
             var loadout = new Loadout(new[] { gun, new Gun(EmptyGun(), rules), new Gun(EmptyGun(), rules) });
 
-            var setup = new CombatSetup(loadout, SpawnTable.None, StageGoal.Survive(999f), 0,
-                new CombatRules { SeparationStrength = 0f }, rules);
+            var combatRules = new CombatRules { SeparationStrength = 0f };
+            if (scenario.ArenaHalfSize.X > 0f)
+            {
+                combatRules.ArenaHalfWidth = scenario.ArenaHalfSize.X;
+                combatRules.ArenaHalfHeight = scenario.ArenaHalfSize.Y;
+            }
+
+            var setup = new CombatSetup(loadout, SpawnTable.None, StageGoal.Survive(999f), 0, combatRules, rules);
             var world = new CombatWorld(setup, new SplitMix64Random((ulong)(1000 + seed)));
             var dummy = new EnemyDefinition("dummy", "dummy", "#FFFFFF", scenario.Health, ReturnSpeed, EnemyRadius, 0f, 0, new HoldPostBehavior());
 
