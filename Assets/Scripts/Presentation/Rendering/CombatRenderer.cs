@@ -53,6 +53,11 @@ namespace TapedLoaded.Presentation.Rendering
         // 움직임(도트 단위로 끊는다). 걸으면 통통 튀고, 적은 제자리에서 들썩이고, 나는 적은 오르내린다.
         private const float WalkSpeedThreshold = 0.6f;
         private const float WalkCyclesPerSecond = 4.5f;
+        // 주인공 움직이는 그림(Resources/Art/playerwalk-N, playeridle-N)의 1초당 장 수. 없으면 통통 튀기로 걷는다.
+        private const string PlayerWalkId = "playerwalk";
+        private const string PlayerIdleId = "playeridle";
+        private const float PlayerWalkFps = 12f;
+        private const float PlayerIdleFps = 6f;
         private const float EnemyBobRate = 3f;
         private const float BossBobRate = 1.5f;
 
@@ -182,6 +187,7 @@ namespace TapedLoaded.Presentation.Rendering
         private SpritePool _eliteBars;
         private SpritePool _shields;
         private SpritePool _hazards;
+        private DamageNumbers _damageNumbers;
         private Sprite _wallTile;
         private float _hurtFlash;
         private SpriteFactory _shapes;
@@ -196,6 +202,7 @@ namespace TapedLoaded.Presentation.Rendering
         // 주인공 걸음.
         private Vector2 _lastPlayerPosition;
         private float _walkPhase;
+        private float _walkClock;
 
         /// <summary>art가 null이거나 그림이 없는 개체는 도형으로 그린다.</summary>
         public void Initialize(Camera targetCamera, SpriteFactory sprites, ArtLibrary art = null)
@@ -240,6 +247,7 @@ namespace TapedLoaded.Presentation.Rendering
             _rings = new SpritePool(root, "Rings", sprites.Ring, material, 40);
             _lines = new SpritePool(root, "Lines", sprites.Square, material, 41);
             _sparks = new SpritePool(root, "Sparks", sprites.Pixel, material, 42);
+            _damageNumbers = new DamageNumbers(root, material, 45);
             _vignette = CreateSingle(root, "Vignette", sprites.Vignette, material, 90);
 
             gameObject.SetActive(false);
@@ -250,9 +258,11 @@ namespace TapedLoaded.Presentation.Rendering
             _world = world;
             _effects.Clear();
             _particles.Clear();
+            _damageNumbers.Clear();
             _hurtFlash = 0f;
             _shakeTime = 0f;
             _walkPhase = 0f;
+            _walkClock = 0f;
             gameObject.SetActive(true);
             if (world == null) return;
 
@@ -331,6 +341,7 @@ namespace TapedLoaded.Presentation.Rendering
             _world = null;
             _effects.Clear();
             _particles.Clear();
+            _damageNumbers.Clear();
             gameObject.SetActive(false);
         }
 
@@ -345,6 +356,7 @@ namespace TapedLoaded.Presentation.Rendering
                 {
                     case CombatEventType.Hit:
                         SpawnSparks(e.Position, HitSparkColor(e.GunIndex), 3, 4f, 0.16f, 1);
+                        _damageNumbers.Spawn(ToVector2(e.Position), e.Value, HitNumberKind(events, i));
                         break;
                     case CombatEventType.GunFired:
                         MuzzleFlash(e.GunIndex);
@@ -389,6 +401,7 @@ namespace TapedLoaded.Presentation.Rendering
                         if (boss) Shake(BossKillShake);
                         break;
                     case CombatEventType.PlayerHurt:
+                        _damageNumbers.Spawn(ToVector2(e.Position), e.Value, DamageNumberKind.PlayerHurt);
                         _hurtFlash = 0.25f;
                         Shake(HurtShake);
                         break;
@@ -429,6 +442,26 @@ namespace TapedLoaded.Presentation.Rendering
             }
         }
 
+        /// <summary>
+        /// Hit 바로 뒤에 같은 자리로 따라오는 CriticalHit·ShieldBlocked를 보고 피해 숫자의 종류를 정한다(CombatWorld.Hit이 이 순서로 남긴다).
+        /// 치명타가 막혔으면 치명타로 보인다.
+        /// </summary>
+        private static DamageNumberKind HitNumberKind(IReadOnlyList<CombatEvent> events, int hitIndex)
+        {
+            Vec2 at = events[hitIndex].Position;
+            DamageNumberKind kind = DamageNumberKind.Normal;
+            for (int j = hitIndex + 1; j < events.Count; j++)
+            {
+                CombatEvent next = events[j];
+                if (next.Position.X != at.X || next.Position.Y != at.Y) break;
+                if (next.Type == CombatEventType.CriticalHit) kind = DamageNumberKind.Critical;
+                else if (next.Type == CombatEventType.ShieldBlocked) { if (kind == DamageNumberKind.Normal) kind = DamageNumberKind.Blocked; }
+                else break;
+            }
+
+            return kind;
+        }
+
         private void LateUpdate()
         {
             if (_world == null) return;
@@ -447,6 +480,7 @@ namespace TapedLoaded.Presentation.Rendering
             DrawEnemyShots();
             DrawEffects(deltaTime);
             DrawParticles(deltaTime);
+            _damageNumbers.Draw(deltaTime);
             DrawVignette();
         }
 
@@ -823,13 +857,35 @@ namespace TapedLoaded.Presentation.Rendering
             Vector2 position = ToVector2(player.Position);
             float speed = deltaTime > 0f ? (position - _lastPlayerPosition).magnitude / deltaTime : 0f;
             _lastPlayerPosition = position;
-            if (speed > WalkSpeedThreshold) _walkPhase += deltaTime * WalkCyclesPerSecond * Mathf.PI;
-            else _walkPhase = 0f;
+            bool walking = speed > WalkSpeedThreshold;
+            if (walking)
+            {
+                _walkPhase += deltaTime * WalkCyclesPerSecond * Mathf.PI;
+                _walkClock += deltaTime;
+            }
+            else
+            {
+                _walkPhase = 0f;
+                _walkClock = 0f;
+            }
             float hop = Mathf.Round(Mathf.Abs(Mathf.Sin(_walkPhase)) * 2f) * Px;
 
             bool blinkOff = player.IsInvulnerable && Mathf.Repeat(Time.time * 18f, 1f) < 0.5f;
             _player.enabled = !blinkOff;
             Sprite art = ArtFor("player");
+            // 움직이는 그림이 있으면 그 장을 쓰고, 그림 안에 걸음이 들어 있으니 통통 튀기는 끈다.
+            Sprite frame = null;
+            if (art != null && _art != null)
+            {
+                frame = walking
+                    ? _art.GetFrame(PlayerWalkId, Mathf.FloorToInt(_walkClock * PlayerWalkFps))
+                    : _art.GetFrame(PlayerIdleId, Mathf.FloorToInt(Time.time * PlayerIdleFps));
+            }
+            if (frame != null)
+            {
+                art = frame;
+                hop = 0f;
+            }
             bool flip = art != null && player.Facing.X < 0f;
             float size = art != null ? ArtSize(art) : player.Radius * 2f;
             // 깜빡이는 동안에도 그림자는 남겨 어디 있는지 보이게 한다.

@@ -70,6 +70,18 @@ namespace TapedLoaded.Presentation.Rendering
             return Get(names[(int)((mixed >> 16) % (uint)names.Count)]);
         }
 
+        /// <summary>
+        /// 움직이는 그림(&lt;id&gt;-1, &lt;id&gt;-2 … 를 번호 순서로 돈다)의 index번째 장. 장이 없으면 null.
+        /// 주인공의 걷기(playerwalk)·숨쉬기(playeridle)에 쓴다. index는 음수여도 된다.
+        /// </summary>
+        public Sprite GetFrame(string id, int index)
+        {
+            if (string.IsNullOrEmpty(id) || !_looks.TryGetValue(id, out List<string> names) || names.Count == 0) return null;
+            int i = index % names.Count;
+            if (i < 0) i += names.Count;
+            return Get(names[i]);
+        }
+
         /// <summary>id의 원본 텍스처. 없으면 null. 색을 바꾼 그림을 만들 때 쓴다(GunSkins).</summary>
         public Texture2D TextureOf(string id) =>
             !string.IsNullOrEmpty(id) && _textures.TryGetValue(id, out Texture2D texture) ? texture : null;

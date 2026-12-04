@@ -127,8 +127,8 @@ namespace TapedLoaded.Domain.Combat
         /// </summary>
         public int LastHitGun { get; internal set; }
 
-        /// <summary>지금 붙은 화상을 붙인 총(R-55). 화상으로 부서지면 이 총이 부순 것이다.</summary>
-        internal int BurnGunIndex;
+        /// <summary>지금 타는 화상을 건 총 자리(R-50). 타고 있지 않으면 -1. 화상으로 부서지면 이 총이 부순 것이다(R-55).</summary>
+        public int BurnGunIndex { get; internal set; } = -1;
 
         /// <summary>밀리는 동안 부딪히면 줄 피해(R-64). 0이면 없다. 한 번 부딪히면 지운다.</summary>
         public float ImpactDamage { get; internal set; }

@@ -1610,8 +1610,8 @@ namespace TapedLoaded.Presentation.UI
 
             if (ConfirmPressed()) Defer(() => listener.OnRestart());
 
-            const float width = 640f;
-            const float height = 460f;
+            const float width = 680f;
+            const float height = 600f;
             var box = new Rect((area.width - width) * 0.5f, (area.height - height) * 0.5f, width, height);
             GUILayout.BeginArea(box, styles.Card);
 
@@ -1619,6 +1619,10 @@ namespace TapedLoaded.Presentation.UI
             GUILayout.Label(ImGuiDraw.Colored(m.Title, titleHex), styles.Title);
             GUILayout.Space(8f);
             for (int i = 0; i < m.Lines.Length; i++) GUILayout.Label(m.Lines[i], styles.Body);
+
+            GUILayout.Space(10f);
+            GUILayout.Label("총마다 실제로 준 피해", styles.Header);
+            for (int i = 0; i < m.Guns.Length; i++) DrawGun(m.Guns[i], styles);
 
             GUILayout.FlexibleSpace();
             if (GUILayout.Button("다시 시작 [Enter]", styles.BigButton, GUILayout.Height(44f)))
@@ -1628,5 +1632,21 @@ namespace TapedLoaded.Presentation.UI
 
             GUILayout.EndArea();
         }
+
+        /// <summary>R-50: 총 이름(총 색) · 준 피해와 몫 · 몫 막대 · 붙어 있던 부품.</summary>
+        private static void DrawGun(ResultGunViewModel gun, ImGuiStyles styles)
+        {
+            GUILayout.Space(6f);
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(ImGuiDraw.Colored(gun.Name, gun.ColorHex), styles.Body);
+            GUILayout.Label(gun.DamageText, styles.BodyRight);
+            GUILayout.EndHorizontal();
+
+            Rect bar = GUILayoutUtility.GetRect(0f, 10f, GUILayout.ExpandWidth(true), GUILayout.Height(10f));
+            ImGuiDraw.Bar(bar, gun.Share, ImGuiDraw.Hex(gun.ColorHex), ShareBack);
+            GUILayout.Label(ImGuiDraw.Colored(gun.PartsText, ImGuiDraw.MutedHex), styles.Small);
+        }
+
+        private static readonly Color ShareBack = new Color32(0x1c, 0x1a, 0x2e, 255);
     }
 }

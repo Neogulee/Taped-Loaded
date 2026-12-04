@@ -123,6 +123,7 @@ namespace TapedLoaded.Domain.Runs
             if (world == null) throw new ArgumentNullException(nameof(world));
             Statistics.Kills += world.Kills;
             Statistics.DamageDealt += world.DamageDealt;
+            for (int i = 0; i < Loadout.GunCount; i++) Statistics.AddGunDamage(i, world.DamageDealtBy(i));
             Statistics.CombatSeconds += world.Elapsed;
         }
 

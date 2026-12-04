@@ -17,6 +17,9 @@ namespace TapedLoaded.Domain.Combat
     public sealed class CombatWorld : IHitContext, IEnemyContext
     {
         private const float HitFlashSeconds = 0.08f;
+
+        /// <summary>총이 주지 않은 피해(자폭에 휘말림 R-46)의 총 자리.</summary>
+        private const int NoGun = -1;
         private const float MaxSubStepTravel = 0.35f;
         private const int MaxSubSteps = 4;
 
@@ -45,6 +48,7 @@ namespace TapedLoaded.Domain.Combat
         private readonly List<Pickup> _pickups = new List<Pickup>(256);
         private readonly Stack<Pickup> _pickupPool = new Stack<Pickup>(256);
         private readonly GunMount[] _guns = new GunMount[Loadout.GunCount];
+        private readonly float[] _damageByGun = new float[Loadout.GunCount];
         private readonly List<CombatEvent> _events = new List<CombatEvent>(128);
 
         // 검색 용도마다 버퍼를 따로 둔다. 충돌 목록을 도는 중에 튕김·적중 효과 검색이 끼어들기 때문이다.
@@ -134,7 +138,14 @@ namespace TapedLoaded.Domain.Combat
 
         public int Kills { get; private set; }
 
+        /// <summary>적 체력을 실제로 깎은 양(넘친 피해는 빼고). 자폭에 휘말린 적의 피해처럼 총이 주지 않은 것도 든다.</summary>
         public float DamageDealt { get; private set; }
+
+        /// <summary>
+        /// R-50: 그 자리 총이 실제로 깎은 체력. 탄·폭발·연쇄·화상을 모두 쏜 총에 센다. 넘친 피해는 빼고, 자리가 없으면 0이다.
+        /// </summary>
+        public float DamageDealtBy(int gunIndex) =>
+            gunIndex >= 0 && gunIndex < _damageByGun.Length ? _damageByGun[gunIndex] : 0f;
 
         /// <summary>마지막 스텝에 주운 잡동사니 양. 런의 보상 게이지로 넘긴다.</summary>
         public int JunkCollectedThisStep { get; private set; }
@@ -335,7 +346,7 @@ namespace TapedLoaded.Domain.Combat
                 Enemy enemy = _blastBuffer[i];
                 if (!enemy.IsAlive) continue;
                 enemy.LastHitGun = gunIndex;
-                ApplyDamage(enemy, damage);
+                ApplyDamage(enemy, damage, gunIndex);
             }
 
             _events.Add(new CombatEvent(CombatEventType.SteamBlast, Player.Position, Player.Position, radius, gunIndex));
@@ -525,7 +536,7 @@ namespace TapedLoaded.Domain.Combat
             float dealt = blocked ? damage * shield.DamageTaken : damage;
             projectile.RememberHit(enemy.Id);
             enemy.LastHitGun = projectile.GunIndex;
-            ApplyDamage(enemy, dealt);
+            ApplyDamage(enemy, dealt, projectile.GunIndex);
             _events.Add(CombatEvent.At(CombatEventType.Hit, hitPosition, dealt, projectile.GunIndex));
             if (blocked) _events.Add(CombatEvent.At(CombatEventType.ShieldBlocked, hitPosition, dealt, projectile.GunIndex));
             if (projectile.IsCritical) _events.Add(CombatEvent.At(CombatEventType.CriticalHit, hitPosition, dealt, projectile.GunIndex));
@@ -592,10 +603,14 @@ namespace TapedLoaded.Domain.Combat
         /// 맞은 번쩍임(HitFlashTimer)을 켤지. 화상처럼 매 스텝 조금씩 깎는 피해는 적중이 아니라서 켜지 않는다(R-08, R-40).
         /// 켜면 불타는 동안 줄곧 번쩍여서 화면에서 하얀 덩어리로 보였다.
         /// </param>
-        private void ApplyDamage(Enemy enemy, float amount, bool flash = true)
+        /// <param name="gunIndex">피해를 준 총 자리(R-50). 총이 준 피해가 아니면 <see cref="NoGun"/>.</param>
+        private void ApplyDamage(Enemy enemy, float amount, int gunIndex, bool flash = true)
         {
             if (!enemy.IsAlive || amount <= 0f) return;
-            DamageDealt += MathUtil.Min(amount, enemy.Health);
+            if (gunIndex >= 0) enemy.LastHitGun = gunIndex; // R-55: 부순 총
+            float taken = MathUtil.Min(amount, enemy.Health);
+            DamageDealt += taken;
+            if (gunIndex >= 0 && gunIndex < _damageByGun.Length) _damageByGun[gunIndex] += taken;
             enemy.Health -= amount;
             if (flash) enemy.HitFlashTimer = HitFlashSeconds;
             if (!enemy.IsAlive) Kill(enemy);
@@ -817,14 +832,16 @@ namespace TapedLoaded.Domain.Combat
 
             // R-61: 기름 묻은 적은 더 세게 탄다.
             if (enemy.IsOiled) damage *= MathUtil.Max(1f, enemy.OilBurnMultiplier);
+            int gunIndex = enemy.BurnGunIndex;
             enemy.BurnTimer -= deltaTime;
             if (enemy.BurnTimer <= 0f)
             {
                 enemy.BurnTimer = 0f;
                 enemy.BurnDamagePerSecond = 0f;
+                enemy.BurnGunIndex = -1;
             }
 
-            ApplyDamage(enemy, damage, flash: false);
+            ApplyDamage(enemy, damage, gunIndex, flash: false);
             return !enemy.IsAlive;
         }
 
@@ -862,11 +879,11 @@ namespace TapedLoaded.Domain.Combat
             enemy.ImpactDamage = 0f;
             Vec2 at = other != null ? (enemy.Position + other.Position) * 0.5f : enemy.Position;
             if (gun >= 0) enemy.LastHitGun = gun;
-            ApplyDamage(enemy, damage);
+            ApplyDamage(enemy, damage, gun);
             if (other != null)
             {
                 if (gun >= 0) other.LastHitGun = gun;
-                ApplyDamage(other, damage);
+                ApplyDamage(other, damage, gun);
             }
 
             _events.Add(CombatEvent.At(CombatEventType.KnockbackImpact, at, damage, gun));
@@ -1054,7 +1071,7 @@ namespace TapedLoaded.Domain.Combat
         {
             if (!(target is Enemy enemy)) return;
             if (gunIndex >= 0 && enemy.IsAlive) enemy.LastHitGun = gunIndex;
-            ApplyDamage(enemy, amount);
+            ApplyDamage(enemy, amount, gunIndex);
         }
 
         void IHitContext.DealShockDamage(ICombatTarget target, float amount, int gunIndex)
@@ -1062,7 +1079,7 @@ namespace TapedLoaded.Domain.Combat
             if (!(target is Enemy enemy)) return;
             float multiplier = enemy.IsWet ? MathUtil.Max(1f, enemy.WetShockMultiplier) : 1f;
             if (gunIndex >= 0 && enemy.IsAlive) enemy.LastHitGun = gunIndex;
-            ApplyDamage(enemy, amount * multiplier);
+            ApplyDamage(enemy, amount * multiplier, gunIndex);
             if (multiplier > 1f) _events.Add(CombatEvent.At(CombatEventType.WetShock, enemy.Position, amount * multiplier, gunIndex));
         }
 
@@ -1083,7 +1100,8 @@ namespace TapedLoaded.Domain.Combat
         void IHitContext.ApplyBurn(ICombatTarget target, float damagePerSecond, float duration, int gunIndex)
         {
             if (!(target is Enemy enemy) || !enemy.IsAlive || damagePerSecond <= 0f || duration <= 0f) return;
-            if (damagePerSecond >= enemy.BurnDamagePerSecond || enemy.BurnGunIndex < 0) enemy.BurnGunIndex = gunIndex;
+            // 센 쪽 화상이 남으므로(R-21) 그 화상을 건 총이 화상 피해를 가져간다(R-50).
+            if (damagePerSecond >= enemy.BurnDamagePerSecond) enemy.BurnGunIndex = gunIndex;
             enemy.BurnDamagePerSecond = MathUtil.Max(enemy.BurnDamagePerSecond, damagePerSecond);
             enemy.BurnTimer = MathUtil.Max(enemy.BurnTimer, duration);
         }
@@ -1199,7 +1217,7 @@ namespace TapedLoaded.Domain.Combat
             _grid.Query(center, radius, _blastBuffer);
             for (int i = 0; i < _blastBuffer.Count; i++)
             {
-                if (_blastBuffer[i] != self) ApplyDamage(_blastBuffer[i], enemyDamage);
+                if (_blastBuffer[i] != self) ApplyDamage(_blastBuffer[i], enemyDamage, NoGun);
             }
         }
 

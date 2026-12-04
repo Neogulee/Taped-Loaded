@@ -1,5 +1,5 @@
 [arity] Scripts/Presentation/Audio/SfxPlayer.cs Play called with 0 args; declared [(1, 1), (1, 1), (1, 1), (1, 1), (1, 4)]
-[arity] Scripts/Presentation/UI/ImGuiStyles.cs Draw called with 5 args; declared [(2, 2), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2)]
+[arity] Scripts/Presentation/UI/ImGuiStyles.cs Draw called with 5 args; declared [(1, 1), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2)]
 [arity] Tests/EditMode/EffectRangeTests.cs InRange called with 2 args; declared [(3, 3)]
 [member?] Scripts/App/Models/GunNaming.cs: .MaxValue
 [member?] Scripts/App/Models/ScreenModelFactory.cs: .CompareTo
@@ -138,6 +138,12 @@
 [member?] Scripts/Presentation/Rendering/CombatRenderer.cs: .sqrMagnitude
 [member?] Scripts/Presentation/Rendering/CombatRenderer.cs: .texture
 [member?] Scripts/Presentation/Rendering/CombatRenderer.cs: .white
+[member?] Scripts/Presentation/Rendering/DamageNumbers.cs: .FullRect
+[member?] Scripts/Presentation/Rendering/DamageNumbers.cs: .Point
+[member?] Scripts/Presentation/Rendering/DamageNumbers.cs: .RGBA32
+[member?] Scripts/Presentation/Rendering/DamageNumbers.cs: .RemoveRange
+[member?] Scripts/Presentation/Rendering/DamageNumbers.cs: .a
+[member?] Scripts/Presentation/Rendering/DamageNumbers.cs: .sqrMagnitude
 [member?] Scripts/Presentation/Rendering/GunSkins.cs: .GetPixels32
 [member?] Scripts/Presentation/Rendering/GunSkins.cs: .Point
 [member?] Scripts/Presentation/Rendering/GunSkins.cs: .RGBA32
@@ -198,7 +204,6 @@
 [member?] Scripts/Presentation/UI/ImGuiStyles.cs: .GetRect
 [member?] Scripts/Presentation/UI/ImGuiStyles.cs: .Matches
 [member?] Scripts/Presentation/UI/ImGuiStyles.cs: .MiddleCenter
-[member?] Scripts/Presentation/UI/ImGuiStyles.cs: .Normal
 [member?] Scripts/Presentation/UI/ImGuiStyles.cs: .Repaint
 [member?] Scripts/Presentation/UI/ImGuiStyles.cs: .StringBuilder
 [member?] Scripts/Presentation/UI/ImGuiStyles.cs: .UpperLeft
