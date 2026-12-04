@@ -1,7 +1,3 @@
 # 부품 조합 측정에서 짝 전체를 자세히 볼 부품 id(한 줄에 하나). 새로 넣은 부품을 볼 때 고친다.
-funnel
-cooking_oil
-highlighter
-odd_socks
-steam_valve
-super_ball
+dry_ice
+bowling_ball

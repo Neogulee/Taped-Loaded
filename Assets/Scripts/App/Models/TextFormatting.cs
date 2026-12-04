@@ -105,6 +105,8 @@ namespace TapedLoaded.App.Models
                 case GunStat.SlowedDamageBonus: return "느려진 적 피해";
                 case GunStat.OverheatBlastRatio: return "과열 증기 폭발";
                 case GunStat.PelletDamageBonus: return "탄 늘 때 피해";
+                case GunStat.HeadroomDamageBonus: return "열 여유 피해";
+                case GunStat.KnockbackImpactRatio: return "부딪힘 피해";
                 default: return stat.ToString();
             }
         }
@@ -411,6 +413,10 @@ namespace TapedLoaded.App.Models
                         return "느려진 로봇에게 피해 " + percent;
                     case GunStat.PelletDamageBonus:
                         return "탄이 1발 늘 때마다 피해 +" + TextUtil.Num(modifier.Value, "0");
+                    case GunStat.HeadroomDamageBonus:
+                        return $"열 여유 {TextUtil.Num(Rules.HeadroomStep, "0")}마다 피해 +{TextUtil.Num(modifier.Value, "0")}";
+                    case GunStat.KnockbackImpactRatio:
+                        return "밀려난 로봇이 로봇·벽에 부딪히면 둘 다 탄 피해의 " + TextUtil.Num(modifier.Value * 100f, "0") + "%";
                     case GunStat.OverheatBlastRatio:
                         return $"과열되는 순간 둘레 {TextUtil.Num(Rules.OverheatBlastRadius, "0")}칸 증기 폭발: 열 용량의 {TextUtil.Num(modifier.Value * 100f, "0")}%";
                 }
@@ -533,6 +539,7 @@ namespace TapedLoaded.App.Models
                 case GunStat.RicochetDamageBonus:
                 case GunStat.SlowedDamageBonus:
                 case GunStat.OverheatBlastRatio:
+                case GunStat.KnockbackImpactRatio:
                     return "%";
                 case GunStat.PatternSpread:
                 case GunStat.Inaccuracy:
@@ -608,6 +615,15 @@ namespace TapedLoaded.App.Models
             if (stats.WallBounce > 0) lines.Add($"벽 튕김 {stats.WallBounce}");
             if (stats.RicochetDamageBonus > 0f) lines.Add($"튕기거나 뚫을 때마다 피해 +{TextUtil.Percent(stats.RicochetDamageBonus)}");
             if (stats.SlowedDamageBonus > 0f) lines.Add($"느려진 로봇에게 피해 +{TextUtil.Percent(stats.SlowedDamageBonus)}");
+            if (stats.HeadroomDamageBonus > 0f)
+            {
+                int steps = stats.HeatHeadroom > 0f ? (int)Math.Floor(stats.HeatHeadroom / _parts.Rules.HeadroomStep + 1e-4f) : 0;
+                lines.Add($"열 여유 {TextUtil.Num(_parts.Rules.HeadroomStep, "0")}마다 피해 +{TextUtil.Num(stats.HeadroomDamageBonus, "0")} · 지금 +{TextUtil.Num(stats.HeadroomDamageBonus * steps, "0")}" +
+                    (steps > 0 ? string.Empty : " (열 여유가 없어서)"));
+            }
+
+            if (stats.KnockbackImpactRatio > 0f) lines.Add($"밀려난 로봇이 부딪히면 둘 다 {TextUtil.Num(stats.Damage * stats.KnockbackImpactRatio, "0")}");
+
             if (stats.PelletDamageBonus > 0f)
             {
                 int extra = stats.ProjectileCount - 1;
@@ -927,6 +943,17 @@ namespace TapedLoaded.App.Models
             if (b.Pierce != a.Pierce) lines.Add(CountLine("관통", a.Pierce, b.Pierce));
             if (b.Bounce != a.Bounce) lines.Add(CountLine("튕김", a.Bounce, b.Bounce));
             if (b.WallBounce != a.WallBounce) lines.Add(CountLine("벽 튕김", a.WallBounce, b.WallBounce));
+            if (Changed(a.HeadroomDamageBonus, b.HeadroomDamageBonus, 0.0001f))
+            {
+                string note = b.HeadroomDamageBonus > 0f && b.HeatHeadroom < _parts.Rules.HeadroomStep ? "(열 여유가 없어서 0)" : string.Empty;
+                lines.Add(Line("열 여유 피해", "+" + TextUtil.Num(a.HeadroomDamageBonus, "0"), "+" + TextUtil.Num(b.HeadroomDamageBonus, "0"), Trend(a.HeadroomDamageBonus, b.HeadroomDamageBonus), note));
+            }
+
+            if (Changed(a.KnockbackImpactRatio, b.KnockbackImpactRatio, 0.0001f))
+            {
+                lines.Add(Line("부딪힘 피해", TextUtil.Percent(a.KnockbackImpactRatio), TextUtil.Percent(b.KnockbackImpactRatio), Trend(a.KnockbackImpactRatio, b.KnockbackImpactRatio)));
+            }
+
             if (Changed(a.PelletDamageBonus, b.PelletDamageBonus, 0.0001f))
             {
                 string note = b.PelletDamageBonus > 0f && b.ProjectileCount <= 1 ? "(탄이 1발이라 0)" : string.Empty;

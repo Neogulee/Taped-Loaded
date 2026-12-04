@@ -51,6 +51,9 @@ namespace TapedLoaded.Domain.Combat
 
         /// <summary>불타는 적에게서 둘레로 불이 번졌다(R-57). 값은 반경. 위치는 번진 적.</summary>
         BurnSpread,
+
+        /// <summary>밀려난 적이 다른 적이나 벽에 부딪혔다(R-63). 값은 한 마리가 받은 피해. 위치는 부딪힌 곳.</summary>
+        KnockbackImpact,
     }
 
     /// <summary>

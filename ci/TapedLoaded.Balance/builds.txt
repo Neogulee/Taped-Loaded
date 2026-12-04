@@ -24,3 +24,7 @@
 처치 없이 | lighter, hex_nut, toothpick | lighter, hex_nut, toothpick | lighter, hex_nut, toothpick
 섞기 + 양말 | odd_socks, sewing_needle, chili_flakes, compass | odd_socks, sewing_needle, chili_flakes, compass | odd_socks, sewing_needle, chili_flakes, compass
 섞기만 | spring, sewing_needle, chili_flakes, compass | spring, sewing_needle, chili_flakes, compass | spring, sewing_needle, chili_flakes, compass
+냉각 + 드라이아이스 | dry_ice, ice_pack, hex_nut | dry_ice, ice_pack, hex_nut | dry_ice, ice_pack, hex_nut
+냉각 없이 | spring, ice_pack, hex_nut | spring, ice_pack, hex_nut | spring, ice_pack, hex_nut
+밀치기 + 볼링공 | bowling_ball, plunger, toothpick | bowling_ball, plunger, toothpick | bowling_ball, plunger, toothpick
+밀치기만 | hex_nut, plunger, toothpick | hex_nut, plunger, toothpick | hex_nut, plunger, toothpick

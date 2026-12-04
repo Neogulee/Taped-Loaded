@@ -14,7 +14,7 @@ namespace TapedLoaded.Tests
     /// <summary>
     /// 다른 부품·다른 총과 엮여야 값이 나는 효과: R-50 튕길수록 세지는 탄, R-51 젖음, R-52 무게를 힘으로, R-53 치명타 폭발,
     /// R-54 처치 폭발(연쇄), R-55 과열 증기 폭발, R-56 느려진 적에게 더 아프게, R-57 불 번지기, R-58 태그 가짓수,
-    /// R-59 탄이 늘수록 한 발이 세게, R-60 기름(화상 배로), R-61 형광 표시(모든 총의 탄 피해).
+    /// R-59 탄이 늘수록 한 발이 세게, R-60 기름(화상 배로), R-61 형광 표시(모든 총의 탄 피해), R-62 열 여유를 피해로, R-63 밀려나 부딪힘.
     /// </summary>
     public sealed class SynergyPartTests
     {
@@ -358,6 +358,70 @@ namespace TapedLoaded.Tests
             Assert.AreEqual(99f - 15f, target.Health, 1e-3f, "다른 총의 탄도 10 × 1.5");
         }
 
+        // ───────── R-62: 열 여유를 피해로 ─────────
+
+        [Test]
+        public void HeadroomBonus_TurnsSpareCoolingIntoDamage()
+        {
+            // 냉각 20 − 초당 열(5 × 2발) = 여유 10 → 2마다 +1 → +5
+            var cool = new Gun(TestData.Gun(damage: 10f, fireRate: 2f, heatPerShot: 5f, cooling: 20f), _rules);
+            cool.Attach(TestData.Instance(StatPart("ice", GunStat.HeadroomDamageBonus, 1f)));
+            Assert.AreEqual(15f, cool.Build.Stats.Damage, 1e-4f);
+
+            // 냉각 20 − 초당 열(15 × 2발) = −10: 과열되는 총에는 없다
+            var hot = new Gun(TestData.Gun(damage: 10f, fireRate: 2f, heatPerShot: 15f, cooling: 20f), _rules);
+            hot.Attach(TestData.Instance(StatPart("ice", GunStat.HeadroomDamageBonus, 1f)));
+            Assert.AreEqual(10f, hot.Build.Stats.Damage, 1e-4f);
+        }
+
+        // ───────── R-63: 밀려난 적이 부딪히면 둘 다 아프다 ─────────
+
+        [Test]
+        public void KnockbackImpact_HurtsTheKnockedEnemyAndTheOneItBumps()
+        {
+            Loadout loadout = TestData.Loadout(_rules, TestData.Gun(damage: 10f, fireRate: 0.1f));
+            loadout[0].Attach(TestData.Instance(TestData.Part("bowling", benefits: new IPartEffect[]
+            {
+                new OnHitKnockbackEffect(2f),
+                new StatEffect(StatModifier.Flat(GunStat.KnockbackImpactRatio, 0.5f)),
+            })));
+            var world = new CombatWorld(TestData.Setup(loadout), new SplitMix64Random(17));
+            Enemy target = world.SpawnEnemy(TestData.Enemy(health: 100f), new Vec2(5f, 0f));
+            Enemy pin = world.SpawnEnemy(TestData.Enemy(health: 100f), new Vec2(6.2f, 0f));
+
+            bool bumped = false;
+            Assert.IsTrue(TestData.StepUntil(world, () =>
+            {
+                bumped |= HasEvent(world, CombatEventType.KnockbackImpact);
+                return pin.Health < 100f;
+            }, 120));
+
+            Assert.IsTrue(bumped);
+            Assert.AreEqual(85f, target.Health, 1e-3f, "탄 10 + 부딪힘 5");
+            Assert.AreEqual(95f, pin.Health, 1e-3f, "부딪힘 5");
+            Assert.AreEqual(0f, target.ImpactDamage, 1e-4f, "한 번 부딪히면 지운다");
+        }
+
+        [Test]
+        public void KnockbackImpact_AgainstAWall_HurtsOnlyTheKnockedEnemy()
+        {
+            CombatRules rules = TestData.QuietCombatRules();
+            rules.ArenaHalfWidth = 6f;
+            rules.ArenaHalfHeight = 6f;
+            Loadout loadout = TestData.Loadout(_rules, TestData.Gun(damage: 10f, fireRate: 0.1f));
+            loadout[0].Attach(TestData.Instance(TestData.Part("bowling", benefits: new IPartEffect[]
+            {
+                new OnHitKnockbackEffect(2f),
+                new StatEffect(StatModifier.Flat(GunStat.KnockbackImpactRatio, 0.5f)),
+            })));
+            var world = new CombatWorld(TestData.Setup(loadout, rules: rules), new SplitMix64Random(18));
+            Enemy target = world.SpawnEnemy(TestData.Enemy(health: 100f), new Vec2(5.3f, 0f));
+
+            TestData.StepFor(world, 1f);
+
+            Assert.AreEqual(85f, target.Health, 1e-3f, "탄 10 + 벽에 부딪힘 5");
+        }
+
         // ───────── 문구 ─────────
 
         [Test]
@@ -375,6 +439,9 @@ namespace TapedLoaded.Tests
                 formatter.Describe(new StatEffect(StatModifier.Flat(GunStat.OverheatBlastRatio, 0.9f)), 1f));
             Assert.AreEqual("느려진 로봇에게 피해 +60%", formatter.Describe(new StatEffect(StatModifier.Flat(GunStat.SlowedDamageBonus, 0.6f)), 1f));
             Assert.AreEqual("불타는 로봇을 맞히면 둘레 2칸에 불이 번짐", formatter.Describe(new OnHitSpreadBurnEffect(2f), 1f));
+            Assert.AreEqual("열 여유 2마다 피해 +1", formatter.Describe(new StatEffect(StatModifier.Flat(GunStat.HeadroomDamageBonus, 1f)), 1f));
+            Assert.AreEqual("밀려난 로봇이 로봇·벽에 부딪히면 둘 다 탄 피해의 90%",
+                formatter.Describe(new StatEffect(StatModifier.Flat(GunStat.KnockbackImpactRatio, 0.9f)), 1f));
             Assert.AreEqual("탄이 1발 늘 때마다 피해 +2", formatter.Describe(new StatEffect(StatModifier.Flat(GunStat.PelletDamageBonus, 2f)), 1f));
             Assert.AreEqual("적중 시 둘레 1칸 기름 4초: 기름 묻은 로봇은 화상 피해 ×2", formatter.Describe(new OnHitOilEffect(4f, 2f, 1f), 1f));
             Assert.AreEqual("적중 시 형광 표시 3초: 모든 총의 탄 피해 +30%", formatter.Describe(new OnHitMarkEffect(3f, 0.3f), 1f));

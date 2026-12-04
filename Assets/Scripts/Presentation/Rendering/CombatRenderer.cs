@@ -363,6 +363,11 @@ namespace TapedLoaded.Presentation.Rendering
                         SpawnSparks(e.Position, SteamColor, 16, 5f * Mathf.Max(0.5f, e.Value), 0.4f, 2);
                         Shake(BigExplosionShake);
                         break;
+                    case CombatEventType.KnockbackImpact:
+                        // R-63: 볼링 핀처럼 부딪힌 자리에서 흰 파편이 튄다.
+                        AddRing(e.Position, 0.8f, KillColor, 0.12f);
+                        SpawnSparks(e.Position, Color.white, 6, 5f, 0.2f, 2);
+                        break;
                     case CombatEventType.BurnSpread:
                         // R-57: 불이 번진다. 번진 반경만큼 옅은 주황 고리.
                         AddRing(e.Position, e.Value * 2f, BurnSpreadColor, 0.2f);

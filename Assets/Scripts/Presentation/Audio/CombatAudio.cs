@@ -105,6 +105,10 @@ namespace TapedLoaded.Presentation.Audio
                     // R-51: 젖은 적이 배로 감전. 지직 소리를 조금 낮게 겹친다.
                     PlayAt(Sfx.Zap, e.Position, 0.6f, 0.05f, 0.8f);
                     break;
+                case CombatEventType.KnockbackImpact:
+                    // R-63: 부딪히는 소리. 맞은 소리를 낮고 크게 빌려 쓴다.
+                    PlayAt(Sfx.Hit, e.Position, 1f, 0.05f, 0.7f);
+                    break;
                 case CombatEventType.SteamBlast:
                     // R-55: 과열 순간 증기 폭발. 과열 쉬익 소리(GunOverheated)와 같이 나므로 폭발은 낮고 작게.
                     PlayAt(Sfx.Boom, e.Position, 0.8f, 0.05f, 0.7f);

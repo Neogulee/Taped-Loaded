@@ -729,6 +729,8 @@ namespace TapedLoaded.Domain.Combat
                     + (wasBurrowed ? Vec2.Zero : ComputeSeparation(enemy))
                     + TakeKnockbackStep(enemy, deltaTime);
                 enemy.Position = Arena.Clamp(moved, enemy.Radius);
+                if (enemy.ImpactDamage > 0f) ResolveImpact(enemy, Vec2.DistanceSquared(moved, enemy.Position) > 1e-6f);
+                if (!enemy.IsAlive) continue;
 
                 // R-45: 숨고 솟는 순간을 화면·소리에 알린다. 숨은 적은 몸으로 부딪혀도 아프지 않다.
                 if (enemy.IsBurrowed != wasBurrowed)
@@ -824,6 +826,50 @@ namespace TapedLoaded.Domain.Combat
 
             ApplyDamage(enemy, damage, flash: false);
             return !enemy.IsAlive;
+        }
+
+        /// <summary>
+        /// R-63: 부딪힘 피해를 실은 채 밀리는 적이 벽에 막혔거나(hitWall) 다른 적과 몸이 겹치면 피해를 준다.
+        /// 다른 적이면 둘 다, 벽이면 그 적만 받는다. 한 번 부딪히면 지우고, 밀림이 다 풀리면 부딪히지 않은 채 지운다.
+        /// 피해는 밀어낸 총이 준 것이다(R-54).
+        /// </summary>
+        private void ResolveImpact(Enemy enemy, bool hitWall)
+        {
+            float damage = enemy.ImpactDamage;
+            int gun = enemy.ImpactGun;
+            Enemy other = null;
+            if (!hitWall)
+            {
+                _separationBuffer.Clear();
+                _grid.Query(enemy.Position, enemy.Radius, _separationBuffer);
+                for (int i = 0; i < _separationBuffer.Count; i++)
+                {
+                    Enemy candidate = _separationBuffer[i];
+                    if (candidate == enemy || !candidate.IsAlive) continue;
+                    float reach = enemy.Radius + candidate.Radius;
+                    if (Vec2.DistanceSquared(enemy.Position, candidate.Position) > reach * reach) continue;
+                    other = candidate;
+                    break;
+                }
+            }
+
+            if (!hitWall && other == null)
+            {
+                if (enemy.KnockbackRemaining.SqrMagnitude < 0.0025f) enemy.ImpactDamage = 0f; // 다 밀려났는데 안 부딪혔다
+                return;
+            }
+
+            enemy.ImpactDamage = 0f;
+            Vec2 at = other != null ? (enemy.Position + other.Position) * 0.5f : enemy.Position;
+            if (gun >= 0) enemy.LastHitGun = gun;
+            ApplyDamage(enemy, damage);
+            if (other != null)
+            {
+                if (gun >= 0) other.LastHitGun = gun;
+                ApplyDamage(other, damage);
+            }
+
+            _events.Add(CombatEvent.At(CombatEventType.KnockbackImpact, at, damage, gun));
         }
 
         /// <summary>R-22: 남은 밀림 거리의 일정 비율만큼 움직인다. 시간이 지나면 남은 거리가 0으로 수렴한다.</summary>
@@ -1090,6 +1136,18 @@ namespace TapedLoaded.Domain.Combat
             float max = _rules.MaxKnockbackDistance;
             if (total.SqrMagnitude > max * max) total = total.Normalized * max;
             enemy.KnockbackRemaining = total;
+
+            // R-63: 민 총에 부딪힘 피해가 있으면 실어 보낸다. 더 센 쪽이 남는다.
+            if (gunIndex >= 0 && gunIndex < _guns.Length)
+            {
+                GunStats stats = _guns[gunIndex].Build.Stats;
+                float impact = stats.Damage * stats.KnockbackImpactRatio;
+                if (impact > enemy.ImpactDamage)
+                {
+                    enemy.ImpactDamage = impact;
+                    enemy.ImpactGun = gunIndex;
+                }
+            }
         }
 
         void IHitContext.NotifyExplosion(Vec2 center, float radius, int gunIndex) =>

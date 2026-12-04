@@ -130,6 +130,12 @@ namespace TapedLoaded.Domain.Combat
         /// <summary>지금 붙은 화상을 붙인 총(R-54). 화상으로 부서지면 이 총이 부순 것이다.</summary>
         internal int BurnGunIndex;
 
+        /// <summary>밀리는 동안 부딪히면 줄 피해(R-63). 0이면 없다. 한 번 부딪히면 지운다.</summary>
+        public float ImpactDamage { get; internal set; }
+
+        /// <summary>부딪힘 피해를 실어 민 총(R-63).</summary>
+        internal int ImpactGun;
+
         /// <summary>아직 움직이지 않은 밀림 거리(R-22).</summary>
         public Vec2 KnockbackRemaining { get; internal set; }
 
@@ -182,6 +188,8 @@ namespace TapedLoaded.Domain.Combat
             BurnGunIndex = -1;
             OilTimer = 0f;
             OilBurnMultiplier = 1f;
+            ImpactDamage = 0f;
+            ImpactGun = -1;
             MarkTimer = 0f;
             MarkDamageBonus = 0f;
             KnockbackRemaining = Vec2.Zero;

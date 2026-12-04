@@ -97,12 +97,23 @@ namespace TapedLoaded.Domain.Stats
         /// 탄이 1발이면 아무 일도 없다. 분열 부품을 겹쳐 붙일수록 커진다.
         /// </summary>
         PelletDamageBonus,
+
+        /// <summary>
+        /// 열 여유(냉각 − 초당 열, 공속은 무게 페널티 뒤)가 <c>GunRules.HeadroomStep</c>만큼 있을 때마다 더해지는 탄 피해(R-62).
+        /// 빌드 계산의 끝에서 더한다. 과열되는 총(여유가 없는 총)에서는 아무 일도 없다.
+        /// </summary>
+        HeadroomDamageBonus,
+
+        /// <summary>
+        /// 이 총에 밀려난 적이 밀리는 동안 다른 적이나 벽에 부딪히면 둘 다(벽이면 그 적만) 받는 피해(R-63). 밀어낸 순간 총의 탄 피해에 대한 비율이다.
+        /// </summary>
+        KnockbackImpactRatio,
     }
 
     public static class GunStatInfo
     {
         /// <summary>GunStat 항목 수. 열거형에 항목을 추가하면 같이 바꿔야 한다(테스트로 검증).</summary>
-        public const int Count = 27;
+        public const int Count = 29;
 
         /// <summary>치명타 기본 배율. 총 정의에 적지 않아도 이 값에서 시작한다.</summary>
         public const float DefaultCritMultiplier = 2f;
@@ -129,6 +140,7 @@ namespace TapedLoaded.Domain.Stats
                 case GunStat.RicochetDamageBonus:
                 case GunStat.SlowedDamageBonus:
                 case GunStat.OverheatBlastRatio:
+                case GunStat.KnockbackImpactRatio:
                     return 0.01f;
                 case GunStat.WeightCapacity: return 0f;
                 default: return 1f;

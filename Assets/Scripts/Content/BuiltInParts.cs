@@ -7,7 +7,7 @@ using TapedLoaded.Domain.Stats;
 namespace TapedLoaded.Content
 {
     /// <summary>
-    /// 기본 부품 57종(흔함 18 · 드묾 25 · 희귀 9 · 전설 5). 수치는 1차 값이다.
+    /// 기본 부품 59종(흔함 18 · 드묾 26 · 희귀 10 · 전설 5). 수치는 1차 값이다.
     /// 희귀도는 부품 종류마다 정해져 있고 수치를 곱하지 않는다(R-26).
     /// 효과 한 줄은 고정값이거나 범위(최소~최대)다. 범위는 부품을 얻을 때 굴린다(R-20).
     /// 카드를 한눈에 읽을 수 있게 부품 하나의 효과·부작용은 합쳐서 3줄까지만 둔다(R-24).
@@ -23,7 +23,7 @@ namespace TapedLoaded.Content
     /// 다른 부품 무게를 피해로(역기 원판, R-52), 치명타가 터지게(성냥갑, R-53), 부순 로봇이 줄줄이 터지게(팝콘, R-54),
     /// 과열을 폭발로(증기 밸브, R-55), 느려진 로봇을 더 아프게(얼음 송곳, R-56), 불을 무리로 번지게(풀무, R-57),
     /// 이것저것 섞을수록 빠르게(짝짝이 양말, R-58), 탄이 늘수록 한 발이 세게(깔때기, R-59), 기름을 묻혀 화상을 배로(식용유, R-60),
-    /// 표시한 로봇을 모든 총이 더 아프게(형광펜, R-61).
+    /// 표시한 로봇을 모든 총이 더 아프게(형광펜, R-61), 남는 냉각을 피해로(드라이아이스, R-62), 밀려난 로봇이 부딪히면 아프게(볼링공, R-63).
     /// 방 루트 테이블이 부품을 이름으로 참조할 수 있게 속성으로 꺼내 둔다.
     /// </summary>
     public sealed class BuiltInParts
@@ -402,6 +402,21 @@ namespace TapedLoaded.Content
                 Effects(Points(GunStat.Damage, -2)),
                 uncommon);
 
+            // 열 여유(냉각 − 초당 열) 2마다 피해 +1(R-62). 과열 안 되는 총에서 놀던 냉각 부품(아이스팩·쿨러·완두콩)이 힘이 되고,
+            // 열을 올리는 부품과는 서로 깎는다. 열 빌드와 반대 길이다.
+            DryIce = Part("dry_ice", "드라이아이스", "아이스크림 상자에 들어 있던 드라이아이스. 총열이 시릴수록 탄이 단단해진다.", 1.4f, 12,
+                Tags(PartTag.Cooling),
+                Effects(Points(GunStat.CoolingRate, 4, 6), Points(GunStat.HeadroomDamageBonus, 1)),
+                Effects(Points(GunStat.ProjectileSpeed, -2)),
+                uncommon);
+
+            // 탄이 로봇을 밀어내고, 밀려난 로봇이 다른 로봇이나 벽에 부딪히면 둘 다 아프다(R-63). 몰린 무리·좁은 방·센 탄과 맞는다.
+            BowlingBall = Part("bowling_ball", "볼링공", "볼링장에서 굴러 나온 볼링공. 맞은 로봇이 옆 로봇을 핀처럼 쓰러뜨린다. 무겁다.", 2.2f, 15,
+                Tags(PartTag.Knockback, PartTag.Heavy),
+                Effects(Knockback(1f), Points(GunStat.KnockbackImpactRatio, 80, 100)),
+                Effects(Points(GunStat.FireRate, -2)),
+                rare);
+
             // ───────── 전설: 빌드를 통째로 바꾸는 부품 ─────────
 
             PowerDrill = Part("power_drill", "전동 드릴", "총구에 드릴 날을 물렸다. 뭐든 뚫는다. 대신 엄청 뜨거워진다.", 2.5f, 22,
@@ -459,6 +474,7 @@ namespace TapedLoaded.Content
                 SuperBall, SprayBottle, BarbellPlate, Matchbox,
                 Popcorn, SteamValve, IcePick, Bellows, OddSocks,
                 Funnel, CookingOil, Highlighter,
+                DryIce, BowlingBall,
             };
         }
 
@@ -588,6 +604,12 @@ namespace TapedLoaded.Content
 
         /// <summary>표시한 로봇이 모든 총의 탄 피해를 더 받는다(R-61).</summary>
         public PartDefinition Highlighter { get; }
+
+        /// <summary>열 여유를 피해로 바꾼다(R-62).</summary>
+        public PartDefinition DryIce { get; }
+
+        /// <summary>밀려난 로봇이 부딪히면 아프다(R-63).</summary>
+        public PartDefinition BowlingBall { get; }
 
         public IReadOnlyList<PartDefinition> All { get; }
 

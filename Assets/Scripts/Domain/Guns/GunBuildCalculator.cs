@@ -64,6 +64,15 @@ namespace TapedLoaded.Domain.Guns
             float overload = MathUtil.Clamp(curve.FireRateMultiplier(loadRatio), 0.01f, 1f);
             values[(int)GunStat.FireRate] *= overload;
 
+            // R-62: 열 여유(냉각 − 초당 열)를 피해로. 공속이 무게 페널티까지 다 정해진 뒤라야 셀 수 있어서 맨 끝에서 한다.
+            float headroomBonus = values[(int)GunStat.HeadroomDamageBonus];
+            if (headroomBonus > 0f && rules.HeadroomStep > 0f)
+            {
+                float headroom = values[(int)GunStat.CoolingRate] - values[(int)GunStat.HeatPerShot] * values[(int)GunStat.FireRate];
+                int steps = headroom > 0f ? MathUtil.FloorToInt(headroom / rules.HeadroomStep + 1e-4f) : 0;
+                if (steps > 0) values[(int)GunStat.Damage] = StatLimits.Clamp(GunStat.Damage, values[(int)GunStat.Damage] + headroomBonus * steps);
+            }
+
             var stats = new GunStats(values);
             return new GunBuild(stats, sink.Triggers.ToArray(), totalWeight, capacity, overload, ShotBoostEstimate.For(stats, rules), sink.FireMode);
         }
