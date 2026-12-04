@@ -42,10 +42,10 @@ namespace TapedLoaded.Domain.Body
         // ── 환산: 시작 총 대비 1%(탄 수는 1발)마다 ──
 
         /// <summary>피해 1%마다 방어력.</summary>
-        public float DefensePerDamagePercent { get; set; } = 1f;
+        public float DefensePerDamagePercent { get; set; } = 0.8f;
 
         /// <summary>공속 1%마다 초당 재생.</summary>
-        public float RegenPerFireRatePercent { get; set; } = 0.05f;
+        public float RegenPerFireRatePercent { get; set; } = 0.04f;
 
         /// <summary>탄속 1%마다 이속 비율(0.003 = 0.3%).</summary>
         public float MoveSpeedPerProjectileSpeedPercent { get; set; } = 0.003f;
@@ -54,10 +54,10 @@ namespace TapedLoaded.Domain.Body
         public float MagnetPerRangePercent { get; set; } = 0.01f;
 
         /// <summary>탄 크기 1%마다 최대 체력.</summary>
-        public float HealthPerRadiusPercent { get; set; } = 0.6f;
+        public float HealthPerRadiusPercent { get; set; } = 0.5f;
 
         /// <summary>늘어난 탄 1발마다 최대 체력.</summary>
-        public float HealthPerExtraProjectile { get; set; } = 20f;
+        public float HealthPerExtraProjectile { get; set; } = 15f;
 
         /// <summary>몸 능력치가 깎이는 쪽(부작용)에 곱한다. 1이면 좋아지는 쪽과 똑같이 옮긴다.</summary>
         public float DrawbackScale { get; set; } = 0.5f;

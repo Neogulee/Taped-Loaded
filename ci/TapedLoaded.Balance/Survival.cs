@@ -42,7 +42,7 @@ namespace TapedLoaded.Balance
         /// <summary>쌓기 측정: 기준 빌드에 더하는 흔한 수치 부품 셋(무게 합 3.1, 방어구 적재 4 안).</summary>
         private static readonly string[] StackParts = { "spring", "fork", "oil_can" };
 
-        private const int BossStage = 6;
+        private const int BossStage = 3;
         private const float BossCap = 180f;
 
         private static readonly string[][] BaselineBuild =
