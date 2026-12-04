@@ -51,6 +51,7 @@ namespace TapedLoaded.Domain.Body
 
         /// <summary>
         /// 부품의 굴린 효과·부작용을 시작 총 기준 계산표에 넣고, 기초 능력치가 몇 % 바뀌는지 재서 몸 능력치로 바꾼다.
+        /// 몸 능력치 하나가 깎이면 <see cref="BodyRules.DrawbackScale"/>만큼만 깎는다.
         /// 부품을 모르는 통로에 적용하므로 공격 방식(R-39)·부품 조건(R-33)은 저절로 꺼지고, 적중 효과는 받지 않는다.
         /// </summary>
         public static BodyContribution Of(PartInstance part, BodyRules rules)
@@ -70,14 +71,18 @@ namespace TapedLoaded.Domain.Body
             float extraShots = sheet.Evaluate(GunStat.ProjectileCount) - 1f;
             float capacity = sheet.Evaluate(GunStat.WeightCapacity) - rules.ReferenceWeightCapacity;
 
+            float scale = rules.DrawbackScale;
             return new BodyContribution(
-                health: radius * rules.HealthPerRadiusPercent + extraShots * rules.HealthPerExtraProjectile,
-                defense: damage * rules.DefensePerDamagePercent,
-                regenPerSecond: fireRate * rules.RegenPerFireRatePercent,
-                moveSpeedRatio: speed * rules.MoveSpeedPerProjectileSpeedPercent,
-                magnetRatio: range * rules.MagnetPerRangePercent,
+                health: Scale(radius * rules.HealthPerRadiusPercent + extraShots * rules.HealthPerExtraProjectile, scale),
+                defense: Scale(damage * rules.DefensePerDamagePercent, scale),
+                regenPerSecond: Scale(fireRate * rules.RegenPerFireRatePercent, scale),
+                moveSpeedRatio: Scale(speed * rules.MoveSpeedPerProjectileSpeedPercent, scale),
+                magnetRatio: Scale(range * rules.MagnetPerRangePercent, scale),
                 capacity: capacity);
         }
+
+        /// <summary>깎이는 쪽(음수)만 비율을 곱한다.</summary>
+        private static float Scale(float value, float drawbackScale) => value < 0f ? value * drawbackScale : value;
 
         /// <summary>기준값 대비 바뀐 비율(%). 기준이 0이면 0.</summary>
         private static float PercentChange(StatSheet sheet, GunStat stat, float reference)

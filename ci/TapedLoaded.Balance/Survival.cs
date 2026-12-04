@@ -35,7 +35,7 @@ namespace TapedLoaded.Balance
         private const float Step = 1f / 60f;
         private const float Cap = 60f;
         private const int Stage = 3;
-        private const int Seeds = 10;
+        private const int Seeds = 25;
         private const int CandidateGun = 2;
 
         private static readonly string[][] BaselineBuild =
@@ -54,11 +54,11 @@ namespace TapedLoaded.Balance
             sb.Append($"방 4곳 × 씨앗 {Seeds}, 버티기 {Cap:0}초. 점수 = 쓰러지면 버틴 시간/60, 버티면 1 + 남은 체력 비율. ±는 표준오차.\n");
             sb.Append($"환산: 피해 1%→방어력 {rules.DefensePerDamagePercent:0.###}, 공속 1%→재생 {rules.RegenPerFireRatePercent:0.####}/초, ");
             sb.Append($"탄속 1%→이속 {rules.MoveSpeedPerProjectileSpeedPercent * 100f:0.###}%, 사거리 1%→줍는 범위 {rules.MagnetPerRangePercent * 100f:0.###}%, ");
-            sb.Append($"탄 크기 1%→체력 {rules.HealthPerRadiusPercent:0.###}, 탄 1발→체력 {rules.HealthPerExtraProjectile:0.#}, 방어구 적재 {rules.BaseWeightCapacity:0.#}.\n\n");
+            sb.Append($"탄 크기 1%→체력 {rules.HealthPerRadiusPercent:0.###}, 탄 1발→체력 {rules.HealthPerExtraProjectile:0.#}, 부작용 ×{rules.DrawbackScale:0.##}, 방어구 적재 {rules.BaseWeightCapacity:0.#}.\n\n");
 
             // 1) 난이도 눈금: 기준 빌드가 스테이지마다 얼마나 버티나.
             sb.Append("### 기준 빌드의 스테이지별 결과\n\n| 스테이지 | 클리어 | 점수 | 받은 피해 |\n|---|---|---|---|\n");
-            for (int stage = 2; stage <= 6; stage++)
+            for (int stage = 2; stage <= 4; stage++)
             {
                 Result r = Measure(stage, null, Placement.None, null);
                 sb.Append($"| {stage + 1} | {r.Cleared:P0} | {r.Score:0.00} ±{r.ScoreError:0.00} | {r.DamageTaken:0} |\n");
@@ -241,6 +241,7 @@ namespace TapedLoaded.Balance
                 MagnetPerRangePercent = 0.01f,
                 HealthPerRadiusPercent = 1f,
                 HealthPerExtraProjectile = 0f,
+                DrawbackScale = 1f,
             };
 
             public static readonly UnitBody[] All =

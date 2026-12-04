@@ -32,6 +32,7 @@ namespace TapedLoaded.Tests
             HealthPerRadiusPercent = 1f,
             HealthPerExtraProjectile = 10f,
             BaseWeightCapacity = 4f,
+            DrawbackScale = 1f,
         };
 
         private static PartInstance Part(float weight, IPartEffect[] benefits, IPartEffect[] drawbacks = null) =>
@@ -73,6 +74,21 @@ namespace TapedLoaded.Tests
 
             Assert.AreEqual(20f, body.Health, 1e-3f);
             Assert.AreEqual(-40f, body.Defense, 1e-3f);
+        }
+
+        [Test]
+        public void DrawbackScale_SoftensOnlyTheLosingSide()
+        {
+            BodyRules rules = SimpleRules();
+            rules.DrawbackScale = 0.5f;
+            PartInstance fork = Part(0f,
+                new[] { Stat(StatModifier.Multiply(GunStat.ProjectileCount, 3f)) },
+                new[] { Stat(StatModifier.Flat(GunStat.Damage, -4f)) });
+
+            BodyContribution body = BodyContribution.Of(fork, rules);
+
+            Assert.AreEqual(20f, body.Health, 1e-3f, "좋아지는 쪽은 그대로");
+            Assert.AreEqual(-20f, body.Defense, 1e-3f, "깎이는 쪽은 절반");
         }
 
         [Test]

@@ -17,6 +17,8 @@ namespace TapedLoaded.Domain.Body
     ///
     /// 변화량은 "시작 총 값의 몇 %가 바뀌었나"로 잰다(탄 수는 늘어난 발 수). 그래서 어느 총에 붙였는지와 상관없이 부품마다 정해진다.
     /// 열기·관통·치명타 같은 나머지 스탯은 몸에 해당하는 것이 없어 버린다. 무게는 그대로 방어구 적재를 채우고, 넘치면 이속이 떨어진다.
+    /// 몸 능력치 하나가 부품 하나에서 깎이면(부작용) <see cref="DrawbackScale"/>만큼만 깎는다. 총 부품의 부작용은 대개 피해 감소라서,
+    /// 그대로 옮기면 분열·튕김 부품이 몸에서 거의 다 손해가 되었다(생존 측정, docs/balance-notes.md 5절).
     /// 밸런스 조정용 설정 객체다.
     /// </summary>
     public sealed class BodyRules
@@ -43,7 +45,7 @@ namespace TapedLoaded.Domain.Body
         public float DefensePerDamagePercent { get; set; } = 1f;
 
         /// <summary>공속 1%마다 초당 재생.</summary>
-        public float RegenPerFireRatePercent { get; set; } = 0.02f;
+        public float RegenPerFireRatePercent { get; set; } = 0.05f;
 
         /// <summary>탄속 1%마다 이속 비율(0.003 = 0.3%).</summary>
         public float MoveSpeedPerProjectileSpeedPercent { get; set; } = 0.003f;
@@ -52,10 +54,13 @@ namespace TapedLoaded.Domain.Body
         public float MagnetPerRangePercent { get; set; } = 0.01f;
 
         /// <summary>탄 크기 1%마다 최대 체력.</summary>
-        public float HealthPerRadiusPercent { get; set; } = 0.4f;
+        public float HealthPerRadiusPercent { get; set; } = 0.6f;
 
         /// <summary>늘어난 탄 1발마다 최대 체력.</summary>
-        public float HealthPerExtraProjectile { get; set; } = 12f;
+        public float HealthPerExtraProjectile { get; set; } = 20f;
+
+        /// <summary>몸 능력치가 깎이는 쪽(부작용)에 곱한다. 1이면 좋아지는 쪽과 똑같이 옮긴다.</summary>
+        public float DrawbackScale { get; set; } = 0.5f;
 
         // ── 무게 ──
 
