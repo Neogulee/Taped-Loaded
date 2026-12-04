@@ -177,6 +177,7 @@ namespace TapedLoaded.Presentation.Rendering
         private SpritePool _eliteBars;
         private SpritePool _shields;
         private SpritePool _hazards;
+        private DamageNumbers _damageNumbers;
         private Sprite _wallTile;
         private float _hurtFlash;
         private SpriteFactory _shapes;
@@ -236,6 +237,7 @@ namespace TapedLoaded.Presentation.Rendering
             _rings = new SpritePool(root, "Rings", sprites.Ring, material, 40);
             _lines = new SpritePool(root, "Lines", sprites.Square, material, 41);
             _sparks = new SpritePool(root, "Sparks", sprites.Pixel, material, 42);
+            _damageNumbers = new DamageNumbers(root, material, 45);
             _vignette = CreateSingle(root, "Vignette", sprites.Vignette, material, 90);
 
             gameObject.SetActive(false);
@@ -246,6 +248,7 @@ namespace TapedLoaded.Presentation.Rendering
             _world = world;
             _effects.Clear();
             _particles.Clear();
+            _damageNumbers.Clear();
             _hurtFlash = 0f;
             _shakeTime = 0f;
             _walkPhase = 0f;
@@ -328,6 +331,7 @@ namespace TapedLoaded.Presentation.Rendering
             _world = null;
             _effects.Clear();
             _particles.Clear();
+            _damageNumbers.Clear();
             gameObject.SetActive(false);
         }
 
@@ -342,6 +346,7 @@ namespace TapedLoaded.Presentation.Rendering
                 {
                     case CombatEventType.Hit:
                         SpawnSparks(e.Position, HitSparkColor(e.GunIndex), 3, 4f, 0.16f, 1);
+                        _damageNumbers.Spawn(ToVector2(e.Position), e.Value, HitNumberKind(events, i));
                         break;
                     case CombatEventType.GunFired:
                         MuzzleFlash(e.GunIndex);
@@ -366,6 +371,7 @@ namespace TapedLoaded.Presentation.Rendering
                         if (boss) Shake(BossKillShake);
                         break;
                     case CombatEventType.PlayerHurt:
+                        _damageNumbers.Spawn(ToVector2(e.Position), e.Value, DamageNumberKind.PlayerHurt);
                         _hurtFlash = 0.25f;
                         Shake(HurtShake);
                         break;
@@ -406,6 +412,26 @@ namespace TapedLoaded.Presentation.Rendering
             }
         }
 
+        /// <summary>
+        /// Hit 바로 뒤에 같은 자리로 따라오는 CriticalHit·ShieldBlocked를 보고 피해 숫자의 종류를 정한다(CombatWorld.Hit이 이 순서로 남긴다).
+        /// 치명타가 막혔으면 치명타로 보인다.
+        /// </summary>
+        private static DamageNumberKind HitNumberKind(IReadOnlyList<CombatEvent> events, int hitIndex)
+        {
+            Vec2 at = events[hitIndex].Position;
+            DamageNumberKind kind = DamageNumberKind.Normal;
+            for (int j = hitIndex + 1; j < events.Count; j++)
+            {
+                CombatEvent next = events[j];
+                if (next.Position.X != at.X || next.Position.Y != at.Y) break;
+                if (next.Type == CombatEventType.CriticalHit) kind = DamageNumberKind.Critical;
+                else if (next.Type == CombatEventType.ShieldBlocked) { if (kind == DamageNumberKind.Normal) kind = DamageNumberKind.Blocked; }
+                else break;
+            }
+
+            return kind;
+        }
+
         private void LateUpdate()
         {
             if (_world == null) return;
@@ -424,6 +450,7 @@ namespace TapedLoaded.Presentation.Rendering
             DrawEnemyShots();
             DrawEffects(deltaTime);
             DrawParticles(deltaTime);
+            _damageNumbers.Draw(deltaTime);
             DrawVignette();
         }
 
