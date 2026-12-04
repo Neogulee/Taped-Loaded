@@ -104,7 +104,7 @@ namespace TapedLoaded.Presentation.Rendering
         private static readonly Color WetTint = new Color(0.45f, 0.85f, 0.95f);
         private static readonly Color OilTint = new Color(0.55f, 0.42f, 0.18f);
         private static readonly Color MarkTint = new Color(0.85f, 1f, 0.2f);
-        private static readonly Color SteamColor = new Color(0.92f, 0.95f, 1f, 0.75f);
+        private static readonly Color SteamBlastColor = new Color(0.92f, 0.95f, 1f, 0.75f);
         private static readonly Color BurnSpreadColor = new Color(1f, 0.45f, 0.1f, 0.35f);
         private static readonly Color DripColor = new Color(0.55f, 0.85f, 1f, 0.9f);
         private static readonly Color CriticalColor = new Color(1f, 0.95f, 0.35f, 1f);
@@ -371,8 +371,8 @@ namespace TapedLoaded.Presentation.Rendering
                         break;
                     case CombatEventType.SteamBlast:
                         // R-56: 과열 순간 주인공 둘레로 하얀 김이 확 퍼진다.
-                        AddRing(e.Position, e.Value * 2f, SteamColor, 0.35f);
-                        SpawnSparks(e.Position, SteamColor, 16, 5f * Mathf.Max(0.5f, e.Value), 0.4f, 2);
+                        AddRing(e.Position, e.Value * 2f, SteamBlastColor, 0.35f);
+                        SpawnSparks(e.Position, SteamBlastColor, 16, 5f * Mathf.Max(0.5f, e.Value), 0.4f, 2);
                         Shake(BigExplosionShake);
                         break;
                     case CombatEventType.KnockbackImpact:
