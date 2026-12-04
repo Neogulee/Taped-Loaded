@@ -318,9 +318,10 @@ namespace TapedLoaded.Content
             // 튕기거나 뚫을 때마다 다음 적중이 세진다(R-51). 혼자서는 튕김 1번뿐이라 약하고, 고무줄·이쑤시개·타이어·드릴과 붙이면 갈수록 아프다.
             // 처음 +25~35%는 빌드 측정에서 튕김 빌드(탱탱볼·고무줄·이쑤시개 ×3)가 ×4.14로 다른 빌드보다 한참 세서 +20~30%로 내렸다.
             // 카드를 2줄로 줄이면서(R-67) 제 튕김 1번도 뺐다. 튕김·관통은 고무줄·탁구공·이쑤시개·드릴이 준다.
+            // 그러고 나니 튕김 빌드가 ×3.90 → ×2.75로 탁구공을 넣은 빌드(×2.65)와 거의 같아져서 +30~40%로 올렸다.
             SuperBall = Part("super_ball", "탱탱볼", "뽑기 기계에서 나온 탱탱볼. 튕길 때마다 더 세게 튀어 오른다.", 0.7f, 11,
                 Tags(PartTag.Bounce),
-                Effects(Points(GunStat.RicochetDamageBonus, 20, 30)),
+                Effects(Points(GunStat.RicochetDamageBonus, 30, 40)),
                 Effects(Points(GunStat.Damage, -2)),
                 uncommon);
 
