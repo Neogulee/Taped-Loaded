@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using NUnit.Framework;
 using TapedLoaded.App.Models;
+using TapedLoaded.Content;
 using TapedLoaded.Domain.Combat;
 using TapedLoaded.Domain.Common;
 using TapedLoaded.Domain.Guns;
@@ -15,7 +16,7 @@ namespace TapedLoaded.Tests
 {
     /// <summary>
     /// 작업대 가방과 상점에도 보상 화면과 같은 붙이기 미리보기가 붙는다(UC-06, UC-07).
-    /// 작업대는 런이 정한 다음 방의 이름을 알려 준다(R-68).
+    /// 작업대는 런이 정한 다음 방의 이름을, 다음 방 보기는 그 방의 적과 보스를 알려 준다(R-68).
     /// </summary>
     public sealed class ScreenModelFactoryTests
     {
@@ -102,6 +103,56 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
+        public void StagePreview_ShowsTheRoomTheRunPicked()
+        {
+            // UC-02, R-68: 고르는 화면이 아니라 런이 정해 둔 다음 방 하나를 보여 준다.
+            RunSession run = NewRun();
+
+            StagePreviewViewModel model = _models.CreateStagePreview(run);
+
+            Assert.AreEqual(1, model.StageNumber);
+            Assert.AreEqual(run.TotalStages, model.TotalStages);
+            Assert.AreEqual(run.NextNode.Room.DisplayName, model.Room.Title);
+            Assert.AreEqual("전투", model.Room.KindLabel);
+            Assert.AreEqual(3, model.Guns.Length);
+        }
+
+        [Test]
+        public void StageRoom_BuiltInCombatRoom_ListsEnemiesMostCommonFirst()
+        {
+            // 나오는 적은 많이 나오는 순서로만 보이고, 몫(%)은 싣지 않는다(R-68: 자잘한 숫자 줄이기).
+            var catalog = new BuiltInContentCatalog();
+            RoomDefinition kitchen = FindRoom(catalog.CombatRooms, "kitchen");
+
+            StageRoomViewModel room = _models.CreateStageRoom(kitchen);
+
+            Assert.IsFalse(room.IsBoss);
+            Assert.IsNull(room.Boss);
+            Assert.AreEqual(kitchen.FloorColorHex, room.FloorColorHex);
+            Assert.AreEqual(kitchen.Spawns.Entries.Count, room.Enemies.Length);
+            Assert.AreEqual("mini_cleaner", room.Enemies[0].Id, "가장 많이 나오는 적이 맨 앞");
+            for (int i = 1; i < room.Enemies.Length; i++)
+            {
+                Assert.LessOrEqual(WeightOf(kitchen, room.Enemies[i].Id), WeightOf(kitchen, room.Enemies[i - 1].Id));
+            }
+        }
+
+        [Test]
+        public void StageRoom_BuiltInBossRoom_ShowsTheBoss()
+        {
+            var catalog = new BuiltInContentCatalog();
+            RoomDefinition livingRoom = FindRoom(catalog.BossRooms, "living_room");
+
+            StageRoomViewModel room = _models.CreateStageRoom(livingRoom);
+
+            Assert.IsTrue(room.IsBoss);
+            Assert.AreEqual("보스", room.KindLabel);
+            Assert.AreEqual("robot_dog", room.Boss.Id);
+            Assert.AreEqual(livingRoom.Description, room.Description);
+            Assert.Greater(room.Enemies.Length, 0, "졸개는 따로 보인다");
+        }
+
+        [Test]
         public void GunInfo_ShowsEachGunsRunDamageAndShare()
         {
             // R-50: 총 정보에 총마다 이번 런에 실제로 준 피해와 세 총 합에서의 몫. 피해는 세 자리마다 쉼표.
@@ -148,6 +199,27 @@ namespace TapedLoaded.Tests
             Assert.AreEqual(8, model.Lines.Length);
             foreach (string line in model.Lines) Assert.IsFalse(line.Contains("1,500"), line);
             Assert.IsTrue(model.Lines[7].EndsWith(": 부품 없음"), model.Lines[7]);
+        }
+
+        private static RoomDefinition FindRoom(IReadOnlyList<RoomDefinition> rooms, string id)
+        {
+            foreach (RoomDefinition room in rooms)
+            {
+                if (room.Id == id) return room;
+            }
+
+            Assert.Fail(id + " 방이 없다");
+            return null;
+        }
+
+        private static float WeightOf(RoomDefinition room, string enemyId)
+        {
+            foreach (SpawnEntry entry in room.Spawns.Entries)
+            {
+                if (entry.Enemy.Id == enemyId) return entry.Weight;
+            }
+
+            return 0f;
         }
 
         private RunSession NewRun() => new RunSession(_catalog, TestData.RichRules(), 7);

@@ -81,6 +81,58 @@ namespace TapedLoaded.App.Models
         public PartCardViewModel[] Parts { get; set; } = Array.Empty<PartCardViewModel>();
     }
 
+    /// <summary>
+    /// UC-02 다음 방 보기(R-68). 런이 정해 둔 다음 방 하나와 스테이지 진행, 지금 총 요약.
+    /// 고르는 화면이 아니라서 후보 목록이 없고, 자잘한 숫자(적이 나올 몫 % 같은 것)는 싣지 않는다.
+    /// </summary>
+    public sealed class StagePreviewViewModel
+    {
+        public int StageNumber { get; set; }
+
+        public int TotalStages { get; set; }
+
+        public StageRoomViewModel Room { get; set; } = new StageRoomViewModel();
+
+        public int Scrap { get; set; }
+
+        public int BagCount { get; set; }
+
+        public GunCardViewModel[] Guns { get; set; } = Array.Empty<GunCardViewModel>();
+    }
+
+    /// <summary>방 카드 하나: 이름, 바닥 색, 나오는 적(많이 나오는 순서), 보스 방이면 보스.</summary>
+    public sealed class StageRoomViewModel
+    {
+        public string Title { get; set; } = string.Empty;
+
+        /// <summary>예) "전투", "보스"</summary>
+        public string KindLabel { get; set; } = string.Empty;
+
+        public string Description { get; set; } = string.Empty;
+
+        public bool IsBoss { get; set; }
+
+        /// <summary>전투 때 깔리는 바닥 색(R-29). 카드 머리띠를 이 색으로 칠한다.</summary>
+        public string FloorColorHex { get; set; } = "#FFFFFF";
+
+        /// <summary>나오는 졸개. 많이 나오는 순서이고, 몫(%)은 보여 주지 않는다.</summary>
+        public StageEnemyViewModel[] Enemies { get; set; } = Array.Empty<StageEnemyViewModel>();
+
+        /// <summary>보스 방의 보스. 전투 방이면 null.</summary>
+        public StageEnemyViewModel Boss { get; set; }
+    }
+
+    public sealed class StageEnemyViewModel
+    {
+        /// <summary>EnemyDefinition.Id. 화면이 그림을 찾을 때 쓴다.</summary>
+        public string Id { get; set; } = string.Empty;
+
+        public string Name { get; set; } = string.Empty;
+
+        /// <summary>그림이 없을 때 대신 칠할 색.</summary>
+        public string ColorHex { get; set; } = "#FFFFFF";
+    }
+
     /// <summary>"이 부품을 이 총에 붙이면" 미리보기. 보상 화면의 붙이기 버튼에 그대로 쓴다.</summary>
     public sealed class GunPreviewViewModel
     {

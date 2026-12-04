@@ -109,14 +109,15 @@ namespace TapedLoaded.App.Flow
         public void StartNewRun(ulong seed)
         {
             Run = new RunSession(Catalog, Rules, seed);
-            EnterNextStage();
+            ChangeState(new StagePreviewState(this));
         }
 
-        /// <summary>UC-02, R-68: 런이 정해 둔 다음 방에 들어가 바로 전투를 시작한다. 방을 고르는 화면은 없다.</summary>
-        public void EnterNextStage()
+        /// <summary>UC-02, R-68: 런이 정해 둔 다음 방에 들어가 전투를 시작한다. 방은 고르지 않는다. 들어가지 못하면 false.</summary>
+        public bool EnterNextStage()
         {
-            if (Run.EnterNextStage() != RunActionResult.Success) return;
+            if (Run.EnterNextStage() != RunActionResult.Success) return false;
             ChangeState(new CombatState(this));
+            return true;
         }
 
         public void Tick(float deltaTime)

@@ -489,7 +489,7 @@ classDiagram
 - **실패는 예외가 아니라 결과값.** 고철 부족, 이미 팔린 상품처럼 플레이어가 충분히 할 수 있는 실수는 `RunActionResult`로 돌려준다. 예외는 계약 위반(잘못된 인덱스로 내부 메서드 호출 등)에만 쓴다.
 - **가격 공식은 `EconomyRules`에만.** 리롤·부품 값·상점가·분해 가치·보강 공식과 상점 부품 수가 흩어지지 않게 했다(Information Expert). 상점가와 분해 가치는 둘 다 부품 값(`ValueOf`)에 비율을 곱하므로, 상점 물가는 `ShopPriceRatio` 하나로 맞추고 분해 가치는 건드리지 않는다(R-14).
 - **고물상은 방이 아니라 스테이지 사이에 연다(R-38).** `RunSession`이 스테이지 사이 진열대를 들고 있다가 다음 방에 들어갈 때(`EnterNextStage`) 버린다. 그래서 상점 화면을 몇 번 열고 닫아도 `OpenShop`이 같은 `Shop`을 돌려주고(나갔다 들어오는 것으로 물건을 다시 뽑을 수 없다), 지난 진열대로 사려는 호출은 `TryBuyPart`가 `InvalidSelection`으로 막는다. 들를 수 있는지(`CanVisitShop`)도 런이 정하고, 작업대 화면은 그 값으로 버튼을 켤지만 정한다. 방 종류에서 상점을 빼서 경로·전투 준비·클리어 보상에 있던 "상점 방이면" 분기가 모두 없어졌다.
-- **다음 방은 런이 정해 둔다(R-68).** `RunSession`이 런을 만들 때와 `CompleteCurrentStage`에서 `RouteGenerator.PickNext`로 다음 방을 하나 정해 `NextNode`에 둔다. 화면은 이 값을 읽기만 하고(작업대 버튼의 방 이름), `EnterNextStage`가 그 방에 들어간다. 처음 물을 때 정하는(lazy) 방식은 쓰지 않았다. 그러면 작업대가 이름을 물었는지에 따라 고물상 진열대를 뽑는 난수 순서가 바뀌어, 같은 시드와 같은 행동인데 결과가 달라진다(NFR-02). 바로 앞 방을 빼는 것도 `PickNext`가 한다: 남은 방 수만큼만 굴리고 앞 방 자리를 건너뛰어서 난수를 한 번만 쓴다. ~~`GetRouteOptions`/`ChooseRoute(int)`로 후보 3개 중 하나를 고른다~~는 방 편향(`LootTable`, `RewardRules.RoomBias`)과 함께 지웠다.
+- **다음 방은 런이 정해 둔다(R-68).** `RunSession`이 런을 만들 때와 `CompleteCurrentStage`에서 `RouteGenerator.PickNext`로 다음 방을 하나 정해 `NextNode`에 둔다. 화면은 이 값을 읽기만 하고(작업대 버튼의 방 이름, 다음 방 보기 화면), `EnterNextStage`가 그 방에 들어간다. 처음 물을 때 정하는(lazy) 방식은 쓰지 않았다. 그러면 작업대가 이름을 물었는지에 따라 고물상 진열대를 뽑는 난수 순서가 바뀌어, 같은 시드와 같은 행동인데 결과가 달라진다(NFR-02). 바로 앞 방을 빼는 것도 `PickNext`가 한다: 남은 방 수만큼만 굴리고 앞 방 자리를 건너뛰어서 난수를 한 번만 쓴다. ~~`GetRouteOptions`/`ChooseRoute(int)`로 후보 3개 중 하나를 고른다~~는 방 편향(`LootTable`, `RewardRules.RoomBias`)과 함께 지웠다.
 - **보강도 결제와 변경을 한 번에(R-34).** `RunSession.TryReinforce`가 값(그 총의 보강 횟수로 정해짐)을 치르고 `Gun.Reinforce`를 부른다. 고철이 모자라면 아무것도 바꾸지 않고 `NotEnoughScrap`을 돌려준다.
 
 ### 3.1 방어구(R-66)
@@ -576,6 +576,7 @@ classDiagram
     class GameStateBase {
         <<abstract>>
     }
+    class StagePreviewState
     class CombatState
     class RewardState
     class WorkbenchState
@@ -609,6 +610,7 @@ classDiagram
 
     GameFlow o-- "1..*" IGameState : 상태 스택
     IGameState <|.. GameStateBase
+    GameStateBase <|-- StagePreviewState
     GameStateBase <|-- CombatState
     GameStateBase <|-- RewardState
     GameStateBase <|-- WorkbenchState
@@ -632,7 +634,7 @@ classDiagram
 - **단축키도 뷰의 일이다.** 숫자·←/→·Enter 같은 단축키는 IMGUI 화면이 읽어서 버튼을 누른 것과 똑같은 리스너 호출로 바꾼다. 그래서 상태 객체와 리스너는 키보드를 모르고, 흐름 테스트도 그대로다. 키를 누르고 있어도 한 번만 받는 처리는 `ImGuiScreenHost.ConsumeKey`가 맡는다(03-architecture 4절). 버튼 글자에 단축키를 적어("여기에 붙이기 [2]") 따로 설명하지 않아도 알게 한다.
 - **총 이름은 App이 짓는다(R-35).** `GunNamer`가 `GunDefinition.NamePrefix`(색)와 붙은 부품의 태그로 "노란 산탄총"을 만든다. 이름은 화면 문구라서 `Gun`은 자기 이름이 바뀌는 줄 모른다. 태그 → 총 종류 이름은 `UiText.GunNoun` 한곳에 있다. 미리보기는 `GunNamer.NameWith(총, 부품)`으로 붙인 뒤의 이름을 구해 달라질 때만 `GunPreviewViewModel.NewName`에 담는다. HUD·작업대·상점·총 정보·결과 화면이 모두 같은 함수를 써서 이름이 화면마다 어긋나지 않는다.
 - **고른 카드는 뷰의 상태다.** 카드를 고르는 건 결정이 아니라 둘러보기라서 리스너로 알리지 않는다. 결정(어느 총에 붙임·가방·리롤·건너뛰기·분해·사기)만 리스너로 간다. 작업대는 고른 카드를 부품 번호로 기억해서, 붙이거나 분해해 그 카드가 빠지면 그 자리(끝이었으면 마지막) 카드로 옮겨 간다.
-- **총 정보는 아무 상태 위에나 얹는다(R-27).** 키 입력은 `GameFlow.Tick`이 상태보다 먼저 확인해서 `GunInfoState`를 넣거나 뺀다. 그래서 전투·보상·작업대·상점이 각자 키를 처리할 필요가 없다. 떠 있는 동안 아래 상태는 `Tick`을 받지 않으므로 전투를 멈추는 코드도 따로 없다. 총 정보는 런을 읽기만 한다.
+- **총 정보는 아무 상태 위에나 얹는다(R-27).** 키 입력은 `GameFlow.Tick`이 상태보다 먼저 확인해서 `GunInfoState`를 넣거나 뺀다. 그래서 다음 방 보기·전투·보상·작업대·상점이 각자 키를 처리할 필요가 없다. 떠 있는 동안 아래 상태는 `Tick`을 받지 않으므로 전투를 멈추는 코드도 따로 없다. 총 정보는 런을 읽기만 한다.
 - **문구는 App에서 만든다.** 도메인에는 화면 문구가 없다(부품 이름 같은 콘텐츠 데이터만 있다). 효과 설명은 `PartTextFormatter`가 효과 타입별 설명기를 등록받아 만든다. 새 효과는 `Register`로 설명기만 추가하면 된다.
 - **규칙 숫자가 든 문구는 규칙에서 읽는다.** "과열이 풀리면 다음 3발", "4발마다 큰 탄"의 숫자는 `GunRules`에서 온다. `GameFlow`가 런 규칙을 `ScreenModelFactory`에 넘기고, 거기서 `PartTextFormatter`가 받는다. 규칙을 바꾸면 문구도 따라 바뀐다.
 - **부품 조건은 총 카드가 풀어 쓴다(R-33).** 총 카드는 "멀티탭: 다른 전기 부품 2개 → 피해 +28%", "고무 패킹 꺼짐: 다른 부품 3개 (켜지려면 2개 이하)"처럼 지금 상태를 적고, 셀 때 자기 자신을 빼므로 카드에 "자기 포함" 같은 단서가 필요 없다. 강해지는 탄도 최대치와 평균을 같이 적고, 식은 총이라 안 붙으면 그 이유("식은 총이라 거의 안 붙음")를 쓴다. 미리보기는 특수 수치 맨 앞에 붙이면 꺼지는 부품을 "고무 패킹 꺼짐"으로, 붙이는 부품이 처음부터 꺼져 있으면 "고무 패킹 안 켜짐 (다른 부품 3개)"으로 적고, 기초 능력치 칸에는 떨어지는 공속("공속 14 → 10")이 보인다. 강해지는 탄이 이 총에서 안 붙으면 "(과열 안 돼서 0)"을 흐리게 붙인다.
@@ -812,7 +814,8 @@ classDiagram
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Combat : StartNewRun(첫 방에 들어감)
+    [*] --> StagePreview : StartNewRun
+    StagePreview --> Combat : 출발(EnterNextStage)
     state Combat {
         [*] --> Fighting
         Fighting --> Reward : 보상 대기(Push)
@@ -822,11 +825,11 @@ stateDiagram-v2
     Combat --> Result : 사망 / 보스 처치
     Workbench --> Shop : 고물상 들르기
     Shop --> Workbench : 나가기
-    Workbench --> Combat : 다음 방(EnterNextStage)
-    Result --> Combat : 다시 시작(새 런의 첫 방)
+    Workbench --> StagePreview : 다음 방
+    Result --> StagePreview : 다시 시작
 ```
 
-~~방 고르기(`StageSelectState`)~~는 R-68에서 없앴다. `GameFlow.EnterNextStage`가 런이 정해 둔 방에 들어가고(`RunSession.EnterNextStage`) 바로 전투 상태로 바꾼다. 새 런도, 작업대의 "다음 방"도 이 하나를 부른다.
+~~방 고르기(`StageSelectState`)~~는 R-68에서 고르지 않는 **다음 방 보기**(`StagePreviewState`)로 바꿨다. 리스너는 `OnDepart` 하나뿐이고, `GameFlow.EnterNextStage`가 런이 정해 둔 방에 들어가(`RunSession.EnterNextStage`) 전투 상태로 바꾼다. 화면 모델(`StagePreviewViewModel`)에는 방 하나와 진행 줄·총 요약만 있고, 적은 많이 나오는 순서로만 싣는다(몫 % 없음). 처음에는 화면째 없앴다가 "다음 스테이지에 뭐 나오는지 UI는 유지"하자는 사용자 말에 되살렸다.
 
 고물상(R-38)은 작업대에서만 들어가고, 나오면 작업대로 돌아온다. 위에 얹지 않고 상태를 바꾸는(`ChangeState`) 까닭은 작업대가 들고 있을 것이 없어서다. 작업대는 들어올 때마다 런에서 화면 모델을 새로 만들고, 진열대는 런이 들고 있다.
 
@@ -837,7 +840,7 @@ stateDiagram-v2
 ```mermaid
 stateDiagram-v2
     direction LR
-    state "맨 위 상태(전투·보상·작업대·상점·결과)" as Top
+    state "맨 위 상태(다음 방 보기·전투·보상·작업대·상점·결과)" as Top
     Top --> GunInfo : Tab / I (Push)
     GunInfo --> Top : Tab / I / 닫기 (Pop)
 ```
@@ -1066,8 +1069,8 @@ sequenceDiagram
 
 | 유스케이스·규칙 | 클래스 | 테스트 |
 |---|---|---|
-| UC-01 런 시작 | `GameFlow.StartNewRun`, `RunSession` | `GameFlowTests.StartNewRun_GoesStraightIntoCombat_InTheRoomTheRunPicked`, `GameFlowTests.ClearingBossStage_ShowsVictory_AndRestartBeginsNewRun` |
-| UC-02 다음 방으로 가기, R-17, R-68 | `RouteGenerator.PickNext`(바로 앞 방 빼기, 보스), `RunSession.NextNode`·`EnterNextStage`, `GameFlow.EnterNextStage`, `WorkbenchState.OnContinue`, `ScreenModelFactory.CreateWorkbench`(`NextRoomName`·`NextIsBoss`), `WorkbenchScreen`("다음 방: 차고 (스테이지 3/7)"). ~~`StageSelectState`, `StageSelectScreen`, `ScreenModelFactory.CreateStageOption`, 방 루트 테이블~~ 없앴다 | `RunSessionTests.Route_*`(보스 전까지 전투 방, 바로 앞 방은 안 나옴, 모든 방이 나옴, 남은 방은 고르게, 들어가기 전에 정해져 고물상이 바꾸지 않음, 두 번 못 들어감, 마지막은 보스·무작위), `GameFlowTests.StartNewRun_GoesStraightIntoCombat_InTheRoomTheRunPicked`, `GameFlowTests.ClearingStage_GoesToWorkbench_ThenIntoTheRoomItAnnounced`, `ScreenModelFactoryTests.Workbench_NamesTheNextRoom_AndSaysWhenItIsTheBoss`, `ContentTests.EveryCombatRoom_HasSpawns` |
+| UC-01 런 시작 | `GameFlow.StartNewRun`, `RunSession` | `GameFlowTests.StartNewRun_ShowsTheRoomTheRunPicked_AndDepartingStartsCombatThere`, `GameFlowTests.ClearingBossStage_ShowsVictory_AndRestartBeginsNewRun` |
+| UC-02 다음 방으로 가기, R-17, R-68 | `RouteGenerator.PickNext`(바로 앞 방 빼기, 보스), `RunSession.NextNode`·`EnterNextStage`, `GameFlow.EnterNextStage`, `StagePreviewState`(`OnDepart`), `ScreenModelFactory.CreateStagePreview`·`CreateStageRoom`(적은 많이 나오는 순, 몫 없음), `StagePreviewScreen`(진행 줄, 카드 하나, Enter 출발), `ScreenModelFactory.CreateWorkbench`(`NextRoomName`·`NextIsBoss`), `WorkbenchScreen`("다음 방: 차고 (스테이지 3/7)"). ~~`StageSelectState`, `StageSelectScreen`, `ScreenModelFactory.CreateStageOption`(태그·부품·몫), 방 루트 테이블~~ 없앴다 | `RunSessionTests.Route_*`(보스 전까지 전투 방, 바로 앞 방은 안 나옴, 모든 방이 나옴, 남은 방은 고르게, 들어가기 전에 정해져 고물상이 바꾸지 않음, 두 번 못 들어감, 마지막은 보스·무작위), `GameFlowTests.StartNewRun_ShowsTheRoomTheRunPicked_AndDepartingStartsCombatThere`, `GameFlowTests.ClearingStage_GoesToWorkbench_ThenShowsAndEntersTheRoomItAnnounced`, `GameFlowTests.ClearingBossStage_*`(보스 방 카드), `ScreenModelFactoryTests.StagePreview_ShowsTheRoomTheRunPicked`, `ScreenModelFactoryTests.StageRoom_*`(실제 방의 적 순서, 보스), `ScreenModelFactoryTests.Workbench_NamesTheNextRoom_AndSaysWhenItIsTheBoss`, `ContentTests.EveryCombatRoom_HasSpawns` |
 | UC-03 전투, R-07~R-09 | `CombatWorld`(`FireVolley`: 짝수 발 반 칸 비키기), `GunMount`, `*Trigger` | `CombatWorldTests` 전체(`EvenVolley_SendsOneProjectileAtTheTarget_AlternatingSides`) |
 | UC-04 보상, R-10, R-11 | `RewardState`, `RunSession`, `OfferGenerator`(희귀도 가중치만, R-68), `RewardScreen`(단축키) | `RunSessionTests.AddJunk_*`, `TakeReward*`, `Offer_CannotBeResolvedTwice`, `OfferGeneratorTests`(`Weight_IsOnlyTheRarityDropWeight`), `GameFlowTests.PendingReward_*` |
 | UC-05 리롤, R-12 | `RunSession.TryReroll`, `EconomyRules.RerollCost` | `RunSessionTests.Reroll_*`, `EconomyTests.RerollCost_Escalates`, `GameFlowTests.RerollWithoutScrap_*` |
@@ -1121,15 +1124,15 @@ sequenceDiagram
 | R-65 화상 피해 묶어 알리기 | `CombatWorld.TickBurn`·`ReportBurn`, `Enemy.BurnUnreported`·`BurnReportTimer`, `CombatRules.BurnReportInterval`, `CombatEventType.BurnDamage`, `CombatRenderer`(→ `DamageNumbers`, `DamageNumberKind.Burn`) | `CombatWorldTests.BurnDamage_IsReportedEveryHalfSecond_AndAddsUpToTheBurn`(0.5초마다·합이 실제 화상 피해·Hit 없음·불붙인 총), `BurnDamage_ReportsWhatIsLeft_WhenTheEnemyBurnsDown`(0.5초 전에 타 죽어도 남은 몫). 숫자 모양은 Unity로 본다 |
 | R-51~64 문구 | `PartTextFormatter`(설명기), `GunTextFormatter`(트리거 이름·특수 줄·미리보기 줄) | `SynergyPartTests.Texts_DescribeTheNewEffects`, `ContentTests.EveryEffectType_HasADescription`, `ContentTests.EveryShownNumber_IsAWholeNumber` |
 | R-39 두 번째 방식 부품 | `BuiltInParts.Flamethrower`(사거리 −6을 묶음 안에) | `FireModeTests.GasTorch_SecondOneOnTheSameGun_DoesNotCutTheRangeAgain` |
-| R-49 바뀌는 것은 고르는 화면에, 전부는 총 정보에, 값만 색칠 | `GunTextFormatter.CreatePreview`(`BasicChanges`·`SpecialChanges`), `GunTextFormatter.CreateCard`(`BasicStats` 여섯·`SpecialLines` 기본값에서 달라진 것·`SummaryText`, 과열 풀리는 열 줄), `GunStatLineViewModel`, `ImGuiDraw.PreviewBody`·`BasicStatGrid`·`StatLineText`·`ColorNumbers`·`EffectLine`·`GunSummary`, `RewardScreen`, `GunInfoScreen`, `HudScreen`·`WorkbenchScreen`(DPS 없음) | `TextFormattingTests.GunPreview_ShowsBeforeAndAfter`(바뀐 피해만·관통은 특수로), `GunCard_NamesHitEffects_AndThePreviewAddsTheNewOne`(총 정보 기초 여섯·관통 0은 없음), `GunCard_ExplainsSpecialShots_*`, `GunCard_ShowsPartConditions_AndPreviewWarnsWhenOneSwitchesOff`, `FireModeTests.Texts_*`, `ScreenModelFactoryTests.Workbench_PreviewsEveryBagPartOnEveryGun`. 색칠은 목업과 Unity로 본다 |
+| R-49 바뀌는 것은 고르는 화면에, 전부는 총 정보에, 값만 색칠 | `GunTextFormatter.CreatePreview`(`BasicChanges`·`SpecialChanges`), `GunTextFormatter.CreateCard`(`BasicStats` 여섯·`SpecialLines` 기본값에서 달라진 것·`SummaryText`, 과열 풀리는 열 줄), `GunStatLineViewModel`, `ImGuiDraw.PreviewBody`·`BasicStatGrid`·`StatLineText`·`ColorNumbers`·`EffectLine`·`GunSummary`, `RewardScreen`, `GunInfoScreen`, `HudScreen`·`StagePreviewScreen`·`WorkbenchScreen`(DPS 없음) | `TextFormattingTests.GunPreview_ShowsBeforeAndAfter`(바뀐 피해만·관통은 특수로), `GunCard_NamesHitEffects_AndThePreviewAddsTheNewOne`(총 정보 기초 여섯·관통 0은 없음), `GunCard_ExplainsSpecialShots_*`, `GunCard_ShowsPartConditions_AndPreviewWarnsWhenOneSwitchesOff`, `FireModeTests.Texts_*`, `ScreenModelFactoryTests.Workbench_PreviewsEveryBagPartOnEveryGun`. 색칠은 목업과 Unity로 본다 |
 | R-50 실제로 준 피해(총마다, 총 정보에서만) | `CombatWorld.ApplyDamage`(총 자리 받음)·`DamageDealtBy`, `Enemy.BurnGunIndex`, `RunStatistics.DamageDealtBy`·`AddGunDamage`, `RunSession.RecordCombat`, `GameFlow.LiveCombatWorld`·`ToggleGunInfo`(결과 화면에서도), `GunInfoState.Enter`, `ScreenModelFactory.CreateGunInfo`(진행 중 전투 더함), `GunDamageViewModel`, `GunInfoScreen.DrawDamage`(몫 막대) | `CombatWorldTests.DamageDealtBy_CountsEachGunSeparately`, `DamageDealtBy_CountsBurnForTheGunThatLitIt`, `DamageDealtBy_LeavesOutOverkill`, `RunSessionTests.RecordCombat_AddsUpDamageByGun`, `ScreenModelFactoryTests.GunInfo_ShowsEachGunsRunDamageAndShare`, `GunInfo_AddsDamageOfTheFightInProgress`, `Result_LeavesGunDamageToGunInfo`, `GameFlowTests.PlayerDeath_ShowsDefeat`(결과 화면에서 총 정보 열고 닫기). 화면 배치는 Unity로 본다 |
 | R-66 방어구 | `Armor`, `BodyContribution`, `BodyBuild`, `BodyRules`, `RunSession.Armor`·`ArmorSlot`·`TakeRewardToArmor`·`TryAttachFromBagToArmor`·`TryReinforceArmor`, `CombatSetup.Body`, `PlayerAvatar`(방어력·재생·줍는 범위), `CombatWorld.HurtPlayer`·`Regenerate`·`RefreshBody`, `CombatState.OnUncovered`, `RewardState`·`WorkbenchState`(번호 3), `ArmorTextFormatter`, `ScreenModelFactory.CreatePreviews`·`CreateGunAndArmorCards`·`CreateReinforceOptions`, `RewardScreen`·`WorkbenchScreen`(4칸), 생존 측정 `ci/TapedLoaded.Balance/Survival.cs`·`KiteBot.cs` | `ArmorTests`(13개), `ScreenModelFactoryTests.Workbench_PreviewsEveryBagPartOnEveryGun`·`Shop_PreviewsUnsoldParts_AndDropsThePreviewOnceSold`, `GameFlowTests`(총 정보 4칸) |
 | R-67 종류별 등장 상한 | `EnemyDefinition.MaxAlive`, `CombatWorld.SpawnWave`·`CountAlive`, `BuiltInEnemies.Sprinkler/Washer` | `CombatWorldTests.WaveSpawns_StopAtPerKindCap_WhileOthersKeepComing`, `CombatWorldTests.BuiltInContent_HeavyShooters_AreCapped` |
-| 효과음(요구사항 규칙 21, NFR-07) | `SoundCue`, `ISoundEffects`, `SilentSoundEffects`, `GameStateBase.PlayResult`, 상태 객체들, `CombatViewGroup`, `CombatEventType.GunFired`, `SoundSynth`, `SoundBank`, `SfxPlayer`, `SoftClipper`, `CombatAudio`, `FlowSounds` | `GameFlowTests.Sounds_FollowWhatHappened_FromCombatToReward`, 흐름 테스트마다 마지막 신호 확인(거절·클리어·보강·패배·사기·승리), `GameFlowTests.CombatViewGroup_PassesEveryCallToEachView`, `CombatWorldTests.GunFired_ComesOncePerVolley_WithTheVolleyDamage`. 소리 자체는 같은 계산을 파이썬으로 돌려 들어 보고 확인했다(유니티 테스트 없음) |
+| 효과음(요구사항 규칙 21, NFR-07) | `SoundCue`, `ISoundEffects`, `SilentSoundEffects`, `GameStateBase.PlayResult`, 상태 객체들, `CombatViewGroup`, `CombatEventType.GunFired`, `SoundSynth`, `SoundBank`, `SfxPlayer`, `SoftClipper`, `CombatAudio`, `FlowSounds` | `GameFlowTests.Sounds_FollowWhatHappened_FromDepartToReward`, 흐름 테스트마다 마지막 신호 확인(거절·클리어·보강·패배·사기·승리), `GameFlowTests.CombatViewGroup_PassesEveryCallToEachView`, `CombatWorldTests.GunFired_ComesOncePerVolley_WithTheVolleyDamage`. 소리 자체는 같은 계산을 파이썬으로 돌려 들어 보고 확인했다(유니티 테스트 없음) |
 | R-37 AI 그림 | `ArtLibrary`(`Get`, 모습 여럿 `GetLook`, `GetTile`, 그림자 `ShadowOf`, 부품 아이콘 `PartIconOf`), `PartCardViewModel.PartId`, `ImGuiDraw.PartIcon`·`PartCard`·`PartCardBody`(아이콘 칸), `ArtShadow`(그림을 재서 만든 픽셀 그림자), `GunSkins`(테이프만 칠한 총 그림), `GunMount.Aim`(겨눈 방향), `CombatRenderer`(그림·도형 고르기, 총·바닥 색 곱하기, 좌우 뒤집기, 잡동사니 모습 고르기, `DrawShadow`), `GameBootstrapper`, `tools/art/` | `ArtAssetTests.EveryEnemy_AndThePlayerSide_HaveArt`(id마다 그림 파일이 있다), `Junk_HasSeveralLooks`(잡동사니 모습이 둘 이상이다), `EveryPart_HasA32pxCardIcon`(부품마다 32px 카드 아이콘이 있다), `TextFormattingTests.Card_CarriesThePartId`(카드가 아이콘을 찾을 부품 id를 든다), `ArtTextures_ImportWithTheirOwnPixels`(2의 거듭제곱 맞추기·밉맵·압축 없이 점 필터로 들인다). 보이는 모양·크기·그리는 순서와 그림자의 크기·자리·진하기는 플레이로 확인 |
 | R-40 도트 규칙과 손맛 연출 | `CombatRenderer`(`WorldPixelsPerUnit`, `ArtSize`, `Snap`, `ApplyCamera`·`Shake`, 걸음·들썩임, `FlashOf`·`IsFlashing`으로 번쩍임, `DrawBurn`·`HeatOf`로 불타는 적, 파티클, `HitNumberKind`, `DamageNumbers`(피해 숫자), `ScatterDecals`, 벽 타일, 비네트), `ArtLibrary.FlashOf`·`HeatOf`, `SpriteFactory`(`Disc`·`Dot`, 도트 원·고리, `Pixel`, `Vignette`, `Glow`), `DrawEnemyShots`(적 탄 빛 번짐), `tools/art/recipes.py`(32px 기준) | `CombatWorldTests.Burn_DoesNotKeepTheEnemyFlashing`(화상으로는 번쩍이지 않는다). 나머지는 Unity 화면 코드라 테스트 없음. `ArtAssetTests`가 새 그림(`wall`, `decal-*`)의 들이는 설정도 본다. 도트 크기·떨림·연출 세기는 플레이로 확인 |
 | 화면 모양(픽셀 글꼴·도트 판·HUD, 4.3) | `PixelFonts`, `PixelFrames`, `ImGuiStyles`, `ImGuiDraw`(`Bar`·`SegmentBar`·`Panel`·`ShadowLabel`·`RarityStrip`), `HudScreen` | 플레이로 확인. 겨눈 방향은 `CombatWorldTests.GunMount_RemembersWhereItLastAimed` |
-| 키보드 선택(요구사항 규칙 20) | `ImGuiScreenHost.ConsumeKey`, `ImGuiScreen`의 `KeyPressed/NumberPressed/ArrowPressed/ConfirmPressed`, 보상·작업대·상점의 `HandleKeys`, 결과 화면 | 없음(IMGUI라 플레이로 확인) |
+| 키보드 선택(요구사항 규칙 20) | `ImGuiScreenHost.ConsumeKey`, `ImGuiScreen`의 `KeyPressed/NumberPressed/ArrowPressed/ConfirmPressed`, 보상·작업대·상점의 `HandleKeys`, 다음 방 보기(Enter 출발)·결과 화면 | 없음(IMGUI라 플레이로 확인) |
 | R-34 보강 | `Gun.Reinforce`, `GunBuildCalculator`, `EconomyRules.ReinforceCost`, `RunSession.TryReinforce`, `WorkbenchState.OnReinforce`, `WorkbenchScreen` | `EconomyTests.ReinforceCost_*`, `RunSessionTests.Reinforce_*`, `GunBuildTests.Reinforce_*`, `GameFlowTests.Workbench_Reinforce_*` |
 | R-24 카드 분량, 붙이기 미리보기 | `PartTextFormatter.CreateCard`, `Gun.PreviewWith`, `GunTextFormatter.CreatePreview`, `RewardScreen`, `WorkbenchScreen`, `ShopScreen` | `ContentTests.EveryPart_HasAtMostThreeEffectLines`, `TextFormattingTests.RangedLine_*`, `GunPreview_*`, `GunBuildTests.PreviewWith_*` |
 | R-26 부품별 희귀도, R-14 가격 | `PartDefinition.Rarity`, `BuiltInRarities`, `EconomyRules.ValueOf/PriceOf/SellValueOf`, `EconomyRules.ShopPriceRatio` | `GunBuildTests.Rarity_DoesNotScaleEffects`, `EffectRangeTests.RolledValue_IsAppliedAsIs`, `EconomyTests.ShopPrice_*`(희귀도 배율 뒤 0.6, 분해 가치와 부품 값 사이), `EconomyTests.SellValue_*`, `ContentTests.EveryPart_HasACatalogRarity_*` |
