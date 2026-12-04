@@ -126,7 +126,10 @@ def rd_body(asset_id, count, style, seed, reference=None):
     else:
         _, _, size, subject = SPRITES[asset_id]
         body = {"prompt": subject, "prompt_style": style, "width": size, "height": size,
-                "num_images": count, "remove_bg": True, "input_palette": palette_png_base64()}
+                "num_images": count, "remove_bg": True}
+        # 팔레트를 안 거는 그림(7차 주인공): ENDESGA 32에는 흰 살결·파스텔 분홍이 없어 피부가 까무잡잡해 보였다.
+        if asset_id not in recipes.RETRO_DIFFUSION.get("no_palette", ()):
+            body["input_palette"] = palette_png_base64()
     if reference:
         body["reference_images"] = [reference_base64(reference)]
     if seed is not None:
