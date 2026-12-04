@@ -31,7 +31,7 @@ namespace TapedLoaded.Balance
 
         /// <summary>
         /// 적 체력. <see cref="Unkillable"/>이 아니면 부서지는 적이고, 부서진 자리에 잠시 뒤 새 적이 나온다(<see cref="RespawnSeconds"/>).
-        /// 처치 효과(R-54)처럼 부숴야 나는 값을 잰다. 준 피해는 남은 체력까지만 센다.
+        /// 처치 효과(R-55)처럼 부숴야 나는 값을 잰다. 준 피해는 남은 체력까지만 센다.
         /// </summary>
         public float Health { get; }
 

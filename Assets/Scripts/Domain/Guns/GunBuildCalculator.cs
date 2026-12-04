@@ -9,7 +9,7 @@ namespace TapedLoaded.Domain.Guns
 {
     /// <summary>
     /// 빌드 계산 절차를 한곳에 모은 순수 객체(Pure Fabrication).
-    /// 1) 기본 스탯과 보강(R-34)을 계산표에 넣고 2) 부품마다 효과를 적용하고 3) 계산한 뒤 3½) 늘어난 탄만큼 피해를 더하고(R-59) 4) 무게 페널티를 연사에 곱한다.
+    /// 1) 기본 스탯과 보강(R-34)을 계산표에 넣고 2) 부품마다 효과를 적용하고 3) 계산한 뒤 3½) 늘어난 탄만큼 피해를 더하고(R-60) 4) 무게 페널티를 연사에 곱한다.
     /// 5) 마지막으로 강해지는 탄의 평균 배율(R-31)을 구해 예상 DPS에 넣는다.
     /// 공격 방식(R-39)은 2)에서 먼저 붙인 방식 부품이 차지하고, 그 방식의 수정치 묶음도 2)에서 다른 부품과 같이 들어간다.
     /// 부품 효과는 같은 총의 다른 부품 수와 태그를 볼 수 있다(R-33). 붙인 순서와 상관없이 총 전체를 세고, 효과를 적용하는 부품 자신은 뺀다.
@@ -50,7 +50,7 @@ namespace TapedLoaded.Domain.Guns
                 values[s] = sink.Sheet.Evaluate((GunStat)s);
             }
 
-            // R-59: 탄이 늘어난 만큼 한 발 피해를 더한다. 탄 수가 다 정해진 뒤라야 셀 수 있어서 계산의 끝에서 한다.
+            // R-60: 탄이 늘어난 만큼 한 발 피해를 더한다. 탄 수가 다 정해진 뒤라야 셀 수 있어서 계산의 끝에서 한다.
             float lateDamage = 0f;
             float pelletBonus = values[(int)GunStat.PelletDamageBonus];
             int extraPellets = (int)StatLimits.Clamp(GunStat.ProjectileCount, values[(int)GunStat.ProjectileCount]) - 1;
@@ -62,7 +62,7 @@ namespace TapedLoaded.Domain.Guns
             float overload = MathUtil.Clamp(curve.FireRateMultiplier(loadRatio), 0.01f, 1f);
             values[(int)GunStat.FireRate] *= overload;
 
-            // R-62: 열 여유(냉각 − 초당 열)를 피해로. 공속이 무게 페널티까지 다 정해진 뒤라야 셀 수 있어서 맨 끝에서 한다.
+            // R-63: 열 여유(냉각 − 초당 열)를 피해로. 공속이 무게 페널티까지 다 정해진 뒤라야 셀 수 있어서 맨 끝에서 한다.
             float headroomBonus = values[(int)GunStat.HeadroomDamageBonus];
             if (headroomBonus > 0f && rules.HeadroomStep > 0f)
             {
@@ -71,7 +71,7 @@ namespace TapedLoaded.Domain.Guns
                 if (steps > 0) lateDamage += headroomBonus * steps;
             }
 
-            // 늦게 정해지는 피해(R-59, R-62)는 다른 부품의 피해 고정값과 같은 자리(배수 앞)에 넣고 다시 계산한다.
+            // 늦게 정해지는 피해(R-60, R-63)는 다른 부품의 피해 고정값과 같은 자리(배수 앞)에 넣고 다시 계산한다.
             // 그래서 화염 방사의 피해 ÷7 같은 배수도 똑같이 걸린다. 끝에 그냥 더했더니 초당 9.6번 쏘는 화염 방사에서
             // 한 발마다 통째로 붙어 드라이아이스 + 가스 토치가 ×5.9가 됐다(짝 측정).
             if (lateDamage > 0f)

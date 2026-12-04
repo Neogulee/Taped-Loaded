@@ -12,15 +12,15 @@ using TapedLoaded.Domain.Stats;
 namespace TapedLoaded.Tests
 {
     /// <summary>
-    /// 다른 부품·다른 총과 엮여야 값이 나는 효과: R-50 튕길수록 세지는 탄, R-51 젖음, R-52 무게를 힘으로, R-53 치명타 폭발,
-    /// R-54 처치 폭발(연쇄), R-55 과열 증기 폭발, R-56 느려진 적에게 더 아프게, R-57 불 번지기, R-58 태그 가짓수,
-    /// R-59 탄이 늘수록 한 발이 세게, R-60 기름(화상 배로), R-61 형광 표시(모든 총의 탄 피해), R-62 열 여유를 피해로, R-63 밀려나 부딪힘.
+    /// 다른 부품·다른 총과 엮여야 값이 나는 효과: R-51 튕길수록 세지는 탄, R-52 젖음, R-53 무게를 힘으로, R-54 치명타 폭발,
+    /// R-55 처치 폭발(연쇄), R-56 과열 증기 폭발, R-57 느려진 적에게 더 아프게, R-58 불 번지기, R-59 태그 가짓수,
+    /// R-60 탄이 늘수록 한 발이 세게, R-61 기름(화상 배로), R-62 형광 표시(모든 총의 탄 피해), R-63 열 여유를 피해로, R-64 밀려나 부딪힘.
     /// </summary>
     public sealed class SynergyPartTests
     {
         private readonly GunRules _rules = new GunRules();
 
-        // ───────── R-50: 튕기거나 뚫을 때마다 피해가 오른다 ─────────
+        // ───────── R-51: 튕기거나 뚫을 때마다 피해가 오른다 ─────────
 
         [Test]
         public void Ricochet_EachPierceAddsTheBonusToLaterHits()
@@ -60,7 +60,7 @@ namespace TapedLoaded.Tests
             Assert.AreEqual(70f, second.Health, 1e-3f, "튕긴 뒤 20 + 10");
         }
 
-        // ───────── R-51: 젖은 적은 전기를 배로 받는다 ─────────
+        // ───────── R-52: 젖은 적은 전기를 배로 받는다 ─────────
 
         [Test]
         public void Soak_WetsTheHitEnemy_ForItsDuration()
@@ -122,7 +122,7 @@ namespace TapedLoaded.Tests
             Assert.IsTrue(sawWetShock);
         }
 
-        // ───────── R-52: 다른 부품 무게를 힘으로 ─────────
+        // ───────── R-53: 다른 부품 무게를 힘으로 ─────────
 
         [Test]
         public void PerWeight_TurnsOtherPartsWeightIntoDamage_RoundedDown()
@@ -154,7 +154,7 @@ namespace TapedLoaded.Tests
             Assert.AreEqual(0, sink.Count);
         }
 
-        // ───────── R-53: 치명타가 터진다 ─────────
+        // ───────── R-54: 치명타가 터진다 ─────────
 
         [Test]
         public void CritExplosion_BlowsUpOnlyOnCriticalHits()
@@ -168,7 +168,7 @@ namespace TapedLoaded.Tests
             Assert.AreEqual(100f, normal[1].Health, 1e-3f);
         }
 
-        // ───────── R-54: 부순 적이 터지고, 터져서 부서진 적도 터진다 ─────────
+        // ───────── R-55: 부순 적이 터지고, 터져서 부서진 적도 터진다 ─────────
 
         [Test]
         public void KillBurst_ChainsThroughWeakNeighbours_ButStopsAtTheEdgeOfItsRadius()
@@ -206,7 +206,7 @@ namespace TapedLoaded.Tests
             Assert.IsFalse(neighbour.IsAlive, "불에 타서 부서진 적도 터진다(탄 피해 1 × 10)");
         }
 
-        // ───────── R-55: 과열되는 순간 증기 폭발 ─────────
+        // ───────── R-56: 과열되는 순간 증기 폭발 ─────────
 
         [Test]
         public void SteamBlast_HitsEnemiesAroundThePlayer_WhenTheGunOverheats()
@@ -229,7 +229,7 @@ namespace TapedLoaded.Tests
             Assert.AreEqual(1000f, far.Health, 1e-3f, "둘레 3칸 밖");
         }
 
-        // ───────── R-56: 느려진 적에게 더 아프게 ─────────
+        // ───────── R-57: 느려진 적에게 더 아프게 ─────────
 
         [Test]
         public void SlowedBonus_AddsDamage_OnlyWhileTheEnemyIsSlowed()
@@ -247,7 +247,7 @@ namespace TapedLoaded.Tests
             Assert.AreEqual(90f, normal.Health, 1e-3f);
         }
 
-        // ───────── R-57: 불 번지기 ─────────
+        // ───────── R-58: 불 번지기 ─────────
 
         [Test]
         public void SpreadBurn_CopiesTheTargetsBurnToNeighbours()
@@ -268,7 +268,7 @@ namespace TapedLoaded.Tests
             Assert.AreEqual(0, near.BurnGunIndex, "번진 불은 번지게 한 총이 붙인 것");
         }
 
-        // ───────── R-58: 태그 가짓수 ─────────
+        // ───────── R-59: 태그 가짓수 ─────────
 
         [Test]
         public void PerDistinctTag_CountsEachOtherTagOnce()
@@ -287,7 +287,7 @@ namespace TapedLoaded.Tests
             Assert.AreEqual(1.4f, gun.Build.Stats.FireRate, 1e-4f, "분열·폭발·화염·안정 네 가지(다른 부품의 안정은 센다)");
         }
 
-        // ───────── R-59: 탄이 늘수록 한 발이 세게 ─────────
+        // ───────── R-60: 탄이 늘수록 한 발이 세게 ─────────
 
         [Test]
         public void PelletBonus_AddsDamagePerExtraProjectile_AndNothingForASingleShot()
@@ -301,7 +301,7 @@ namespace TapedLoaded.Tests
             Assert.AreEqual(14f, gun.Build.Stats.Damage, 1e-4f, "늘어난 탄 2발 × 2");
         }
 
-        // ───────── R-60: 기름 묻은 적은 더 세게 탄다 ─────────
+        // ───────── R-61: 기름 묻은 적은 더 세게 탄다 ─────────
 
         [Test]
         public void OiledEnemies_BurnTwiceAsHard()
@@ -337,7 +337,7 @@ namespace TapedLoaded.Tests
             Assert.AreEqual(2f, near.OilBurnMultiplier, 1e-4f);
         }
 
-        // ───────── R-61: 형광 표시는 모든 총에 듣는다 ─────────
+        // ───────── R-62: 형광 표시는 모든 총에 듣는다 ─────────
 
         [Test]
         public void Mark_MakesTheEnemyTakeMoreBulletDamage_FromEveryGun()
@@ -358,7 +358,7 @@ namespace TapedLoaded.Tests
             Assert.AreEqual(99f - 15f, target.Health, 1e-3f, "다른 총의 탄도 10 × 1.5");
         }
 
-        // ───────── R-62: 열 여유를 피해로 ─────────
+        // ───────── R-63: 열 여유를 피해로 ─────────
 
         [Test]
         public void HeadroomBonus_TurnsSpareCoolingIntoDamage()
@@ -388,7 +388,7 @@ namespace TapedLoaded.Tests
             Assert.AreEqual(7.5f, gun.Build.Stats.Damage, 1e-4f);
         }
 
-        // ───────── R-63: 밀려난 적이 부딪히면 둘 다 아프다 ─────────
+        // ───────── R-64: 밀려난 적이 부딪히면 둘 다 아프다 ─────────
 
         [Test]
         public void KnockbackImpact_HurtsTheKnockedEnemyAndTheOneItBumps()

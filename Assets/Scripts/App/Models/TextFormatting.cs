@@ -231,12 +231,12 @@ namespace TapedLoaded.App.Models
                 (effect, scale) => $"같은 총의 다른 {UiText.TagName(effect.Tag)} 부품 하나마다 {DescribeModifier(effect.For(1, scale))}",
                 (min, max, scale) => DescribeModifierRange(min.For(1, scale), max.For(1, scale)));
 
-            // R-52: 다른 부품 무게를 힘으로.
+            // R-53: 다른 부품 무게를 힘으로.
             Register<PerWeightStatEffect>(
                 (effect, scale) => $"같은 총의 다른 부품 무게 1마다 {DescribeModifier(effect.PerUnit.Scaled(scale))}",
                 (min, max, scale) => DescribeModifierRange(min.PerUnit.Scaled(scale), max.PerUnit.Scaled(scale)));
 
-            // R-58: 이것저것 섞을수록.
+            // R-59: 이것저것 섞을수록.
             Register<PerDistinctTagEffect>(
                 (effect, scale) => $"같은 총의 다른 부품에 있는 태그 한 가지마다 {DescribeModifier(effect.For(1, scale))}",
                 (min, max, scale) => DescribeModifierRange(min.For(1, scale), max.For(1, scale)));
@@ -282,7 +282,7 @@ namespace TapedLoaded.App.Models
                     min.CreateTrigger(scale).DamageRatioPerSecond,
                     max.CreateTrigger(scale).DamageRatioPerSecond));
 
-            // R-51: 젖음. 피해는 없고 전기 연쇄를 배로 받게 한다.
+            // R-52: 젖음. 피해는 없고 전기 연쇄를 배로 받게 한다.
             Register<OnHitSoakEffect>(
                 (effect, scale) =>
                 {
@@ -291,7 +291,7 @@ namespace TapedLoaded.App.Models
                     return $"적중 시 {where}젖음 {TextUtil.Num(trigger.Duration, "0")}초: 젖은 로봇은 전기 피해 {TextUtil.Times(trigger.ShockMultiplier)}";
                 });
 
-            // R-53: 치명타일 때만 터진다.
+            // R-54: 치명타일 때만 터진다.
             Register<OnCritExplosionEffect>(
                 (effect, scale) =>
                 {
@@ -300,7 +300,7 @@ namespace TapedLoaded.App.Models
                 },
                 (min, max, scale) => PercentRange(min.CreateTrigger(scale).DamageRatio, max.CreateTrigger(scale).DamageRatio));
 
-            // R-54: 부술 때 터진다(연쇄).
+            // R-55: 부술 때 터진다(연쇄).
             Register<OnKillBurstEffect>(
                 (effect, scale) =>
                 {
@@ -309,7 +309,7 @@ namespace TapedLoaded.App.Models
                 },
                 (min, max, scale) => PercentRange(min.CreateTrigger(scale).DamageRatio, max.CreateTrigger(scale).DamageRatio));
 
-            // R-60: 기름. 피해는 없고 화상을 배로 받게 한다.
+            // R-61: 기름. 피해는 없고 화상을 배로 받게 한다.
             Register<OnHitOilEffect>(
                 (effect, scale) =>
                 {
@@ -318,7 +318,7 @@ namespace TapedLoaded.App.Models
                     return $"적중 시 {where}기름 {TextUtil.Num(trigger.Duration, "0")}초: 기름 묻은 로봇은 화상 피해 {TextUtil.Times(trigger.BurnMultiplier)}";
                 });
 
-            // R-61: 형광 표시. 모든 총에 듣는다.
+            // R-62: 형광 표시. 모든 총에 듣는다.
             Register<OnHitMarkEffect>(
                 (effect, scale) =>
                 {
@@ -327,7 +327,7 @@ namespace TapedLoaded.App.Models
                 },
                 (min, max, scale) => PercentRange(min.CreateTrigger(scale).DamageBonus, max.CreateTrigger(scale).DamageBonus));
 
-            // R-57: 불 번지기. 불은 붙이지 않는다.
+            // R-58: 불 번지기. 불은 붙이지 않는다.
             Register<OnHitSpreadBurnEffect>(
                 (effect, scale) => $"불타는 로봇을 맞히면 둘레 {TextUtil.Num(effect.CreateTrigger(scale).Radius, "0")}칸에 불이 번짐");
 
@@ -807,7 +807,7 @@ namespace TapedLoaded.App.Models
             return -1;
         }
 
-        /// <summary>그 부품을 뺀 나머지 무게의 합(R-52).</summary>
+        /// <summary>그 부품을 뺀 나머지 무게의 합(R-53).</summary>
         private static float OtherWeight(IReadOnlyList<PartInstance> parts, PartInstance self)
         {
             float total = 0f;

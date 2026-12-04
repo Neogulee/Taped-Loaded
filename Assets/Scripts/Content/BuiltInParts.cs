@@ -19,11 +19,11 @@ namespace TapedLoaded.Content
     /// 숫자만 올리는 부품 말고도 총의 리듬이나 조건을 바꾸는 부품이 있다: 뜨거울수록 세지거나(숯), 과열을 무기로 바꾸거나(압력솥 추),
     /// 몇 발마다 큰 탄을 쏘거나(태엽), 벽에 튕기거나(타이어), 부품이 적을 때만 켜지거나(고무 패킹), 같은 태그를 모을수록 세진다(멀티탭).
     /// 공격 방식을 통째로 바꾸는 부품도 있다(가스 토치: 화염 방사, R-39).
-    /// 다른 부품이나 다른 총과 엮여야 값이 나는 부품도 있다: 튕기고 뚫을수록 세지는 탄(탱탱볼, R-50), 적을 적셔 전기를 배로(분무기, R-51),
-    /// 다른 부품 무게를 피해로(역기 원판, R-52), 치명타가 터지게(성냥갑, R-53), 부순 로봇이 줄줄이 터지게(팝콘, R-54),
-    /// 과열을 폭발로(증기 밸브, R-55), 느려진 로봇을 더 아프게(얼음 송곳, R-56), 불을 무리로 번지게(풀무, R-57),
-    /// 이것저것 섞을수록 빠르게(짝짝이 양말, R-58), 탄이 늘수록 한 발이 세게(깔때기, R-59), 기름을 묻혀 화상을 배로(식용유, R-60),
-    /// 표시한 로봇을 모든 총이 더 아프게(형광펜, R-61), 남는 냉각을 피해로(드라이아이스, R-62), 밀려난 로봇이 부딪히면 아프게(볼링공, R-63).
+    /// 다른 부품이나 다른 총과 엮여야 값이 나는 부품도 있다: 튕기고 뚫을수록 세지는 탄(탱탱볼, R-51), 적을 적셔 전기를 배로(분무기, R-52),
+    /// 다른 부품 무게를 피해로(역기 원판, R-53), 치명타가 터지게(성냥갑, R-54), 부순 로봇이 줄줄이 터지게(팝콘, R-55),
+    /// 과열을 폭발로(증기 밸브, R-56), 느려진 로봇을 더 아프게(얼음 송곳, R-57), 불을 무리로 번지게(풀무, R-58),
+    /// 이것저것 섞을수록 빠르게(짝짝이 양말, R-59), 탄이 늘수록 한 발이 세게(깔때기, R-60), 기름을 묻혀 화상을 배로(식용유, R-61),
+    /// 표시한 로봇을 모든 총이 더 아프게(형광펜, R-62), 남는 냉각을 피해로(드라이아이스, R-63), 밀려난 로봇이 부딪히면 아프게(볼링공, R-64).
     /// 방 루트 테이블이 부품을 이름으로 참조할 수 있게 속성으로 꺼내 둔다.
     /// </summary>
     public sealed class BuiltInParts
@@ -311,9 +311,9 @@ namespace TapedLoaded.Content
                 Effects(Flat(GunStat.HeatPerShot, 3f, 4f)),
                 uncommon);
 
-            // ───────── 엮어야 값이 나는 부품(R-50~53) ─────────
+            // ───────── 엮어야 값이 나는 부품(R-51~54) ─────────
 
-            // 튕기거나 뚫을 때마다 다음 적중이 세진다(R-50). 혼자서는 튕김 1번뿐이라 약하고, 고무줄·이쑤시개·타이어·드릴과 붙이면 갈수록 아프다.
+            // 튕기거나 뚫을 때마다 다음 적중이 세진다(R-51). 혼자서는 튕김 1번뿐이라 약하고, 고무줄·이쑤시개·타이어·드릴과 붙이면 갈수록 아프다.
             // 처음 +25~35%는 빌드 측정에서 튕김 빌드(탱탱볼·고무줄·이쑤시개 ×3)가 ×4.14로 다른 빌드보다 한참 세서 +20~30%로 내렸다.
             SuperBall = Part("super_ball", "탱탱볼", "뽑기 기계에서 나온 탱탱볼. 튕길 때마다 더 세게 튀어 오른다.", 0.7f, 11,
                 Tags(PartTag.Bounce),
@@ -321,7 +321,7 @@ namespace TapedLoaded.Content
                 Effects(Points(GunStat.Damage, -2)),
                 uncommon);
 
-            // 맞은 자리 둘레 2칸을 적신다. 젖은 로봇은 전기 연쇄를 세 배로 받는다(R-51). 처음엔 두 배였는데 짝 측정에서 전기 부품과의 시너지가 1.1~1.2로 작았다. 같은 총의 건전지·구리선은 물론,
+            // 맞은 자리 둘레 2칸을 적신다. 젖은 로봇은 전기 연쇄를 세 배로 받는다(R-52). 처음엔 두 배였는데 짝 측정에서 전기 부품과의 시너지가 1.1~1.2로 작았다. 같은 총의 건전지·구리선은 물론,
             // 어느 총이 적셨든 상관없어서 다른 총의 전기와도 맞는다.
             SprayBottle = Part("spray_bottle", "분무기", "화분에 물 주던 분무기. 젖은 로봇은 합선이 크게 난다. 총도 식는다.", 0.8f, 9,
                 Tags(PartTag.Cooling),
@@ -329,14 +329,14 @@ namespace TapedLoaded.Content
                 Effects(Points(GunStat.ProjectileSpeed, -2)),
                 common);
 
-            // 같은 총의 다른 부품 무게를 피해로 바꾼다(R-52). 무거운 부품·적재 부품과 맞고, 무게 페널티가 값을 치르게 한다.
+            // 같은 총의 다른 부품 무게를 피해로 바꾼다(R-53). 무거운 부품·적재 부품과 맞고, 무게 페널티가 값을 치르게 한다.
             BarbellPlate = Part("barbell_plate", "역기 원판", "헬스 기구에서 빼 온 원판. 총이 무거울수록 한 방이 묵직해진다. 이것부터가 무겁다.", 2.8f, 14,
                 Tags(PartTag.Heavy),
                 Effects(PerWeight(GunStat.Damage, 2, 3)),
                 Effects(Points(GunStat.FireRate, -1)),
                 rare);
 
-            // 치명타로 맞히면 터진다(R-53). 주사위·안경은 터지는 횟수를, 면도날은 세기를 키운다.
+            // 치명타로 맞히면 터진다(R-54). 주사위·안경은 터지는 횟수를, 면도날은 세기를 키운다.
             // 처음 80~120%는 치명 빌드에 넣었을 때 +63%(성냥갑 대신 면도날 대비)로 커서 60~100%로 내렸다.
             Matchbox = Part("matchbox", "성냥갑", "성냥 머리를 탄에 붙였다. 제대로 꽂히면 불꽃이 확 튄다.", 0.6f, 12,
                 Tags(PartTag.Critical, PartTag.Explosive),
@@ -344,42 +344,42 @@ namespace TapedLoaded.Content
                 Effects(Points(GunStat.HeatPerShot, 2)),
                 uncommon);
 
-            // 이 총으로 부순 로봇이 터지고, 터져서 부서진 로봇도 또 터진다(R-54). 약한 무리에 강하고 탄 피해 부품과 맞는다.
+            // 이 총으로 부순 로봇이 터지고, 터져서 부서진 로봇도 또 터진다(R-55). 약한 무리에 강하고 탄 피해 부품과 맞는다.
             Popcorn = Part("popcorn", "팝콘 알갱이", "전자레인지 옆에 흘린 팝콘 알갱이. 하나가 터지면 옆에 것도 터진다.", 0.6f, 12,
                 Tags(PartTag.Explosive),
                 Effects(KillBurst(0.6f, 0.8f, 1f)),
                 Effects(Points(GunStat.HeatPerShot, 2)),
                 uncommon);
 
-            // 과열되는 순간 둘레에 증기가 터진다(R-55). 피해는 열 용량에 비례해서 아이스팩·쿨러(열 용량)와, 과열이 잦아지는 열 부품·온도 조절기와 맞는다.
+            // 과열되는 순간 둘레에 증기가 터진다(R-56). 피해는 열 용량에 비례해서 아이스팩·쿨러(열 용량)와, 과열이 잦아지는 열 부품·온도 조절기와 맞는다.
             SteamValve = Part("steam_valve", "증기 밸브", "압력솥에서 떼어 온 밸브. 꽉 차면 칙— 하고 한꺼번에 뿜는다.", 1.2f, 14,
                 Tags(PartTag.Heat),
                 Effects(Points(GunStat.OverheatBlastRatio, 80, 100)),
                 Effects(Points(GunStat.HeatPerShot, 5)),
                 uncommon);
 
-            // 느려진 로봇에게 더 아프다(R-56). 둔화는 어느 총이 걸었든 상관없어서 접착제·껌을 단 다른 총과 나눠 쓴다.
+            // 느려진 로봇에게 더 아프다(R-57). 둔화는 어느 총이 걸었든 상관없어서 접착제·껌을 단 다른 총과 나눠 쓴다.
             IcePick = Part("ice_pick", "얼음 송곳", "얼음 깨던 송곳. 굳어서 굼뜬 로봇은 잘 깨진다.", 0.7f, 12,
                 Tags(PartTag.Sticky),
                 Effects(Points(GunStat.SlowedDamageBonus, 50, 70)),
                 Effects(Points(GunStat.FireRate, -1)),
                 uncommon);
 
-            // 불타는 로봇을 맞히면 둘레로 불이 번진다(R-57). 불은 다른 부품(라이터·부탄가스…)이나 다른 총이 붙인다.
+            // 불타는 로봇을 맞히면 둘레로 불이 번진다(R-58). 불은 다른 부품(라이터·부탄가스…)이나 다른 총이 붙인다.
             Bellows = Part("bellows", "풀무", "아궁이에 바람을 불어 넣던 풀무. 불씨가 옆으로 확 번진다.", 1.0f, 11,
                 Tags(PartTag.Fire),
                 Effects(SpreadBurn(2f), Points(GunStat.ProjectileSpeed, 2, 3)),
                 Effects(Points(GunStat.HeatPerShot, 2)),
                 uncommon);
 
-            // 같은 총의 다른 부품에 있는 태그 가짓수만큼 빨라진다(R-58). 멀티탭의 반대: 이것저것 섞을수록 좋다.
+            // 같은 총의 다른 부품에 있는 태그 가짓수만큼 빨라진다(R-59). 멀티탭의 반대: 이것저것 섞을수록 좋다.
             OddSocks = Part("odd_socks", "짝짝이 양말", "짝을 잃은 양말을 손잡이에 감았다. 이것저것 섞일수록 손에 착 붙는다.", 0.5f, 9,
                 Tags(PartTag.Reliability),
                 Effects(PerDistinct(GunStat.FireRate, 1)),
                 None(),
                 common);
 
-            // 탄이 1발 늘 때마다 한 발 피해가 오르고 퍼짐이 좁아진다(R-59). 탄이 하나면 아무 일도 없다. 분열 부품을 겹칠수록 커져서
+            // 탄이 1발 늘 때마다 한 발 피해가 오르고 퍼짐이 좁아진다(R-60). 탄이 하나면 아무 일도 없다. 분열 부품을 겹칠수록 커져서
             // 피해 부작용이 겹치는 분열 빌드(포크 + 샤워기 헤드 …)를 받쳐 준다.
             Funnel = Part("funnel", "깔때기", "부엌 깔때기를 총구에 꽂았다. 흩어지던 탄이 모이면서 서로 밀어 준다.", 0.8f, 12,
                 Tags(PartTag.Split),
@@ -387,14 +387,14 @@ namespace TapedLoaded.Content
                 Effects(Points(GunStat.FireRate, -1)),
                 uncommon);
 
-            // 맞은 자리 둘레 1칸에 기름을 묻힌다. 기름 묻은 로봇은 화상 피해를 두 배로 받는다(R-60). 분무기(전기)의 불 쪽 짝.
+            // 맞은 자리 둘레 1칸에 기름을 묻힌다. 기름 묻은 로봇은 화상 피해를 두 배로 받는다(R-61). 분무기(전기)의 불 쪽 짝.
             CookingOil = Part("cooking_oil", "식용유", "튀김 하고 남은 식용유. 묻은 로봇에 불이 붙으면 활활 탄다.", 0.9f, 10,
                 Tags(PartTag.Fire, PartTag.Sticky),
                 Effects(Oil(4f, 2f, 1f)),
                 Effects(Points(GunStat.ProjectileSpeed, -2)),
                 common);
 
-            // 맞힌 로봇에 표시를 한다. 표시된 로봇은 모든 총의 탄 피해를 더 받는다(R-61). 혼자서는 피해 부작용 탓에 본전이고, 다른 총을 세게 한다.
+            // 맞힌 로봇에 표시를 한다. 표시된 로봇은 모든 총의 탄 피해를 더 받는다(R-62). 혼자서는 피해 부작용 탓에 본전이고, 다른 총을 세게 한다.
             // 처음(+25~35%, 피해 −3)은 빌드에서 +10%뿐이었다. 총마다 가까운 적이 달라 표시가 헛도는 일이 많아서 +30~40%, 피해 −2로 올렸다.
             Highlighter = Part("highlighter", "형광펜", "시험공부 하던 형광펜. 칠해 둔 곳은 눈에 확 띄어서 다들 거길 노린다.", 0.4f, 11,
                 Tags(PartTag.Precision),
@@ -402,7 +402,7 @@ namespace TapedLoaded.Content
                 Effects(Points(GunStat.Damage, -2)),
                 uncommon);
 
-            // 열 여유(냉각 − 초당 열) 2마다 피해 +1(R-62). 과열 안 되는 총에서 놀던 냉각 부품(아이스팩·쿨러·완두콩)이 힘이 되고,
+            // 열 여유(냉각 − 초당 열) 2마다 피해 +1(R-63). 과열 안 되는 총에서 놀던 냉각 부품(아이스팩·쿨러·완두콩)이 힘이 되고,
             // 열을 올리는 부품과는 서로 깎는다. 열 빌드와 반대 길이다.
             DryIce = Part("dry_ice", "드라이아이스", "아이스크림 상자에 들어 있던 드라이아이스. 총열이 시릴수록 탄이 단단해진다.", 1.4f, 12,
                 Tags(PartTag.Cooling),
@@ -410,7 +410,7 @@ namespace TapedLoaded.Content
                 Effects(Points(GunStat.ProjectileSpeed, -2)),
                 uncommon);
 
-            // 탄이 로봇을 밀어내고, 밀려난 로봇이 다른 로봇이나 벽에 부딪히면 둘 다 아프다(R-63). 몰린 무리·좁은 방·센 탄과 맞는다.
+            // 탄이 로봇을 밀어내고, 밀려난 로봇이 다른 로봇이나 벽에 부딪히면 둘 다 아프다(R-64). 몰린 무리·좁은 방·센 탄과 맞는다.
             BowlingBall = Part("bowling_ball", "볼링공", "볼링장에서 굴러 나온 볼링공. 맞은 로봇이 옆 로봇을 핀처럼 쓰러뜨린다. 무겁다.", 2.2f, 15,
                 Tags(PartTag.Knockback, PartTag.Heavy),
                 Effects(Knockback(1f), Points(GunStat.KnockbackImpactRatio, 80, 100)),
@@ -569,46 +569,46 @@ namespace TapedLoaded.Content
         /// <summary>공격 방식을 화염 방사로 바꾼다(R-39).</summary>
         public PartDefinition GasTorch { get; }
 
-        /// <summary>튕기거나 뚫을 때마다 피해가 오른다(R-50).</summary>
+        /// <summary>튕기거나 뚫을 때마다 피해가 오른다(R-51).</summary>
         public PartDefinition SuperBall { get; }
 
-        /// <summary>맞은 적을 적셔 전기 연쇄를 배로 받게 한다(R-51).</summary>
+        /// <summary>맞은 적을 적셔 전기 연쇄를 배로 받게 한다(R-52).</summary>
         public PartDefinition SprayBottle { get; }
 
-        /// <summary>다른 부품 무게를 피해로 바꾼다(R-52).</summary>
+        /// <summary>다른 부품 무게를 피해로 바꾼다(R-53).</summary>
         public PartDefinition BarbellPlate { get; }
 
-        /// <summary>치명타가 터진다(R-53).</summary>
+        /// <summary>치명타가 터진다(R-54).</summary>
         public PartDefinition Matchbox { get; }
 
-        /// <summary>부순 로봇이 줄줄이 터진다(R-54).</summary>
+        /// <summary>부순 로봇이 줄줄이 터진다(R-55).</summary>
         public PartDefinition Popcorn { get; }
 
-        /// <summary>과열되는 순간 둘레에 증기가 터진다(R-55).</summary>
+        /// <summary>과열되는 순간 둘레에 증기가 터진다(R-56).</summary>
         public PartDefinition SteamValve { get; }
 
-        /// <summary>느려진 로봇에게 더 아프다(R-56).</summary>
+        /// <summary>느려진 로봇에게 더 아프다(R-57).</summary>
         public PartDefinition IcePick { get; }
 
-        /// <summary>불타는 로봇에게서 불이 번진다(R-57).</summary>
+        /// <summary>불타는 로봇에게서 불이 번진다(R-58).</summary>
         public PartDefinition Bellows { get; }
 
-        /// <summary>다른 부품의 태그 가짓수만큼 빨라진다(R-58).</summary>
+        /// <summary>다른 부품의 태그 가짓수만큼 빨라진다(R-59).</summary>
         public PartDefinition OddSocks { get; }
 
-        /// <summary>탄이 1발 늘 때마다 피해가 오른다(R-59).</summary>
+        /// <summary>탄이 1발 늘 때마다 피해가 오른다(R-60).</summary>
         public PartDefinition Funnel { get; }
 
-        /// <summary>기름을 묻혀 화상을 배로 받게 한다(R-60).</summary>
+        /// <summary>기름을 묻혀 화상을 배로 받게 한다(R-61).</summary>
         public PartDefinition CookingOil { get; }
 
-        /// <summary>표시한 로봇이 모든 총의 탄 피해를 더 받는다(R-61).</summary>
+        /// <summary>표시한 로봇이 모든 총의 탄 피해를 더 받는다(R-62).</summary>
         public PartDefinition Highlighter { get; }
 
-        /// <summary>열 여유를 피해로 바꾼다(R-62).</summary>
+        /// <summary>열 여유를 피해로 바꾼다(R-63).</summary>
         public PartDefinition DryIce { get; }
 
-        /// <summary>밀려난 로봇이 부딪히면 아프다(R-63).</summary>
+        /// <summary>밀려난 로봇이 부딪히면 아프다(R-64).</summary>
         public PartDefinition BowlingBall { get; }
 
         public IReadOnlyList<PartDefinition> All { get; }
@@ -666,24 +666,24 @@ namespace TapedLoaded.Content
 
         private static EffectRange Knockback(float distance) => Fixed(new OnHitKnockbackEffect(distance));
 
-        /// <summary>젖음(R-51). 시간·전기 배율·반경은 고정이다.</summary>
+        /// <summary>젖음(R-52). 시간·전기 배율·반경은 고정이다.</summary>
         private static EffectRange Soak(float duration, float shockMultiplier, float radius) => Fixed(new OnHitSoakEffect(duration, shockMultiplier, radius));
 
-        /// <summary>기름(R-60). 시간·화상 배율·반경은 고정이다.</summary>
+        /// <summary>기름(R-61). 시간·화상 배율·반경은 고정이다.</summary>
         private static EffectRange Oil(float duration, float burnMultiplier, float radius) => Fixed(new OnHitOilEffect(duration, burnMultiplier, radius));
 
-        /// <summary>형광 표시(R-61). 피해 비율만 범위로 둔다.</summary>
+        /// <summary>형광 표시(R-62). 피해 비율만 범위로 둔다.</summary>
         private static EffectRange Mark(float duration, float bonusMin, float bonusMax) =>
             Between(new OnHitMarkEffect(duration, bonusMin), new OnHitMarkEffect(duration, bonusMax));
 
-        /// <summary>처치 폭발(R-54). 비율만 범위로 둔다.</summary>
+        /// <summary>처치 폭발(R-55). 비율만 범위로 둔다.</summary>
         private static EffectRange KillBurst(float ratioMin, float ratioMax, float radius) =>
             Between(new OnKillBurstEffect(ratioMin, radius), new OnKillBurstEffect(ratioMax, radius));
 
-        /// <summary>불 번지기(R-57). 반경은 고정이다.</summary>
+        /// <summary>불 번지기(R-58). 반경은 고정이다.</summary>
         private static EffectRange SpreadBurn(float radius) => Fixed(new OnHitSpreadBurnEffect(radius));
 
-        /// <summary>치명타 폭발(R-53). 비율만 범위로 둔다.</summary>
+        /// <summary>치명타 폭발(R-54). 비율만 범위로 둔다.</summary>
         private static EffectRange CritBlast(float ratioMin, float ratioMax, float radius) =>
             Between(new OnCritExplosionEffect(ratioMin, radius), new OnCritExplosionEffect(ratioMax, radius));
 
@@ -715,10 +715,10 @@ namespace TapedLoaded.Content
         private static EffectRange IfOthersAtMost(int maxOthers, GunStat stat, int min, int max) =>
             Between(new LeanBuildEffect(maxOthers, PointsOf(stat, min)), new LeanBuildEffect(maxOthers, PointsOf(stat, max)));
 
-        /// <summary>같은 총의 다른 부품에 있는 태그 한 가지마다 보이는 칸 수만큼(R-58, R-42). 고정값이다.</summary>
+        /// <summary>같은 총의 다른 부품에 있는 태그 한 가지마다 보이는 칸 수만큼(R-59, R-42). 고정값이다.</summary>
         private static EffectRange PerDistinct(GunStat stat, int points) => Fixed(new PerDistinctTagEffect(PointsOf(stat, points)));
 
-        /// <summary>같은 총의 다른 부품 무게 1마다 보이는 칸 수만큼(R-52, R-42).</summary>
+        /// <summary>같은 총의 다른 부품 무게 1마다 보이는 칸 수만큼(R-53, R-42).</summary>
         private static EffectRange PerWeight(GunStat stat, int min, int max) =>
             Between(new PerWeightStatEffect(PointsOf(stat, min)), new PerWeightStatEffect(PointsOf(stat, max)));
 

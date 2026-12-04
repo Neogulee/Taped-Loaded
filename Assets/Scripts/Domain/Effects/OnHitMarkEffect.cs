@@ -3,7 +3,7 @@ using TapedLoaded.Domain.Common;
 namespace TapedLoaded.Domain.Effects
 {
     /// <summary>
-    /// 맞힌 적에게 형광 표시를 한다(R-61). 표시된 적은 모든 총의 탄 피해를 더 받는다(적중 효과도 그 피해를 기준으로 한다).
+    /// 맞힌 적에게 형광 표시를 한다(R-62). 표시된 적은 모든 총의 탄 피해를 더 받는다(적중 효과도 그 피해를 기준으로 한다).
     /// 한 총이 빠르게 표시하고 다른 두 총이 세게 때리는 식으로 총을 나눠 쓰게 한다.
     /// </summary>
     public sealed class OnHitMarkEffect : IRollableEffect

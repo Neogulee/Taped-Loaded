@@ -320,8 +320,8 @@ namespace TapedLoaded.Domain.Combat
         }
 
         /// <summary>
-        /// R-55: 과열되는 순간 플레이어 둘레에 증기가 터진다. 반경 안(몸이 걸치면)의 적이 피해를 받는다.
-        /// 이 피해는 적중 효과를 일으키지 않고(R-08), 이 총이 준 피해로 친다(처치 효과 R-54).
+        /// R-56: 과열되는 순간 플레이어 둘레에 증기가 터진다. 반경 안(몸이 걸치면)의 적이 피해를 받는다.
+        /// 이 피해는 적중 효과를 일으키지 않고(R-08), 이 총이 준 피해로 친다(처치 효과 R-55).
         /// </summary>
         private void SteamBlast(int gunIndex, float damage)
         {
@@ -390,7 +390,7 @@ namespace TapedLoaded.Domain.Combat
                 // R-23: 치명타는 쏠 때 정한다. 확률이 0이면 난수를 쓰지 않는다(기존 판의 결정성 유지).
                 if (stats.CritChance > 0f && _random.NextFloat() < stats.CritChance) projectile.MakeCritical(stats.CritMultiplier);
 
-                // R-50: 튕길 때마다 더할 피해는 치명·강화까지 곱한 이 발의 피해를 기준으로 한다.
+                // R-51: 튕길 때마다 더할 피해는 치명·강화까지 곱한 이 발의 피해를 기준으로 한다.
                 if (stats.RicochetDamageBonus > 0f) projectile.ArmRicochet(stats.RicochetDamageBonus);
 
                 _projectiles.Add(projectile);
@@ -512,11 +512,11 @@ namespace TapedLoaded.Domain.Combat
         {
             float damage = projectile.Damage;
 
-            // R-56: 느려진 적은 더 아프다. 둔화는 어느 총이 걸었든 상관없다. 적중 효과도 이 피해를 기준으로 한다.
+            // R-57: 느려진 적은 더 아프다. 둔화는 어느 총이 걸었든 상관없다. 적중 효과도 이 피해를 기준으로 한다.
             float slowedBonus = _guns[projectile.GunIndex].Build.Stats.SlowedDamageBonus;
             if (slowedBonus > 0f && enemy.SlowTimer > 0f) damage *= 1f + slowedBonus;
 
-            // R-61: 형광 표시된 적은 어느 총의 탄이든 더 아프다.
+            // R-62: 형광 표시된 적은 어느 총의 탄이든 더 아프다.
             if (enemy.IsMarked) damage *= 1f + enemy.MarkDamageBonus;
 
             Vec2 hitPosition = enemy.Position;
@@ -612,7 +612,7 @@ namespace TapedLoaded.Domain.Combat
         }
 
         /// <summary>
-        /// R-54: 부순 총(마지막으로 피해를 준 총)에 처치 효과가 있으면 미뤄 둔다. 처치 효과가 또 적을 부술 수 있어서
+        /// R-55: 부순 총(마지막으로 피해를 준 총)에 처치 효과가 있으면 미뤄 둔다. 처치 효과가 또 적을 부술 수 있어서
         /// 검색 버퍼를 쓰는 중에 다시 들어가지 않게 <see cref="ResolveKills"/>에서 차례로 처리한다.
         /// </summary>
         private void QueueKillTriggers(Enemy enemy)
@@ -815,7 +815,7 @@ namespace TapedLoaded.Domain.Combat
             if (enemy.BurnGunIndex >= 0) enemy.LastHitGun = enemy.BurnGunIndex;
             float damage = enemy.BurnDamagePerSecond * MathUtil.Min(deltaTime, enemy.BurnTimer);
 
-            // R-60: 기름 묻은 적은 더 세게 탄다.
+            // R-61: 기름 묻은 적은 더 세게 탄다.
             if (enemy.IsOiled) damage *= MathUtil.Max(1f, enemy.OilBurnMultiplier);
             enemy.BurnTimer -= deltaTime;
             if (enemy.BurnTimer <= 0f)
@@ -829,9 +829,9 @@ namespace TapedLoaded.Domain.Combat
         }
 
         /// <summary>
-        /// R-63: 부딪힘 피해를 실은 채 밀리는 적이 벽에 막혔거나(hitWall) 다른 적과 몸이 겹치면 피해를 준다.
+        /// R-64: 부딪힘 피해를 실은 채 밀리는 적이 벽에 막혔거나(hitWall) 다른 적과 몸이 겹치면 피해를 준다.
         /// 다른 적이면 둘 다, 벽이면 그 적만 받는다. 한 번 부딪히면 지우고, 밀림이 다 풀리면 부딪히지 않은 채 지운다.
-        /// 피해는 밀어낸 총이 준 것이다(R-54).
+        /// 피해는 밀어낸 총이 준 것이다(R-55).
         /// </summary>
         private void ResolveImpact(Enemy enemy, bool hitWall)
         {
@@ -1137,7 +1137,7 @@ namespace TapedLoaded.Domain.Combat
             if (total.SqrMagnitude > max * max) total = total.Normalized * max;
             enemy.KnockbackRemaining = total;
 
-            // R-63: 민 총에 부딪힘 피해가 있으면 실어 보낸다. 더 센 쪽이 남는다.
+            // R-64: 민 총에 부딪힘 피해가 있으면 실어 보낸다. 더 센 쪽이 남는다.
             if (gunIndex >= 0 && gunIndex < _guns.Length)
             {
                 GunStats stats = _guns[gunIndex].Build.Stats;

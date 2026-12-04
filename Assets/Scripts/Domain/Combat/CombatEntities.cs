@@ -101,21 +101,21 @@ namespace TapedLoaded.Domain.Combat
 
         public bool IsBurning => BurnTimer > 0f;
 
-        /// <summary>젖어 있는 남은 시간(R-51). 젖은 동안 전기 연쇄 피해를 <see cref="WetShockMultiplier"/>배로 받는다.</summary>
+        /// <summary>젖어 있는 남은 시간(R-52). 젖은 동안 전기 연쇄 피해를 <see cref="WetShockMultiplier"/>배로 받는다.</summary>
         public float WetTimer { get; internal set; }
 
         public float WetShockMultiplier { get; internal set; }
 
         public bool IsWet => WetTimer > 0f;
 
-        /// <summary>기름 묻은 남은 시간(R-60). 기름이 묻은 동안 화상 피해를 <see cref="OilBurnMultiplier"/>배로 받는다.</summary>
+        /// <summary>기름 묻은 남은 시간(R-61). 기름이 묻은 동안 화상 피해를 <see cref="OilBurnMultiplier"/>배로 받는다.</summary>
         public float OilTimer { get; internal set; }
 
         public float OilBurnMultiplier { get; internal set; }
 
         public bool IsOiled => OilTimer > 0f;
 
-        /// <summary>형광 표시 남은 시간(R-61). 표시된 동안 모든 총의 탄 피해를 <see cref="MarkDamageBonus"/>만큼 더 받는다.</summary>
+        /// <summary>형광 표시 남은 시간(R-62). 표시된 동안 모든 총의 탄 피해를 <see cref="MarkDamageBonus"/>만큼 더 받는다.</summary>
         public float MarkTimer { get; internal set; }
 
         public float MarkDamageBonus { get; internal set; }
@@ -123,17 +123,17 @@ namespace TapedLoaded.Domain.Combat
         public bool IsMarked => MarkTimer > 0f;
 
         /// <summary>
-        /// 마지막으로 이 적에게 피해를 준 총(R-54). 탄·폭발·연쇄·화상 모두 센다. 부서지면 이 총의 처치 효과가 일어난다. 없으면 -1.
+        /// 마지막으로 이 적에게 피해를 준 총(R-55). 탄·폭발·연쇄·화상 모두 센다. 부서지면 이 총의 처치 효과가 일어난다. 없으면 -1.
         /// </summary>
         public int LastHitGun { get; internal set; }
 
-        /// <summary>지금 붙은 화상을 붙인 총(R-54). 화상으로 부서지면 이 총이 부순 것이다.</summary>
+        /// <summary>지금 붙은 화상을 붙인 총(R-55). 화상으로 부서지면 이 총이 부순 것이다.</summary>
         internal int BurnGunIndex;
 
-        /// <summary>밀리는 동안 부딪히면 줄 피해(R-63). 0이면 없다. 한 번 부딪히면 지운다.</summary>
+        /// <summary>밀리는 동안 부딪히면 줄 피해(R-64). 0이면 없다. 한 번 부딪히면 지운다.</summary>
         public float ImpactDamage { get; internal set; }
 
-        /// <summary>부딪힘 피해를 실어 민 총(R-63).</summary>
+        /// <summary>부딪힘 피해를 실어 민 총(R-64).</summary>
         internal int ImpactGun;
 
         /// <summary>아직 움직이지 않은 밀림 거리(R-22).</summary>
@@ -257,10 +257,10 @@ namespace TapedLoaded.Domain.Combat
         /// <summary>과열 뒤 탄이나 큰 탄(R-31). 피해와 크기에 이미 배율이 곱해져 있다.</summary>
         public bool IsEmpowered { get; private set; }
 
-        /// <summary>튕기거나 뚫을 때마다 피해에 더해지는 양(R-50). 쏠 때 피해 × 비율로 정해 두고, 튕길 때마다 한 번씩 더한다.</summary>
+        /// <summary>튕기거나 뚫을 때마다 피해에 더해지는 양(R-51). 쏠 때 피해 × 비율로 정해 두고, 튕길 때마다 한 번씩 더한다.</summary>
         public float RicochetGain { get; private set; }
 
-        /// <summary>지금까지 튕기거나 뚫은 횟수(R-50). 화면이 탄을 키워 그릴 때 쓴다.</summary>
+        /// <summary>지금까지 튕기거나 뚫은 횟수(R-51). 화면이 탄을 키워 그릴 때 쓴다.</summary>
         public int Ricochets { get; private set; }
 
         internal void Reset(Vec2 position, Vec2 direction, GunStats stats, int gunIndex)
@@ -284,13 +284,13 @@ namespace TapedLoaded.Domain.Combat
             ForgetHits();
         }
 
-        /// <summary>R-50: 쏠 때(치명·강화를 곱한 뒤) 부른다. 지금 피해의 비율을 튕길 때마다 더할 양으로 정한다.</summary>
+        /// <summary>R-51: 쏠 때(치명·강화를 곱한 뒤) 부른다. 지금 피해의 비율을 튕길 때마다 더할 양으로 정한다.</summary>
         internal void ArmRicochet(float bonusRatio)
         {
             RicochetGain = bonusRatio > 0f ? Damage * bonusRatio : 0f;
         }
 
-        /// <summary>R-50: 적에게 튕기거나, 적을 뚫거나, 벽에 튕겼다. 다음 적중부터 피해가 오른다.</summary>
+        /// <summary>R-51: 적에게 튕기거나, 적을 뚫거나, 벽에 튕겼다. 다음 적중부터 피해가 오른다.</summary>
         internal void Ricochet()
         {
             Ricochets++;

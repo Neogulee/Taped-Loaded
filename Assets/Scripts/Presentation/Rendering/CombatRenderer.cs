@@ -93,7 +93,7 @@ namespace TapedLoaded.Presentation.Rendering
         private const float BurnGlowMaxAlpha = 0.6f;
         private const float EmbersPerSecondPerUnit = 7f;
 
-        /// <summary>젖은 적(R-51)에서 떨어지는 물방울 수(초당, 몸 크기 1당).</summary>
+        /// <summary>젖은 적(R-52)에서 떨어지는 물방울 수(초당, 몸 크기 1당).</summary>
         private const float DripsPerSecondPerUnit = 5f;
 
         private static readonly Color WetTint = new Color(0.45f, 0.85f, 0.95f);
@@ -358,22 +358,22 @@ namespace TapedLoaded.Presentation.Rendering
                         AddLine(e.Position, e.Position2, ChainColor, 0.12f);
                         break;
                     case CombatEventType.SteamBlast:
-                        // R-55: 과열 순간 주인공 둘레로 하얀 김이 확 퍼진다.
+                        // R-56: 과열 순간 주인공 둘레로 하얀 김이 확 퍼진다.
                         AddRing(e.Position, e.Value * 2f, SteamColor, 0.35f);
                         SpawnSparks(e.Position, SteamColor, 16, 5f * Mathf.Max(0.5f, e.Value), 0.4f, 2);
                         Shake(BigExplosionShake);
                         break;
                     case CombatEventType.KnockbackImpact:
-                        // R-63: 볼링 핀처럼 부딪힌 자리에서 흰 파편이 튄다.
+                        // R-64: 볼링 핀처럼 부딪힌 자리에서 흰 파편이 튄다.
                         AddRing(e.Position, 0.8f, KillColor, 0.12f);
                         SpawnSparks(e.Position, Color.white, 6, 5f, 0.2f, 2);
                         break;
                     case CombatEventType.BurnSpread:
-                        // R-57: 불이 번진다. 번진 반경만큼 옅은 주황 고리.
+                        // R-58: 불이 번진다. 번진 반경만큼 옅은 주황 고리.
                         AddRing(e.Position, e.Value * 2f, BurnSpreadColor, 0.2f);
                         break;
                     case CombatEventType.WetShock:
-                        // R-51: 젖은 적이 배로 감전됐다. 물보라와 불꽃이 같이 튄다.
+                        // R-52: 젖은 적이 배로 감전됐다. 물보라와 불꽃이 같이 튄다.
                         AddRing(e.Position, 0.7f, ChainColor, 0.12f);
                         SpawnSparks(e.Position, DripColor, 5, 4f, 0.2f, 1);
                         break;
@@ -612,7 +612,7 @@ namespace TapedLoaded.Presentation.Rendering
                 if (enemy.IsWet) color = Color.Lerp(color, WetTint, 0.3f);
                 if (enemy.IsOiled) color = Color.Lerp(color, OilTint, 0.35f);
 
-                // R-61: 형광 표시는 형광 연두로 천천히 깜빡여서 "여기를 노려라"가 보인다.
+                // R-62: 형광 표시는 형광 연두로 천천히 깜빡여서 "여기를 노려라"가 보인다.
                 if (enemy.IsMarked) color = Color.Lerp(color, MarkTint, 0.25f + 0.2f * Mathf.PingPong(Time.time * 3f, 1f));
                 if (enemy.IsBurning && art == null) color = Color.Lerp(color, BurnTint, 0.35f + 0.25f * Mathf.PingPong(Time.time * 6f, 1f));
 
@@ -724,7 +724,7 @@ namespace TapedLoaded.Presentation.Rendering
             }
         }
 
-        /// <summary>R-51: 젖은 적은 몸 아래쪽에서 물방울이 똑똑 떨어진다.</summary>
+        /// <summary>R-52: 젖은 적은 몸 아래쪽에서 물방울이 똑똑 떨어진다.</summary>
         private void DrawDrips(Vector2 center, float size, float deltaTime)
         {
             if (Random.value >= deltaTime * DripsPerSecondPerUnit * Mathf.Max(0.5f, size)) return;

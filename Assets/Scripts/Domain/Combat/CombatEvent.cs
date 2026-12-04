@@ -43,16 +43,16 @@ namespace TapedLoaded.Domain.Combat
         /// <summary>총이 한 번 쐈다. 여러 발이 한꺼번에 나가도 한 번이다. 값은 그 한 번의 피해 합(한 발 × 발 수 × 강화 배율). 효과음용.</summary>
         GunFired,
 
-        /// <summary>젖은 적이 전기 연쇄를 배로 받았다(R-51). 값은 들어간 피해. 화면이 물보라 섞인 불꽃을 그린다.</summary>
+        /// <summary>젖은 적이 전기 연쇄를 배로 받았다(R-52). 값은 들어간 피해. 화면이 물보라 섞인 불꽃을 그린다.</summary>
         WetShock,
 
-        /// <summary>과열되는 순간 플레이어 둘레에 증기가 터졌다(R-55). 값은 반경.</summary>
+        /// <summary>과열되는 순간 플레이어 둘레에 증기가 터졌다(R-56). 값은 반경.</summary>
         SteamBlast,
 
-        /// <summary>불타는 적에게서 둘레로 불이 번졌다(R-57). 값은 반경. 위치는 번진 적.</summary>
+        /// <summary>불타는 적에게서 둘레로 불이 번졌다(R-58). 값은 반경. 위치는 번진 적.</summary>
         BurnSpread,
 
-        /// <summary>밀려난 적이 다른 적이나 벽에 부딪혔다(R-63). 값은 한 마리가 받은 피해. 위치는 부딪힌 곳.</summary>
+        /// <summary>밀려난 적이 다른 적이나 벽에 부딪혔다(R-64). 값은 한 마리가 받은 피해. 위치는 부딪힌 곳.</summary>
         KnockbackImpact,
     }
 

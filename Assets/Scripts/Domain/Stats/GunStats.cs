@@ -58,28 +58,28 @@ namespace TapedLoaded.Domain.Stats
 
         public float OverheatRecover => this[GunStat.OverheatRecover];
 
-        /// <summary>튕기거나 뚫을 때마다 더해지는 피해 비율(R-50).</summary>
+        /// <summary>튕기거나 뚫을 때마다 더해지는 피해 비율(R-51).</summary>
         public float RicochetDamageBonus => this[GunStat.RicochetDamageBonus];
 
-        /// <summary>느려진 적에게 더해지는 피해 비율(R-56).</summary>
+        /// <summary>느려진 적에게 더해지는 피해 비율(R-57).</summary>
         public float SlowedDamageBonus => this[GunStat.SlowedDamageBonus];
 
-        /// <summary>과열되는 순간 둘레에 터지는 증기 폭발 피해, 열 용량에 대한 비율(R-55).</summary>
+        /// <summary>과열되는 순간 둘레에 터지는 증기 폭발 피해, 열 용량에 대한 비율(R-56).</summary>
         public float OverheatBlastRatio => this[GunStat.OverheatBlastRatio];
 
-        /// <summary>탄이 1발 늘 때마다 더해지는 피해(R-59). 피해(<see cref="Damage"/>)에는 이미 들어 있다.</summary>
+        /// <summary>탄이 1발 늘 때마다 더해지는 피해(R-60). 피해(<see cref="Damage"/>)에는 이미 들어 있다.</summary>
         public float PelletDamageBonus => this[GunStat.PelletDamageBonus];
 
-        /// <summary>열 여유 한 칸마다 더해지는 피해(R-62). 피해(<see cref="Damage"/>)에는 이미 들어 있다.</summary>
+        /// <summary>열 여유 한 칸마다 더해지는 피해(R-63). 피해(<see cref="Damage"/>)에는 이미 들어 있다.</summary>
         public float HeadroomDamageBonus => this[GunStat.HeadroomDamageBonus];
 
-        /// <summary>밀려난 적이 부딪힐 때의 피해 비율(R-63).</summary>
+        /// <summary>밀려난 적이 부딪힐 때의 피해 비율(R-64).</summary>
         public float KnockbackImpactRatio => this[GunStat.KnockbackImpactRatio];
 
-        /// <summary>열 여유: 냉각 − 초당 열(공속은 무게 페널티 뒤). 0 아래면 언젠가 과열된다(R-05, R-62).</summary>
+        /// <summary>열 여유: 냉각 − 초당 열(공속은 무게 페널티 뒤). 0 아래면 언젠가 과열된다(R-05, R-63).</summary>
         public float HeatHeadroom => CoolingRate - HeatPerShot * FireRate;
 
-        /// <summary>증기 폭발 피해(R-55) = 열 용량 × 비율.</summary>
+        /// <summary>증기 폭발 피해(R-56) = 열 용량 × 비율.</summary>
         public float OverheatBlastDamage => HeatCapacity * OverheatBlastRatio;
 
         /// <summary>치명타를 평균 낸 피해 배율. 1 + 확률 × (배율 − 1).</summary>

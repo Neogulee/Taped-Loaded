@@ -4,7 +4,7 @@ using TapedLoaded.Domain.Common;
 namespace TapedLoaded.Domain.Effects
 {
     /// <summary>
-    /// 적중한 자리 둘레에 기름을 묻힌다(R-60). 기름 묻은 적은 화상 피해를 배로 받는다. 분무기(젖음 → 전기, R-51)의 불 쪽 짝이다.
+    /// 적중한 자리 둘레에 기름을 묻힌다(R-61). 기름 묻은 적은 화상 피해를 배로 받는다. 분무기(젖음 → 전기, R-52)의 불 쪽 짝이다.
     /// 어느 총이 묻혔든, 어느 총이 불을 붙였든 상관없다. 이 효과만으로는 불을 붙이지 않는다.
     /// </summary>
     public sealed class OnHitOilEffect : IRollableEffect

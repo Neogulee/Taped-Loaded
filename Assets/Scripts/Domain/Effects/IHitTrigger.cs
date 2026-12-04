@@ -35,20 +35,20 @@ namespace TapedLoaded.Domain.Effects
         /// <summary>적중 효과로 주는 피해. 이 피해는 다른 적중 효과를 다시 일으키지 않는다(R-08).</summary>
         void DealTriggerDamage(ICombatTarget target, float amount, int gunIndex);
 
-        /// <summary>전기 연쇄 피해(R-51). 젖은 대상은 배로 받는다. 이 피해도 다른 적중 효과를 일으키지 않는다(R-08).</summary>
+        /// <summary>전기 연쇄 피해(R-52). 젖은 대상은 배로 받는다. 이 피해도 다른 적중 효과를 일으키지 않는다(R-08).</summary>
         void DealShockDamage(ICombatTarget target, float amount, int gunIndex);
 
-        /// <summary>적신다(R-51). 이미 젖었으면 더 긴 남은 시간과 더 큰 배율을 남긴다.</summary>
+        /// <summary>적신다(R-52). 이미 젖었으면 더 긴 남은 시간과 더 큰 배율을 남긴다.</summary>
         void ApplyWet(ICombatTarget target, float duration, float shockMultiplier);
 
-        /// <summary>기름을 묻힌다(R-60). 이미 묻었으면 더 긴 남은 시간과 더 큰 배율을 남긴다.</summary>
+        /// <summary>기름을 묻힌다(R-61). 이미 묻었으면 더 긴 남은 시간과 더 큰 배율을 남긴다.</summary>
         void ApplyOil(ICombatTarget target, float duration, float burnMultiplier);
 
-        /// <summary>형광 표시를 한다(R-61). 이미 표시됐으면 더 긴 남은 시간과 더 큰 피해 비율을 남긴다.</summary>
+        /// <summary>형광 표시를 한다(R-62). 이미 표시됐으면 더 긴 남은 시간과 더 큰 피해 비율을 남긴다.</summary>
         void ApplyMark(ICombatTarget target, float duration, float damageBonus);
 
         /// <summary>
-        /// 불 번지기(R-57). source가 타고 있으면 반경 안(몸이 걸치면)의 다른 대상에게 같은 초당 피해·남은 시간의 화상을 붙인다(R-21 규칙대로 센 쪽이 남는다).
+        /// 불 번지기(R-58). source가 타고 있으면 반경 안(몸이 걸치면)의 다른 대상에게 같은 초당 피해·남은 시간의 화상을 붙인다(R-21 규칙대로 센 쪽이 남는다).
         /// 타고 있지 않으면 아무 일도 없다. 번진 수를 돌려준다.
         /// </summary>
         int SpreadBurn(ICombatTarget source, float radius, int gunIndex);
@@ -69,7 +69,7 @@ namespace TapedLoaded.Domain.Effects
     }
 
     /// <summary>
-    /// 이 총으로 적을 부쉈을 때 일어나는 일(R-54). 빌드에는 적중 효과(<see cref="IHitTrigger"/>)로 함께 들어가고,
+    /// 이 총으로 적을 부쉈을 때 일어나는 일(R-55). 빌드에는 적중 효과(<see cref="IHitTrigger"/>)로 함께 들어가고,
     /// 전투 세계가 적을 부순 총(마지막으로 피해를 준 총)의 효과 가운데 이것을 골라 부른다.
     /// </summary>
     public interface IKillTrigger
@@ -77,7 +77,7 @@ namespace TapedLoaded.Domain.Effects
         void OnKill(KillInfo kill, IHitContext context);
     }
 
-    /// <summary>적 하나가 부서진 사건(R-54). 부순 총은 마지막으로 그 적에게 피해를 준 총이다(탄·폭발·연쇄·화상 모두).</summary>
+    /// <summary>적 하나가 부서진 사건(R-55). 부순 총은 마지막으로 그 적에게 피해를 준 총이다(탄·폭발·연쇄·화상 모두).</summary>
     public readonly struct KillInfo
     {
         public readonly ICombatTarget Target;
