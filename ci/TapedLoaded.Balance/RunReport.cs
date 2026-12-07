@@ -47,6 +47,8 @@ namespace TapedLoaded.Balance
             AppendPairedTable(sb, strategies, records);
             AppendDeathTable(sb, strategies, records);
             AppendBuildTable(sb, strategies, records);
+            AppendTopBuilds(sb, strategies, records);
+            AppendFavorites(sb, strategies, records);
             AppendBossTable(sb, strategies, records);
             AppendPartTable(sb, strategies, records);
 
@@ -151,6 +153,70 @@ namespace TapedLoaded.Balance
             sb.Append("\n가장 센 총 몫이 33%면 세 총이 똑같고, 100%면 한 총만 쏜다.\n");
         }
 
+        /// <summary>예상 DPS(R-28)가 가장 큰 판들의 가장 센 총. 미리보기 숫자가 어디서 부푸는지 본다.</summary>
+        private static void AppendTopBuilds(StringBuilder sb, IRunStrategy[] strategies, RunRecord[][] records)
+        {
+            var parts = PartNames();
+            sb.Append("\n### 예상 DPS가 가장 큰 총 (모든 전략, 상위 6판)\n\n| 전략 | 결과 | 예상 DPS | 실제로 깎은 몫 | 적재율 | 부품 |\n|---|---|---|---|---|---|\n");
+            var all = new List<(string strategy, RunRecord record, int gun)>();
+            for (int s = 0; s < strategies.Length; s++)
+            {
+                foreach (RunRecord r in records[s])
+                {
+                    int top = Array.IndexOf(r.GunDps, r.GunDps.Max());
+                    all.Add((strategies[s].Name, r, top));
+                }
+            }
+
+            foreach (var row in all.OrderByDescending(x => x.record.GunDps[x.gun]).Take(6))
+            {
+                RunRecord r = row.record;
+                float dealt = r.GunDamageDealt.Sum() > 0f ? r.GunDamageDealt[row.gun] / r.GunDamageDealt.Sum() : 0f;
+                string result = r.Victory ? "이김" : $"{r.DeathStage + 1}에서 짐";
+                sb.Append($"| {row.strategy} | {result} | {r.GunDps[row.gun]:0} | {dealt:P0} | {r.GunLoad[row.gun]:0.00} | {Summarize(r.GunParts[row.gun], parts)} |\n");
+            }
+
+            sb.Append("\n중앙값(전략별 예상 DPS 합): ");
+            sb.Append(string.Join(" · ", strategies.Select((x, i) => $"{x.Name} {Median(records[i].Select(r => r.GunDps.Sum())):0}")));
+            sb.Append(".\n");
+        }
+
+        /// <summary>전략마다 보상·고물상에서 가장 자주 붙인 부품(판마다 평균 몇 개).</summary>
+        private static void AppendFavorites(StringBuilder sb, IRunStrategy[] strategies, RunRecord[][] records)
+        {
+            var parts = PartNames();
+            sb.Append("\n### 자주 붙인 부품 (판마다 평균 개수, 상위 8)\n\n| 전략 | 부품 |\n|---|---|\n");
+            for (int s = 0; s < strategies.Length; s++)
+            {
+                var counts = new Dictionary<string, int>();
+                foreach (RunRecord r in records[s])
+                {
+                    foreach (var pair in r.Taken) counts[pair.Key] = (counts.TryGetValue(pair.Key, out int n) ? n : 0) + pair.Value;
+                }
+
+                if (counts.Count == 0) continue;
+                int runs = records[s].Length;
+                sb.Append($"| {strategies[s].Name} | ");
+                sb.Append(string.Join(", ", counts.OrderByDescending(p => p.Value).Take(8).Select(p => $"{Name(parts, p.Key)} {p.Value / (float)runs:0.0}")));
+                sb.Append(" |\n");
+            }
+        }
+
+        private static Dictionary<string, string> PartNames() =>
+            new BuiltInParts(new BuiltInRarities()).All.ToDictionary(p => p.Id, p => p.DisplayName);
+
+        private static string Name(Dictionary<string, string> names, string id) => names.TryGetValue(id, out string name) ? name : id;
+
+        private static string Summarize(List<string> ids, Dictionary<string, string> names) =>
+            string.Join(", ", ids.GroupBy(id => id).OrderByDescending(g => g.Count()).Select(g => g.Count() > 1 ? $"{Name(names, g.Key)} ×{g.Count()}" : Name(names, g.Key)));
+
+        private static float Median(IEnumerable<float> values)
+        {
+            List<float> list = values.OrderBy(v => v).ToList();
+            if (list.Count == 0) return 0f;
+            return list.Count % 2 == 1 ? list[list.Count / 2] : (list[list.Count / 2 - 1] + list[list.Count / 2]) / 2f;
+        }
+
         private static void AppendBossTable(StringBuilder sb, IRunStrategy[] strategies, RunRecord[][] records)
         {
             var bosses = records.SelectMany(rs => rs).Where(r => r.BossName != null).Select(r => r.BossName).Distinct().OrderBy(n => n).ToList();
@@ -207,8 +273,8 @@ namespace TapedLoaded.Balance
             foreach (var row in rows.OrderByDescending(r => r.diff))
             {
                 string pick = float.IsNaN(row.pick) ? "·" : $"{row.pick:P0} ({row.offered})";
-                string mark = row.with > 1 && Math.Abs(row.diff) > 2f * row.error ? " **" : string.Empty;
-                sb.Append($"| {row.part.DisplayName} | {row.part.Rarity.DisplayName} | {row.with} | {mark.Trim()}{row.diff:+0.00;-0.00} ±{row.error:0.00}{mark.Trim()} | {pick} |\n");
+                string mark = row.with > 1 && Math.Abs(row.diff) > 2f * row.error ? "**" : string.Empty;
+                sb.Append($"| {row.part.DisplayName} | {row.part.Rarity.DisplayName} | {row.with} | {mark}{row.diff:+0.00;-0.00} ±{row.error:0.00}{mark} | {pick} |\n");
             }
 
             sb.Append("\n굵은 글씨는 0과 2 표준오차 넘게 떨어진 것. 무작위 봇은 후보를 고르게 집으므로, 붙은 판이 적은 부품은 희귀해서다.\n");

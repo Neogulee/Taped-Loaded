@@ -35,6 +35,7 @@ namespace TapedLoaded.Balance
             new GreedyStrategy("탐욕+몸", "탐욕과 같되 몸 능력치(체력·방어력·재생·흡혈·처치 회복)도 어림값으로 쳐 준다", ScoreMode.DpsAndBody, GunChoice.Any),
             new GreedyStrategy("고르게", "부품이 가장 적은 총에 붙인다. 그 총에서 탐욕+몸 점수가 가장 오르는 부품을 고른다", ScoreMode.DpsAndBody, GunChoice.Fewest),
             new GreedyStrategy("몰빵", "모든 부품을 첫 총에 붙인다. 그 총에서 탐욕+몸 점수가 가장 오르는 부품을 고르고, 건너뛰지 않는다", ScoreMode.DpsAndBody, GunChoice.First),
+            new TrialStrategy(),
         };
     }
 
