@@ -44,7 +44,7 @@ namespace TapedLoaded.Domain.Guns
 
         public float WeightCapacity { get; }
 
-        /// <summary>무게 때문에 연사에 곱해진 배율. 1이면 페널티 없음.</summary>
+        /// <summary>무게 때문에 피해와 공속에 곱해진 배율(R-04). 1이면 페널티 없음.</summary>
         public float OverloadMultiplier { get; }
 
         public float LoadRatio => WeightCapacity > 0f ? TotalWeight / WeightCapacity : 0f;

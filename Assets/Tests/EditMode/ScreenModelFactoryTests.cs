@@ -35,16 +35,9 @@ namespace TapedLoaded.Tests
             Assert.AreEqual(2, model.BagPreviews.Length, "가방과 같은 순서, 같은 수");
             for (int b = 0; b < model.BagPreviews.Length; b++)
             {
-                Assert.AreEqual(4, model.BagPreviews[b].Length, "총 3자루 + 방어구(R-66)");
+                Assert.AreEqual(3, model.BagPreviews[b].Length);
                 for (int g = 0; g < 3; g++) Assert.AreEqual(g, model.BagPreviews[b][g].GunIndex);
-                Assert.AreEqual(RunSession.ArmorSlot, model.BagPreviews[b][3].GunIndex);
             }
-
-            // R-66: 방어구 칸은 피해를 방어력으로, 공속을 재생으로 보여 준다.
-            Assert.AreEqual("방어력", model.BagPreviews[0][3].BasicChanges[0].Label);
-            Assert.AreEqual(1, model.BagPreviews[0][3].BasicChanges[0].Trend);
-            Assert.AreEqual("재생", model.BagPreviews[1][3].BasicChanges[0].Label);
-            Assert.AreEqual(0, model.BagPreviews[0][3].SpecialChanges.Length, "방어구에는 특수 능력이 없다");
 
             for (int g = 0; g < 3; g++)
             {
@@ -72,14 +65,14 @@ namespace TapedLoaded.Tests
 
             ShopViewModel before = _models.CreateShop(run, shop, null);
             Assert.Greater(before.Items.Length, 0);
-            foreach (ShopItemViewModel item in before.Items) Assert.AreEqual(4, item.Previews.Length);
+            foreach (ShopItemViewModel item in before.Items) Assert.AreEqual(3, item.Previews.Length);
 
             Assert.AreEqual(RunActionResult.Success, run.TryBuyPart(shop, 0));
             ShopViewModel after = _models.CreateShop(run, shop, null);
 
             Assert.IsTrue(after.Items[0].Sold);
             Assert.AreEqual(0, after.Items[0].Previews.Length, "팔린 부품은 미리보기가 없다");
-            for (int i = 1; i < after.Items.Length; i++) Assert.AreEqual(4, after.Items[i].Previews.Length);
+            for (int i = 1; i < after.Items.Length; i++) Assert.AreEqual(3, after.Items[i].Previews.Length);
         }
 
         [Test]
