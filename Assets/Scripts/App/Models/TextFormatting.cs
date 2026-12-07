@@ -107,6 +107,12 @@ namespace TapedLoaded.App.Models
                 case GunStat.PelletDamageBonus: return "탄 늘 때 피해";
                 case GunStat.HeadroomDamageBonus: return "열 여유 피해";
                 case GunStat.KnockbackImpactRatio: return "부딪힘 피해";
+                case GunStat.BodyHealth: return "체력";
+                case GunStat.BodyDefense: return "방어력";
+                case GunStat.BodyRegen: return "재생";
+                case GunStat.LifeSteal: return "적중 회복";
+                case GunStat.KillHeal: return "부수면 회복";
+                case GunStat.RetaliateRatio: return "반격";
                 default: return stat.ToString();
             }
         }
@@ -417,6 +423,12 @@ namespace TapedLoaded.App.Models
                         return $"열 여유 {TextUtil.Num(Rules.HeadroomStep, "0")}마다 피해 +{TextUtil.Num(modifier.Value, "0")}";
                     case GunStat.KnockbackImpactRatio:
                         return "밀려난 로봇이 로봇·벽에 부딪히면 둘 다 탄 피해의 " + TextUtil.Num(modifier.Value * 100f, "0") + "%";
+                    case GunStat.LifeSteal:
+                        return "탄이 맞힌 피해의 " + TextUtil.Num(modifier.Value * 100f, "0") + "%만큼 체력 회복";
+                    case GunStat.KillHeal:
+                        return "로봇을 부술 때마다 체력 +" + TextUtil.Num(modifier.Value, "0");
+                    case GunStat.RetaliateRatio:
+                        return $"맞으면 둘레 {TextUtil.Num(Rules.RetaliateRadius, "0.#")}칸 반격: 탄 피해의 {TextUtil.Num(modifier.Value * 100f, "0")}%";
                     case GunStat.OverheatBlastRatio:
                         return $"과열되는 순간 둘레 {TextUtil.Num(Rules.OverheatBlastRadius, "0")}칸 증기 폭발: 열 용량의 {TextUtil.Num(modifier.Value * 100f, "0")}%";
                 }
@@ -541,6 +553,8 @@ namespace TapedLoaded.App.Models
                 case GunStat.SlowedDamageBonus:
                 case GunStat.OverheatBlastRatio:
                 case GunStat.KnockbackImpactRatio:
+                case GunStat.LifeSteal:
+                case GunStat.RetaliateRatio:
                     return "%";
                 case GunStat.PatternSpread:
                 case GunStat.Inaccuracy:
@@ -611,6 +625,14 @@ namespace TapedLoaded.App.Models
             // R-49: 기초 능력치는 BasicStats로 늘 다, 특수 수치는 기본값에서 달라진 것만 이 목록에.
             var lines = new List<string>();
             if (build.FireMode != FireMode.Bullet) lines.Add("공격 방식: " + UiText.FireModeName(build.FireMode));
+            if (stats.HasBody) lines.Add(BodyLine(build));
+            if (stats.LifeSteal > 0f) lines.Add($"탄이 맞힌 피해의 {TextUtil.Percent(stats.LifeSteal)}만큼 체력 회복");
+            if (stats.KillHeal > 0f) lines.Add($"로봇을 부술 때마다 체력 +{TextUtil.Num(stats.KillHeal, "0")}");
+            if (stats.RetaliateRatio > 0f)
+            {
+                lines.Add($"맞으면 둘레 {TextUtil.Num(_parts.Rules.RetaliateRadius, "0.#")}칸 반격 {TextUtil.Num(stats.Damage * stats.RetaliateRatio, "0")}");
+            }
+
             if (stats.Pierce > 0) lines.Add($"관통 {stats.Pierce}");
             if (stats.Bounce > 0) lines.Add($"튕김 {stats.Bounce}");
             if (stats.WallBounce > 0) lines.Add($"벽 튕김 {stats.WallBounce}");
@@ -870,11 +892,23 @@ namespace TapedLoaded.App.Models
             StatLine("탄 크기", GunStat.ProjectileRadius, a.ProjectileRadius, b.ProjectileRadius),
         };
 
-        private static GunStatLineViewModel StatLine(string label, GunStat stat, float before, float after)
+        private static GunStatLineViewModel StatLine(string label, GunStat stat, float before, float after, string prefix = "")
         {
-            string from = TextUtil.Stat(stat, before);
-            string to = TextUtil.Stat(stat, after);
+            string from = prefix + TextUtil.Stat(stat, before);
+            string to = prefix + TextUtil.Stat(stat, after);
             return Line(label, from, to, from == to ? 0 : after > before ? 1 : -1);
+        }
+
+        /// <summary>R-71: "몸: 체력 +30 · 방어력 +12 · 재생 +4". 과적이면 깎인 값이고, 깎였다고 붙인다.</summary>
+        private static string BodyLine(GunBuild build)
+        {
+            GunStats stats = build.Stats;
+            var parts = new List<string>(3);
+            if (stats.BodyHealth > 0f) parts.Add("체력 +" + TextUtil.Stat(GunStat.BodyHealth, stats.BodyHealth));
+            if (stats.BodyDefense > 0f) parts.Add("방어력 +" + TextUtil.Stat(GunStat.BodyDefense, stats.BodyDefense));
+            if (stats.BodyRegen > 0f) parts.Add("재생 +" + TextUtil.Stat(GunStat.BodyRegen, stats.BodyRegen));
+            string line = "몸: " + string.Join(" · ", parts);
+            return build.IsOverloaded ? line + " (과적 " + TextUtil.Signed((build.OverloadMultiplier - 1f) * 100f, "0") + "%)" : line;
         }
 
         private static GunStatLineViewModel CountLine(string label, int before, int after) =>
@@ -911,6 +945,22 @@ namespace TapedLoaded.App.Models
 
             GunStats a = before.Stats;
             GunStats b = after.Stats;
+
+            // R-71: 몸 능력치는 방어 부품이 하는 일 전부라서 숫자 줄보다 앞에 둔다. 과적이면 깎인 값이 보인다.
+            if (Changed(a.BodyHealth, b.BodyHealth, 0.0001f)) lines.Add(StatLine("체력", GunStat.BodyHealth, a.BodyHealth, b.BodyHealth, "+"));
+            if (Changed(a.BodyDefense, b.BodyDefense, 0.0001f)) lines.Add(StatLine("방어력", GunStat.BodyDefense, a.BodyDefense, b.BodyDefense, "+"));
+            if (Changed(a.BodyRegen, b.BodyRegen, 0.0001f)) lines.Add(StatLine("재생", GunStat.BodyRegen, a.BodyRegen, b.BodyRegen, "+"));
+            if (Changed(a.LifeSteal, b.LifeSteal, 0.0001f)) lines.Add(Line("적중 회복", TextUtil.Percent(a.LifeSteal), TextUtil.Percent(b.LifeSteal), Trend(a.LifeSteal, b.LifeSteal)));
+            if (Changed(a.KillHeal, b.KillHeal, 0.0001f))
+            {
+                lines.Add(Line("부수면 회복", "+" + TextUtil.Num(a.KillHeal, "0"), "+" + TextUtil.Num(b.KillHeal, "0"), Trend(a.KillHeal, b.KillHeal)));
+            }
+
+            if (Changed(a.RetaliateRatio, b.RetaliateRatio, 0.0001f))
+            {
+                lines.Add(Line("반격", TextUtil.Num(a.Damage * a.RetaliateRatio, "0"), TextUtil.Num(b.Damage * b.RetaliateRatio, "0"), Trend(a.Damage * a.RetaliateRatio, b.Damage * b.RetaliateRatio)));
+            }
+
             if (Changed(a.HeatDamageBonus, b.HeatDamageBonus, 0.0001f))
             {
                 string note = b.HeatDamageBonus > 0f && after.ShotBoosts.Heat <= BoostShownAbove ? "(식은 총이라 0)" : string.Empty;

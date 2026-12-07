@@ -108,12 +108,35 @@ namespace TapedLoaded.Domain.Stats
         /// 이 총에 밀려난 적이 밀리는 동안 다른 적이나 벽에 부딪히면 둘 다(벽이면 그 적만) 받는 피해(R-64). 밀어낸 순간 총의 탄 피해에 대한 비율이다.
         /// </summary>
         KnockbackImpactRatio,
+
+        /// <summary>
+        /// 주인공 최대 체력에 더하는 값(R-71). 어느 총에 붙였든 세 총의 값을 더해 주인공에게 준다. 과적이면 이 총의 몫도 피해·공속과 같은 배율로 준다(R-04).
+        /// </summary>
+        BodyHealth,
+
+        /// <summary>주인공 방어력에 더하는 값(R-71). 받는 피해에 100 / (100 + 방어력)을 곱한다. 세 총을 더하고, 과적이면 이 총의 몫이 준다.</summary>
+        BodyDefense,
+
+        /// <summary>주인공 초당 재생에 더하는 값(R-71). 보이는 1 = 초당 0.1. 세 총을 더하고, 과적이면 이 총의 몫이 준다.</summary>
+        BodyRegen,
+
+        /// <summary>이 총의 탄이 적을 맞힐 때 그 피해의 이 비율만큼 주인공 체력을 채운다(R-72). 탄 하나는 처음 맞힌 한 번만 채운다.</summary>
+        LifeSteal,
+
+        /// <summary>이 총이 적을 부술 때마다 주인공 체력을 이만큼 채운다(R-73). 부순 총은 마지막으로 피해를 준 총이다(R-55).</summary>
+        KillHeal,
+
+        /// <summary>
+        /// 주인공이 맞으면 둘레(<c>GunRules.RetaliateRadius</c>)의 적에게 이 총의 탄 피해 × 이 비율만큼 되갚는다(R-74).
+        /// 무적 시간 동안은 맞지 않으므로 그만큼 자주 터지지 않는다.
+        /// </summary>
+        RetaliateRatio,
     }
 
     public static class GunStatInfo
     {
         /// <summary>GunStat 항목 수. 열거형에 항목을 추가하면 같이 바꿔야 한다(테스트로 검증).</summary>
-        public const int Count = 29;
+        public const int Count = 35;
 
         /// <summary>치명타 기본 배율. 총 정의에 적지 않아도 이 값에서 시작한다.</summary>
         public const float DefaultCritMultiplier = 2f;
@@ -141,7 +164,10 @@ namespace TapedLoaded.Domain.Stats
                 case GunStat.SlowedDamageBonus:
                 case GunStat.OverheatBlastRatio:
                 case GunStat.KnockbackImpactRatio:
+                case GunStat.LifeSteal:
+                case GunStat.RetaliateRatio:
                     return 0.01f;
+                case GunStat.BodyRegen: return 0.1f;
                 case GunStat.WeightCapacity: return 0f;
                 default: return 1f;
             }

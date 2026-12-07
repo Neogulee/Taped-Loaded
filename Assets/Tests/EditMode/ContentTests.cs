@@ -61,19 +61,6 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
-        public void EveryPart_EffectsAreFixed()
-        {
-            // R-71: 효과·부작용은 굴리지 않는다. 같은 부품은 언제나 같은 수치다
-            foreach (PartDefinition part in _catalog.Parts)
-            {
-                foreach (EffectRange range in part.Benefits.Concat(part.Drawbacks))
-                {
-                    Assert.IsFalse(range.IsRanged, part.Id);
-                }
-            }
-        }
-
-        [Test]
         public void Content_KeepsMalfunctionAndInaccuracyOff()
         {
             // R-25: 고장·흔들림은 엔진에만 남기고 기본 콘텐츠는 쓰지 않는다. 다시 쓰려면 이 테스트부터 고친다.

@@ -76,6 +76,27 @@ namespace TapedLoaded.Domain.Stats
         /// <summary>밀려난 적이 부딪힐 때의 피해 비율(R-64).</summary>
         public float KnockbackImpactRatio => this[GunStat.KnockbackImpactRatio];
 
+        /// <summary>주인공 최대 체력에 더하는 몫(R-71). 과적 배율이 이미 곱해져 있다.</summary>
+        public float BodyHealth => this[GunStat.BodyHealth];
+
+        /// <summary>주인공 방어력에 더하는 몫(R-71). 과적 배율이 이미 곱해져 있다.</summary>
+        public float BodyDefense => this[GunStat.BodyDefense];
+
+        /// <summary>주인공 초당 재생에 더하는 몫(R-71). 과적 배율이 이미 곱해져 있다.</summary>
+        public float BodyRegen => this[GunStat.BodyRegen];
+
+        /// <summary>탄 피해 가운데 체력으로 채우는 비율(R-72).</summary>
+        public float LifeSteal => this[GunStat.LifeSteal];
+
+        /// <summary>적을 부술 때마다 채우는 체력(R-73).</summary>
+        public float KillHeal => this[GunStat.KillHeal];
+
+        /// <summary>주인공이 맞을 때 둘레에 되갚는 피해, 탄 피해에 대한 비율(R-74).</summary>
+        public float RetaliateRatio => this[GunStat.RetaliateRatio];
+
+        /// <summary>몸 능력치 몫(체력·방어력·재생)이 하나라도 있는지(R-71).</summary>
+        public bool HasBody => BodyHealth > 0f || BodyDefense > 0f || BodyRegen > 0f;
+
         /// <summary>열 여유: 냉각 − 초당 열(공속은 무게 페널티 뒤). 0 아래면 언젠가 과열된다(R-05, R-63).</summary>
         public float HeatHeadroom => CoolingRate - HeatPerShot * FireRate;
 

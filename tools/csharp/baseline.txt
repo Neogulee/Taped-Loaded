@@ -1,5 +1,6 @@
 [arity] Scripts/Presentation/Audio/SfxPlayer.cs Play called with 0 args; declared [(1, 1), (1, 1), (1, 1), (1, 1), (1, 4)]
 [arity] Scripts/Presentation/UI/ImGuiStyles.cs Draw called with 5 args; declared [(1, 1), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2)]
+[arity] Tests/EditMode/BodyPartTests.cs InRange called with 2 args; declared [(3, 3)]
 [arity] Tests/EditMode/CombatWorldTests.cs InRange called with 2 args; declared [(3, 3)]
 [arity] Tests/EditMode/EffectRangeTests.cs InRange called with 2 args; declared [(3, 3)]
 [member?] Scripts/App/Models/GunNaming.cs: .MaxValue
