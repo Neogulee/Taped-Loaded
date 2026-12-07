@@ -23,11 +23,18 @@ namespace TapedLoaded.Domain.Combat
 
         public float Health { get; internal set; }
 
-        public float MaxHealth { get; }
+        /// <summary>맨몸 체력 + 세 총의 체력 몫(R-71). 전투 중 부품이 바뀌면 다시 정한다.</summary>
+        public float MaxHealth { get; internal set; }
 
         public float MoveSpeed { get; }
 
         public float Radius { get; }
+
+        /// <summary>세 총의 방어력 몫 합(R-71). 받는 피해에 <see cref="CombatRules.DamageTakenMultiplier"/>를 곱한다.</summary>
+        public float Defense { get; internal set; }
+
+        /// <summary>세 총의 재생 몫 합(R-71). 초당 체력. 최대 체력을 넘지 않는다.</summary>
+        public float RegenPerSecond { get; internal set; }
 
         public float InvulnerableTimer { get; internal set; }
 
@@ -271,6 +278,9 @@ namespace TapedLoaded.Domain.Combat
         /// <summary>지금까지 튕기거나 뚫은 횟수(R-51). 화면이 탄을 키워 그릴 때 쓴다.</summary>
         public int Ricochets { get; private set; }
 
+        /// <summary>이 탄이 적중 회복(R-72)을 이미 썼는지. 탄 하나는 처음 맞힌 한 번만 채운다(관통·튕김으로 불어나지 않게).</summary>
+        public bool HasLeeched { get; internal set; }
+
         internal void Reset(Vec2 position, Vec2 direction, GunStats stats, int gunIndex)
         {
             Position = position;
@@ -289,6 +299,7 @@ namespace TapedLoaded.Domain.Combat
             IsEmpowered = false;
             RicochetGain = 0f;
             Ricochets = 0;
+            HasLeeched = false;
             ForgetHits();
         }
 

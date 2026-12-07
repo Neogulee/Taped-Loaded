@@ -88,6 +88,8 @@ namespace TapedLoaded.Domain.Combat
                 _guns[i] = new GunMount(i, setup.Loadout[i], offset);
             }
 
+            ApplyBody(true);
+
             if (setup.Goal.Kind == StageGoalKind.DefeatBoss)
             {
                 Vec2 bossAt = Player.Position + new Vec2(0f, _rules.BossSpawnDistance);
@@ -167,6 +169,33 @@ namespace TapedLoaded.Domain.Combat
         public void RefreshGunBuilds()
         {
             for (int i = 0; i < _guns.Length; i++) _guns[i].RefreshBuild();
+            ApplyBody(false);
+        }
+
+        /// <summary>
+        /// R-71: 세 총의 몸 능력치 몫(과적 배율이 곱해진 값)을 더해 주인공에게 준다. 처음에는 체력을 가득 채우고,
+        /// 전투 중에 바뀌면 최대 체력이 는 만큼 지금 체력도 늘린다(줄면 새 최대치에 맞춘다).
+        /// </summary>
+        private void ApplyBody(bool fill)
+        {
+            float health = 0f;
+            float defense = 0f;
+            float regen = 0f;
+            for (int i = 0; i < _guns.Length; i++)
+            {
+                GunStats stats = _guns[i].Build.Stats;
+                health += stats.BodyHealth;
+                defense += stats.BodyDefense;
+                regen += stats.BodyRegen;
+            }
+
+            float max = MathUtil.Max(1f, _rules.PlayerMaxHealth + health);
+            float gained = max - Player.MaxHealth;
+            Player.MaxHealth = max;
+            if (fill) Player.Health = max;
+            else if (Player.IsAlive) Player.Health = MathUtil.Clamp(Player.Health + MathUtil.Max(0f, gained), 1f, max);
+            Player.Defense = defense;
+            Player.RegenPerSecond = regen;
         }
 
         /// <summary>적을 직접 내보낸다. 웨이브 외의 연출이나 테스트에서 쓴다. 벽 밖이면 벽 안으로 옮긴다.</summary>
@@ -188,6 +217,7 @@ namespace TapedLoaded.Domain.Combat
 
             Elapsed += deltaTime;
             MovePlayer(deltaTime, input.Move);
+            Regenerate(deltaTime);
             SpawnWave(deltaTime);
             SpawnElites();
             RebuildGrid();
@@ -199,6 +229,7 @@ namespace TapedLoaded.Domain.Combat
             ResolveKills();
             UpdateEnemyShots(deltaTime);
             UpdateHazards(deltaTime);
+            ResolveKills(); // R-74: 적 탄·바닥에 맞아 터진 반격이 부순 적의 처치 효과
             UpdatePickups(deltaTime);
             RemoveDead();
             EvaluateOutcome();
@@ -220,9 +251,54 @@ namespace TapedLoaded.Domain.Combat
         private void HurtPlayer(float amount)
         {
             if (amount <= 0f || Player.IsInvulnerable || !Player.IsAlive) return;
+            amount *= CombatRules.DamageTakenMultiplier(Player.Defense); // R-71
             Player.Health = MathUtil.Max(0f, Player.Health - amount);
             Player.InvulnerableTimer = _rules.PlayerInvulnerableSeconds;
             _events.Add(CombatEvent.At(CombatEventType.PlayerHurt, Player.Position, amount));
+            if (Player.IsAlive) Retaliate();
+        }
+
+        /// <summary>R-71: 초당 재생. 최대 체력을 넘지 않는다.</summary>
+        private void Regenerate(float deltaTime)
+        {
+            float regen = Player.RegenPerSecond;
+            if (regen <= 0f || !Player.IsAlive) return;
+            Player.Health = MathUtil.Min(Player.MaxHealth, Player.Health + regen * deltaTime);
+        }
+
+        /// <summary>R-72·R-73: 주인공 체력을 채운다. 최대 체력을 넘지 않고, 쓰러졌으면 아무 일도 없다.</summary>
+        private void HealPlayer(float amount)
+        {
+            if (amount <= 0f || !Player.IsAlive) return;
+            Player.Health = MathUtil.Min(Player.MaxHealth, Player.Health + amount);
+        }
+
+        /// <summary>
+        /// R-74: 주인공이 맞으면 반격 비율이 있는 총마다 둘레의 적에게 그 총의 탄 피해 × 비율을 준다.
+        /// 증기 폭발(R-56)처럼 적중 효과는 일으키지 않고, 그 총이 준 피해로 친다(처치 효과 R-55).
+        /// </summary>
+        private void Retaliate()
+        {
+            float radius = _gunRules.RetaliateRadius;
+            if (radius <= 0f) return;
+
+            for (int g = 0; g < _guns.Length; g++)
+            {
+                GunStats stats = _guns[g].Build.Stats;
+                float damage = stats.Damage * stats.RetaliateRatio;
+                if (damage <= 0f) continue;
+
+                _blastBuffer.Clear();
+                _grid.Query(Player.Position, radius, _blastBuffer);
+                for (int i = 0; i < _blastBuffer.Count; i++)
+                {
+                    Enemy enemy = _blastBuffer[i];
+                    if (!enemy.IsAlive) continue;
+                    ApplyDamage(enemy, damage, g);
+                }
+
+                _events.Add(new CombatEvent(CombatEventType.Retaliate, Player.Position, Player.Position, radius, g));
+            }
         }
 
         // ───────────────────────── 적 등장 ─────────────────────────
@@ -553,6 +629,14 @@ namespace TapedLoaded.Domain.Combat
             enemy.LastHitGun = projectile.GunIndex;
             ApplyDamage(enemy, dealt, projectile.GunIndex);
             _events.Add(CombatEvent.At(CombatEventType.Hit, hitPosition, dealt, projectile.GunIndex));
+
+            // R-72: 탄 하나는 처음 맞힌 한 번만 채운다. 관통·튕김으로 한 발이 여러 번 채우면 화염 방사 같은 총에서 불어난다.
+            float leech = _guns[projectile.GunIndex].Build.Stats.LifeSteal;
+            if (leech > 0f && !projectile.HasLeeched)
+            {
+                projectile.HasLeeched = true;
+                HealPlayer(dealt * leech);
+            }
             if (blocked) _events.Add(CombatEvent.At(CombatEventType.ShieldBlocked, hitPosition, dealt, projectile.GunIndex));
             if (projectile.IsCritical) _events.Add(CombatEvent.At(CombatEventType.CriticalHit, hitPosition, dealt, projectile.GunIndex));
 
@@ -639,6 +723,10 @@ namespace TapedLoaded.Domain.Combat
             DropPickup(enemy.Position, enemy.JunkValue);
             QueueSplit(enemy);
             QueueKillTriggers(enemy);
+
+            // R-73: 부순 총(마지막으로 피해를 준 총)에 부수면 회복이 있으면 체력을 채운다.
+            int gun = enemy.LastHitGun;
+            if (gun >= 0 && gun < _guns.Length) HealPlayer(_guns[gun].Build.Stats.KillHeal);
         }
 
         /// <summary>

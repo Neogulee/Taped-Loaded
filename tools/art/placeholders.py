@@ -287,6 +287,114 @@ def washer():
     return outline(image)
 
 
+# ───────── 부품 아이콘(32px 판, R-71~74 몸을 지키는 부품). AI로 뽑기 전 임시판이다. ─────────
+
+def part_wood_plank():
+    """나무 판자: 비스듬히 놓인 갈색 판자, 나뭇결과 못 두 개."""
+    image, d = canvas(30)
+    d.polygon([(3, 21), (21, 3), (27, 9), (9, 27)], fill=CRUST)
+    d.polygon([(3, 21), (21, 3), (23, 5), (5, 23)], fill=TAN)
+    d.line([(8, 20), (19, 9)], fill=CRUST_DARK)
+    d.line([(11, 22), (21, 12)], fill=CRUST_DARK)
+    d.polygon([(9, 27), (27, 9), (27, 10), (9, 28)], fill=CRUST_DARK)
+    for x, y in ((8, 18), (19, 7)):
+        d.rectangle([x, y, x + 1, y + 1], fill=SILVER)
+    return outline(image)
+
+
+def part_cork_coaster():
+    """코르크 받침: 둥근 황갈색 판에 짙은 점들."""
+    image, d = canvas(30)
+    d.ellipse([3, 5, 26, 26], fill=CRUST)
+    d.ellipse([3, 3, 26, 24], fill=TAN)
+    d.ellipse([7, 7, 22, 20], outline=CRUST)
+    for x, y in ((9, 10), (14, 8), (19, 11), (11, 15), (17, 16), (14, 19), (21, 15), (7, 14)):
+        d.point((x, y), fill=CRUST_DARK)
+    return outline(image)
+
+
+def part_vitamin_bottle():
+    """비타민 통: 주황 약병, 흰 뚜껑과 흰 딱지."""
+    image, d = canvas(30)
+    d.rectangle([8, 3, 21, 8], fill=WHITE)
+    d.rectangle([8, 7, 21, 8], fill=SILVER)
+    d.rounded_rectangle([7, 9, 22, 27], radius=2, fill=ORANGE)
+    d.rectangle([7, 9, 9, 27], fill=YELLOW)
+    d.rectangle([9, 14, 20, 21], fill=WHITE)
+    d.rectangle([11, 16, 18, 16], fill=RED_LIGHT)
+    d.rectangle([11, 18, 16, 18], fill=STEEL)
+    return outline(image)
+
+
+def part_trash_lid():
+    """쓰레기통 뚜껑: 둥근 철판, 동심 골, 가운데 손잡이."""
+    image, d = canvas(30)
+    d.ellipse([2, 6, 27, 27], fill=STEEL_DARK)
+    d.ellipse([2, 4, 27, 25], fill=STEEL)
+    d.ellipse([6, 8, 23, 21], outline=SILVER)
+    d.ellipse([9, 10, 20, 19], outline=STEEL_DARK)
+    d.rectangle([11, 11, 18, 13], fill=SLATE)
+    d.rectangle([12, 10, 17, 11], fill=SILVER)
+    d.point((7, 9), fill=WHITE)
+    return outline(image)
+
+
+def part_frying_pan():
+    """프라이팬: 검은 무쇠 팬과 짧은 손잡이, 비스듬히."""
+    image, d = canvas(30)
+    d.line([(17, 13), (28, 2)], fill=CRUST_DARK, width=3)
+    d.ellipse([1, 9, 21, 29], fill=INK)
+    d.ellipse([2, 10, 20, 28], fill=NAVY)
+    d.ellipse([4, 12, 18, 26], fill=SLATE)
+    d.arc([5, 13, 17, 25], 200, 260, fill=STEEL)
+    return outline(image, NAVY)
+
+
+def part_hard_hat():
+    """공사장 안전모: 노란 반구와 앞 챙, 가운데 골."""
+    image, d = canvas(30)
+    d.pieslice([4, 6, 26, 30], 180, 360, fill=YELLOW)
+    d.rectangle([1, 18, 29, 21], fill=YELLOW)
+    d.rectangle([1, 20, 29, 21], fill=ORANGE)
+    d.rectangle([14, 6, 16, 18], fill=TAN)
+    d.arc([7, 9, 23, 27], 200, 250, fill=CREAM)
+    return outline(image)
+
+
+def part_band_aids():
+    """반창고 묶음: 엇갈린 살구색 반창고 둘, 가운데 분홍 패드."""
+    image, d = canvas(30)
+    d.polygon([(2, 9), (8, 3), (28, 23), (22, 29)], fill=TAN)
+    d.polygon([(22, 3), (28, 9), (8, 29), (2, 23)], fill=BREAD)
+    d.polygon([(11, 15), (15, 11), (19, 15), (15, 19)], fill=BLUSH)
+    for x, y in ((6, 9), (8, 7), (22, 23), (24, 21), (22, 7), (24, 9), (6, 21), (8, 23)):
+        d.point((x, y), fill=CRUST)
+    return outline(image)
+
+
+def part_dropper():
+    """스포이트: 빨간 고무 머리와 유리 대롱, 끝에 초록 방울."""
+    image, d = canvas(30)
+    d.ellipse([19, 2, 27, 10], fill=RED_LIGHT)
+    d.ellipse([20, 3, 23, 6], fill=BLUSH)
+    d.polygon([(18, 9), (21, 12), (8, 25), (5, 22)], fill=SILVER)
+    d.line([(19, 10), (7, 22)], fill=WHITE)
+    d.polygon([(10, 20), (13, 23), (8, 25), (5, 22)], fill=GREEN_LIGHT)
+    d.ellipse([2, 25, 5, 28], fill=GREEN_LIGHT)
+    return outline(image)
+
+
+def part_barbed_wire():
+    """가시 철사: 회색 철사 고리와 꼬인 가시."""
+    image, d = canvas(30)
+    d.ellipse([3, 5, 26, 26], outline=STEEL, width=2)
+    d.ellipse([7, 9, 22, 22], outline=STEEL_DARK, width=1)
+    for x, y in ((4, 12), (14, 4), (24, 12), (22, 22), (8, 23), (14, 26)):
+        d.line([(x - 2, y - 2), (x + 2, y + 2)], fill=SILVER)
+        d.line([(x - 2, y + 2), (x + 2, y - 2)], fill=SILVER)
+    return outline(image)
+
+
 DRAWINGS = {
     "toaster": toaster,
     "toast": toast,
@@ -296,6 +404,15 @@ DRAWINGS = {
     "wireless_charger": wireless_charger,
     "iron": iron,
     "washer": washer,
+    "part-wood_plank": part_wood_plank,
+    "part-cork_coaster": part_cork_coaster,
+    "part-vitamin_bottle": part_vitamin_bottle,
+    "part-trash_lid": part_trash_lid,
+    "part-frying_pan": part_frying_pan,
+    "part-hard_hat": part_hard_hat,
+    "part-band_aids": part_band_aids,
+    "part-dropper": part_dropper,
+    "part-barbed_wire": part_barbed_wire,
 }
 
 
@@ -331,7 +448,10 @@ def main():
         return
 
     for asset_id in ids:
-        generate.write_asset(asset_id, generate.tidy(DRAWINGS[asset_id]()), False, __file__)
+        image = generate.tidy(DRAWINGS[asset_id]())
+        if asset_id.startswith(generate.ICON_PREFIX):
+            image = generate.pad_to(image, generate.ICON_SIZE)  # 부품 아이콘은 모두 같은 32px 판(ArtAssetTests)
+        generate.write_asset(asset_id, image, False, __file__)
 
 
 if __name__ == "__main__":

@@ -46,6 +46,12 @@ namespace TapedLoaded.Domain.Stats
                 case GunStat.PelletDamageBonus: return MathUtil.Clamp(value, 0f, 1000f);
                 case GunStat.HeadroomDamageBonus: return MathUtil.Clamp(value, 0f, 1000f);
                 case GunStat.KnockbackImpactRatio: return MathUtil.Clamp(value, 0f, 10f);
+                case GunStat.BodyHealth: return MathUtil.Clamp(value, 0f, 10000f);
+                case GunStat.BodyDefense: return MathUtil.Clamp(value, 0f, 10000f);
+                case GunStat.BodyRegen: return MathUtil.Clamp(value, 0f, 1000f);
+                case GunStat.LifeSteal: return MathUtil.Clamp(value, 0f, 1f);
+                case GunStat.KillHeal: return MathUtil.Clamp(value, 0f, 1000f);
+                case GunStat.RetaliateRatio: return MathUtil.Clamp(value, 0f, 50f);
                 default: return value;
             }
         }

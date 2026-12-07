@@ -7,7 +7,7 @@ using TapedLoaded.Domain.Stats;
 namespace TapedLoaded.Content
 {
     /// <summary>
-    /// 기본 부품 59종(흔함 18 · 드묾 26 · 희귀 10 · 전설 5). 수치는 1차 값이다.
+    /// 기본 부품 68종(흔함 21 · 드묾 30 · 희귀 12 · 전설 5). 수치는 1차 값이다.
     /// 희귀도는 부품 종류마다 정해져 있고 수치를 곱하지 않는다(R-26).
     /// 효과 한 줄은 고정값이거나 범위(최소~최대)다. 범위는 부품을 얻을 때 굴린다(R-20).
     /// 카드를 한눈에 읽을 수 있게 부품 하나의 효과·부작용은 합쳐서 2줄까지만 둔다(R-70). 효과가 둘이면 부작용이 없다.
@@ -25,6 +25,9 @@ namespace TapedLoaded.Content
     /// 과열을 폭발로(증기 밸브, R-56), 느려진 로봇을 더 아프게(얼음 송곳, R-57), 불을 무리로 번지게(풀무, R-58),
     /// 이것저것 섞을수록 빠르게(짝짝이 양말, R-59), 탄이 늘수록 한 발이 세게(깔때기, R-60), 기름을 묻혀 화상을 배로(식용유, R-61),
     /// 표시한 로봇을 모든 총이 더 아프게(형광펜, R-62), 남는 냉각을 피해로(드라이아이스, R-63), 밀려난 로봇이 부딪히면 아프게(볼링공, R-64).
+    /// 몸을 지키는 부품도 총에 붙인다(R-71): 체력·방어력·재생은 어느 총에 붙이든 주인공에게 더한다(나무 판자·코르크 받침·비타민 통),
+    /// 막으면서 때리기도 하고(쓰레기통 뚜껑·프라이팬·안전모), 그 총의 공격과 엮여 몸을 지키기도 한다:
+    /// 맞힌 피해로 회복(스포이트, R-72), 부술 때마다 회복(반창고, R-73), 맞으면 그 총의 피해로 반격(가시 철사, R-74).
     /// 방 루트 테이블이 부품을 이름으로 참조할 수 있게 속성으로 꺼내 둔다.
     /// </summary>
     public sealed class BuiltInParts
@@ -423,6 +426,67 @@ namespace TapedLoaded.Content
                 None(),
                 rare);
 
+            // ───────── 몸을 지키는 부품(R-71~74): 체력·방어력·재생은 어느 총에 붙이든 주인공에게 더한다 ─────────
+            // 총 적재를 같이 쓰므로 "총을 키울까 몸을 키울까"가 한 총 안에서 다툰다. 과적이면 몸 몫도 같이 준다(R-04).
+            // 몸 능력치 값의 어림(생존 측정, docs/balance-notes.md 6-4): 체력·방어력 +25 ≈ 재생 초당 +0.5 ≈ 수치 부품 하나.
+
+            // 막기만 하는 부품. 무거운 체력, 가벼운 방어력, 아주 가벼운 재생.
+            WoodPlank = Part("wood_plank", "나무 판자", "울타리에서 뜯어 온 두꺼운 판자. 총에 덧대면 몸을 가려 준다. 무겁다.", 2.0f, 8,
+                Tags(PartTag.Reliability, PartTag.Heavy),
+                Effects(Points(GunStat.BodyHealth, 25, 35)),
+                None(),
+                common);
+
+            CorkCoaster = Part("cork_coaster", "코르크 받침", "냄비 받침으로 쓰던 코르크 판. 맞는 충격을 폭신하게 받아 준다.", 0.8f, 7,
+                Tags(PartTag.Reliability),
+                Effects(Points(GunStat.BodyDefense, 12, 16)),
+                None(),
+                common);
+
+            VitaminBottle = Part("vitamin_bottle", "비타민 통", "약상자 구석에서 찾은 비타민 통. 흔들면 아직 달그락거린다.", 0.6f, 10,
+                Tags(PartTag.Reliability),
+                Effects(Points(GunStat.BodyRegen, 3, 5)),
+                None(),
+                uncommon);
+
+            // 막으면서 때리는 부품.
+            TrashLid = Part("trash_lid", "쓰레기통 뚜껑", "방패처럼 들기 딱 좋은 철제 뚜껑. 총을 가려서 좀 굼떠진다.", 1.6f, 8,
+                Tags(PartTag.Reliability),
+                Effects(Points(GunStat.BodyDefense, 20, 26)),
+                Effects(Points(GunStat.FireRate, -1)),
+                common);
+
+            FryingPan = Part("frying_pan", "프라이팬", "두꺼운 무쇠 프라이팬. 탄에 실으면 묵직하고, 날아오는 것도 막아 준다.", 2.2f, 12,
+                Tags(PartTag.Heavy, PartTag.Reliability),
+                Effects(Points(GunStat.Damage, 3, 4), Points(GunStat.BodyDefense, 8, 12)),
+                None(),
+                uncommon);
+
+            HardHat = Part("hard_hat", "공사장 안전모", "노란 안전모. 머리를 지켜 주고, 탄 끝에 달면 맞은 로봇을 툭 밀어낸다.", 1.5f, 11,
+                Tags(PartTag.Reliability, PartTag.Knockback),
+                Effects(Points(GunStat.BodyHealth, 15, 20), Knockback(1f)),
+                None(),
+                uncommon);
+
+            // 공격과 엮어야 몸을 지키는 부품. 이 총이 잘 맞히고(R-72), 잘 부수고(R-73), 세게 쏠수록(R-74) 값이 난다.
+            BandAids = Part("band_aids", "반창고 묶음", "구급상자에서 한 움큼 집어 온 반창고. 한 놈 부술 때마다 한 장씩 붙인다.", 0.5f, 10,
+                Tags(PartTag.Reliability),
+                Effects(Points(GunStat.KillHeal, 1)),
+                None(),
+                uncommon);
+
+            Dropper = Part("dropper", "스포이트", "실험 키트에서 나온 스포이트. 로봇에게서 기름을 쪽 빨아 와 몸을 고친다.", 0.6f, 13,
+                Tags(PartTag.Reliability, PartTag.Precision),
+                Effects(Points(GunStat.LifeSteal, 3, 5)),
+                None(),
+                rare);
+
+            BarbedWire = Part("barbed_wire", "가시 철사", "울타리에서 끊어 온 가시 철사. 몸에 감아 두면 달려든 로봇이 이 총만큼 아프게 긁힌다.", 1.3f, 13,
+                Tags(PartTag.Reliability, PartTag.Pierce),
+                Effects(Points(GunStat.RetaliateRatio, 150, 200)),
+                None(),
+                rare);
+
             // ───────── 전설: 빌드를 통째로 바꾸는 부품 ─────────
 
             PowerDrill = Part("power_drill", "전동 드릴", "총구에 드릴 날을 물렸다. 뭐든 뚫는다. 대신 엄청 뜨거워진다.", 2.5f, 22,
@@ -481,6 +545,8 @@ namespace TapedLoaded.Content
                 Popcorn, SteamValve, IcePick, Bellows, OddSocks,
                 Funnel, CookingOil, Highlighter,
                 DryIce, BowlingBall,
+                WoodPlank, CorkCoaster, VitaminBottle, TrashLid, FryingPan, HardHat,
+                BandAids, Dropper, BarbedWire,
             };
         }
 
@@ -616,6 +682,33 @@ namespace TapedLoaded.Content
 
         /// <summary>밀려난 로봇이 부딪히면 아프다(R-64).</summary>
         public PartDefinition BowlingBall { get; }
+
+        /// <summary>체력을 올린다(R-71).</summary>
+        public PartDefinition WoodPlank { get; }
+
+        /// <summary>방어력을 올린다(R-71).</summary>
+        public PartDefinition CorkCoaster { get; }
+
+        /// <summary>재생을 올린다(R-71).</summary>
+        public PartDefinition VitaminBottle { get; }
+
+        /// <summary>방어력을 크게 올리고 공속을 조금 내준다(R-71).</summary>
+        public PartDefinition TrashLid { get; }
+
+        /// <summary>피해와 방어력을 함께 올린다(R-71).</summary>
+        public PartDefinition FryingPan { get; }
+
+        /// <summary>체력과 밀치기(R-71, R-22).</summary>
+        public PartDefinition HardHat { get; }
+
+        /// <summary>이 총이 부술 때마다 체력을 채운다(R-73).</summary>
+        public PartDefinition BandAids { get; }
+
+        /// <summary>이 총의 탄 피해 일부만큼 체력을 채운다(R-72).</summary>
+        public PartDefinition Dropper { get; }
+
+        /// <summary>맞으면 둘레에 이 총의 피해로 되갚는다(R-74).</summary>
+        public PartDefinition BarbedWire { get; }
 
         public IReadOnlyList<PartDefinition> All { get; }
 

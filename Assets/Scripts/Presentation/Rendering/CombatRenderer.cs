@@ -430,6 +430,11 @@ namespace TapedLoaded.Presentation.Rendering
                         SpawnSparks(e.Position, SteamBlastColor, 16, 5f * Mathf.Max(0.5f, e.Value), 0.4f, 2);
                         Shake(BigExplosionShake);
                         break;
+                    case CombatEventType.Retaliate:
+                        // R-74: 맞는 순간 주인공 둘레로 가시가 확 돋는다. 반경만큼 고리와 흰 파편.
+                        AddRing(e.Position, e.Value * 2f, KillColor, 0.2f);
+                        SpawnSparks(e.Position, Color.white, 10, 6f, 0.25f, 2);
+                        break;
                     case CombatEventType.KnockbackImpact:
                         // R-64: 볼링 핀처럼 부딪힌 자리에서 흰 파편이 튄다.
                         AddRing(e.Position, 0.8f, KillColor, 0.12f);

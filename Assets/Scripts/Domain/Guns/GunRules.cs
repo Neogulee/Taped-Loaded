@@ -27,6 +27,9 @@ namespace TapedLoaded.Domain.Guns
         /// <summary>과열되는 순간 터지는 증기 폭발(R-56)의 반경. 플레이어 둘레다.</summary>
         public float OverheatBlastRadius { get; set; } = 3f;
 
+        /// <summary>주인공이 맞을 때 되갚는 반격(R-74)의 반경. 주인공 둘레다.</summary>
+        public float RetaliateRadius { get; set; } = 2.5f;
+
         /// <summary>강해진 탄(과열 뒤 탄, 큰 탄)의 크기 배율.</summary>
         public float EmpoweredShotRadiusMultiplier { get; set; } = 1.5f;
 
