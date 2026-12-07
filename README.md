@@ -66,6 +66,10 @@ flowchart LR
 
 GitHub에 푸시하면 **CI**(GitHub Actions)가 Unity 없이 같은 테스트를 돌린다. 순수 C# 계층(Domain·Content·App)을 C# 9·.NET Standard 2.1로 컴파일하고, 그림 파일을 보는 `ArtAssetTests` 4개를 뺀 234개를 돌린다. 결과는 커밋 옆 ✅/❌로 보이고, 실패하면 테스트 이름·메시지나 컴파일 오류가 주석으로 남는다. Presentation·Editor는 CI에서 컴파일하지 않으므로 Unity에서 본다. 프로젝트 파일은 `ci/`, 워크플로는 `.github/workflows/ci.yml`이다.
 
+커밋 메시지에 `[sim]`을 넣으면 CI가 **런 시뮬레이션**도 돌린다: 고르는 법이 다른 봇 일곱(건너뛰기·무작위·탐욕·탐욕+몸·고르게·몰빵·시험 사격)이 같은 씨앗 묶음으로 한 판 전체를 돌고, 승률·진행도·끝난 빌드·부품 값을 표로 남긴다(`docs/balance-notes.md` 7절). 무거워서 푸시마다 돌리지 않는다. main에 올라온 푸시가 바로 앞 커밋들이 넣은 줄을 지우면 "main 덮어쓰기 점검"이 경고를 남긴다(`tools/git/push_check.py`).
+
+Unity에서 눈으로만 볼 수 있는 것은 [`docs/playtest-checklist.md`](docs/playtest-checklist.md)에 모아 두었다.
+
 ## 소리가 안 나면
 
 효과음은 첫 방에 출발할 때부터 난다. 안 들리면 먼저 화면 오른쪽 위를 본다. 게임이 알아낼 수 있는 까닭(Unity 음소거, Disable Unity Audio, 출력 장치 없음 등)이면 거기에 빨간 글씨로 뜨고 Console에도 `[Taped & Loaded]`로 남는다.
@@ -98,7 +102,8 @@ docs/ooad/           설계 문서
 tools/               Unity 밖 도구(Python): C# 정적 점검, Mermaid 검사, 효과음 미리듣기, 그림 생성, CI 결과 읽기, 부품 어림 표 (tools/README.md)
 ci/                  CI용 .NET 프로젝트: asmdef를 따라 Domain·Content·App·EditMode 테스트를 Unity 없이 컴파일 (.github/workflows/ci.yml)
                      TapedLoaded.Balance: 실제 전투를 돌려 부품마다 장면별 DPS를 재는 측정 (docs/balance-notes.md 4절),
-                     --pairs면 모든 부품 짝의 시너지와 총 셋 빌드(builds.txt) 측정 (5절)
+                     --pairs면 모든 부품 짝의 시너지와 총 셋 빌드(builds.txt) 측정 (5절),
+                     --runs면 고르는 법이 다른 봇들이 한 판 전체를 도는 런 시뮬레이션 (7절, docs/balance-simulator.md)
 ```
 
 의존은 안쪽으로만 간다: `Presentation → App → Domain ← Content`. 어셈블리 정의(.asmdef)로 강제하므로 Domain에서 `UnityEngine`을 쓰거나 App에서 Content를 참조하면 컴파일이 안 된다.
@@ -112,6 +117,7 @@ ci/                  CI용 .NET 프로젝트: asmdef를 따라 Domain·Content·
 | 새 효과 종류 | `Domain/Effects`에 클래스 추가 + `App/Models/TextFormatting.cs`에 설명 등록 ([설계 §10](docs/ooad/04-design.md#10-확장하는-방법)) |
 | UI 교체 | `App/Views/ViewContracts.cs`의 인터페이스를 새로 구현 |
 | 효과음 | `Presentation/Audio/SoundBank.cs` (Unity 없이 들어 보기·대조는 `tools/sfx`) |
+| 런 시뮬레이션의 봇 | `ci/TapedLoaded.Balance/RunStrategies.cs`(고르는 법), `TrialStrategy.cs`(한 수 앞), `KiteBot.cs`(움직임), `RunReport.cs`(표) |
 | 붙인 부품이 총·탄에 보이는 모습(R-69) | 규칙(탄 모양·꼬리·덩이 크기, 대표 부품 표): `App/Models/GunLook.cs`. 총 위 덩이 색·생김새·자리: `Presentation/Rendering/GunCostumes.cs`. 탄 모양 그림: `SpriteFactory.Bullet`. 꼬리 입자 양: `CombatRenderer`의 `…TrailRate` |
 | 임시 그림(돈 안 듦) | `tools/art/placeholders.py`에 그리는 함수를 더하고 돌린다. 같은 id로 AI 그림을 `--pick`하면 덮어쓴다 |
 | 그림 추가·다시 뽑기 | `tools/art/recipes.py`에 id·크기·설명을 적고 `tools/art/generate.py`로 후보를 뽑아(값을 먼저 보여 준다) `--pick`으로 넣는다. 잡동사니처럼 모습이 여럿인 것은 시트를 뽑아 `--cut`으로 자른 뒤 고른다. 그림은 1유닛 = 32px 밀도로 뽑는다(게임이 늘이지 않는다). 그림이 없으면 도형으로 그린다 |

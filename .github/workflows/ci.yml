@@ -106,7 +106,8 @@ jobs:
   runs:
     # 런 시뮬레이션(ci/TapedLoaded.Balance --runs, docs/balance-simulator.md, docs/balance-notes.md 7절).
     # 봇들이 한 판 전체를 수백 번 돌려서 무겁다. 커밋 메시지에 [sim]이 있을 때만 돈다(이 환경은 Actions API로 수동 실행을 못 한다).
-    # 판 수는 [sim] 뒤에 [sim 200]처럼 적으면 바뀐다(기본 100판).
+    # 판 수는 [sim 200]처럼 적으면 바뀐다(기본 100판). 둘째 수는 부품 시작 선물 판 수다(기본은 첫째와 같다).
+    # 시작 선물이 가장 무겁다(부품 69 × 판 수): 150판이면 30분쯤. 전략 표만 볼 때는 [sim 150 0]으로 끈다.
     name: 런 시뮬레이션
     if: ${{ contains(github.event.head_commit.message, '[sim') || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
@@ -123,9 +124,12 @@ jobs:
           MESSAGE: ${{ github.event.head_commit.message }}
         shell: bash
         run: |
-          runs=$(printf '%s' "$MESSAGE" | grep -oE '\[sim [0-9]+\]' | grep -oE '[0-9]+' | head -1 || true)
+          tag=$(printf '%s' "$MESSAGE" | grep -oE '\[sim( [0-9]+)*\]' | head -1 || true)
+          runs=$(printf '%s' "$tag" | grep -oE '[0-9]+' | sed -n 1p || true)
+          gifts=$(printf '%s' "$tag" | grep -oE '[0-9]+' | sed -n 2p || true)
+          runs=${runs:-100}
           mkdir -p ci/out
-          dotnet run --project ci/TapedLoaded.Balance/TapedLoaded.Balance.csproj -c Release -- --runs "${runs:-100}" ci/out/runs.md
+          dotnet run --project ci/TapedLoaded.Balance/TapedLoaded.Balance.csproj -c Release -- --runs "$runs" ci/out/runs.md "${gifts:-$runs}"
 
       - name: 결과 표를 주석으로
         run: python3 tools/ci/notice_file.py "런 시뮬레이션" ci/out/runs.md
