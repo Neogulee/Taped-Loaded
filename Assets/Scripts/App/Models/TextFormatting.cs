@@ -884,7 +884,7 @@ namespace TapedLoaded.App.Models
             new GunStatLineViewModel { Label = label, Before = before, After = after, Trend = trend, Note = note };
 
         /// <summary>
-        /// 바뀌는 특수 수치만. 부품 하나는 3줄까지라(R-24) 보통 세 개를 넘지 않는다. 넘으면 앞의 셋만 보인다.
+        /// 바뀌는 특수 수치만. 부품 하나는 2줄까지라(R-70) 보통 두 개를 넘지 않는다. 넘으면 앞의 셋만 보인다.
         /// 부품 수 조건(R-33)이 꺼지는 것과 공격 방식(R-39)은 숫자보다 먼저 알아야 해서 맨 앞에 둔다.
         /// 강해지는 탄이 이 총에서는 안 붙으면 까닭을 흐리게 붙인다("과열 안 돼서 0").
         /// </summary>

@@ -36,7 +36,7 @@ namespace TapedLoaded.App.Models
 
         public string Flavor { get; set; } = string.Empty;
 
-        /// <summary>효과 줄 다음에 부작용 줄. 부품 하나에 3줄까지다(R-24).</summary>
+        /// <summary>효과 줄 다음에 부작용 줄. 부품 하나에 2줄까지다(R-70).</summary>
         public EffectLineViewModel[] Lines { get; set; } = Array.Empty<EffectLineViewModel>();
 
         public string WeightText { get; set; } = string.Empty;
