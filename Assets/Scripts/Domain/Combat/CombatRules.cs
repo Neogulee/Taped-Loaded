@@ -5,7 +5,7 @@ namespace TapedLoaded.Domain.Combat
     {
         public float FixedTimeStep { get; set; } = 1f / 60f;
 
-        /// <summary>맨몸 최대 체력. 부품의 체력 몫(R-71)을 더한다.</summary>
+        /// <summary>맨몸 최대 체력. 부품의 체력 몫(R-72)을 더한다.</summary>
         public float PlayerMaxHealth { get; set; } = 100f;
 
         public float PlayerMoveSpeed { get; set; } = 4.5f;
@@ -99,7 +99,7 @@ namespace TapedLoaded.Domain.Combat
         public int MaxHazards { get; set; } = 160;
 
         /// <summary>
-        /// 방어력(R-71)이 받는 피해에 곱하는 값. 방어력 D ≥ 0이면 100 / (100 + D)(방어력 100이면 절반), D &lt; 0이면 1 + |D| / 100.
+        /// 방어력(R-72)이 받는 피해에 곱하는 값. 방어력 D ≥ 0이면 100 / (100 + D)(방어력 100이면 절반), D &lt; 0이면 1 + |D| / 100.
         /// 몇을 쌓아도 0이 되지 않고, 작은 피해와 큰 피해를 같은 비율로 줄인다.
         /// </summary>
         public static float DamageTakenMultiplier(float defense) =>

@@ -899,7 +899,7 @@ namespace TapedLoaded.App.Models
             return Line(label, from, to, from == to ? 0 : after > before ? 1 : -1);
         }
 
-        /// <summary>R-71: "몸: 체력 +30 · 방어력 +12 · 재생 +4". 과적이면 깎인 값이고, 깎였다고 붙인다.</summary>
+        /// <summary>R-72: "몸: 체력 +30 · 방어력 +12 · 재생 +4". 과적이면 깎인 값이고, 깎였다고 붙인다.</summary>
         private static string BodyLine(GunBuild build)
         {
             GunStats stats = build.Stats;
@@ -946,7 +946,7 @@ namespace TapedLoaded.App.Models
             GunStats a = before.Stats;
             GunStats b = after.Stats;
 
-            // R-71: 몸 능력치는 방어 부품이 하는 일 전부라서 숫자 줄보다 앞에 둔다. 과적이면 깎인 값이 보인다.
+            // R-72: 몸 능력치는 방어 부품이 하는 일 전부라서 숫자 줄보다 앞에 둔다. 과적이면 깎인 값이 보인다.
             if (Changed(a.BodyHealth, b.BodyHealth, 0.0001f)) lines.Add(StatLine("체력", GunStat.BodyHealth, a.BodyHealth, b.BodyHealth, "+"));
             if (Changed(a.BodyDefense, b.BodyDefense, 0.0001f)) lines.Add(StatLine("방어력", GunStat.BodyDefense, a.BodyDefense, b.BodyDefense, "+"));
             if (Changed(a.BodyRegen, b.BodyRegen, 0.0001f)) lines.Add(StatLine("재생", GunStat.BodyRegen, a.BodyRegen, b.BodyRegen, "+"));

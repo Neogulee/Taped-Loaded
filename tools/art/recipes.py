@@ -193,7 +193,7 @@ PART_ICONS = [
     ("highlighter", "형광펜", "a neon green highlighter marker pen with its cap off showing the chisel tip, diagonal"),
     ("dry_ice", "드라이아이스", "a chunk of pale blue dry ice block with wisps of cold vapor curling off it"),
     ("bowling_ball", "볼링공", "a glossy dark purple bowling ball with three finger holes and a white shine highlight"),
-    # 몸을 지키는 부품(R-71~74). 지금은 tools/art/placeholders.py가 그린 임시 아이콘이다. 이 설명으로 뽑아 --pick하면 덮어쓴다.
+    # 몸을 지키는 부품(R-72~75). 지금은 tools/art/placeholders.py가 그린 임시 아이콘이다. 이 설명으로 뽑아 --pick하면 덮어쓴다.
     ("wood_plank", "나무 판자", "a thick brown wooden plank board with wood grain and two nails, diagonal"),
     ("cork_coaster", "코르크 받침", "a round tan cork trivet coaster with a speckled cork texture"),
     ("vitamin_bottle", "비타민 통", "a small orange vitamin pill bottle with a white cap and a white label"),

@@ -110,7 +110,7 @@ namespace TapedLoaded.Presentation.Audio
                     PlayAt(Sfx.Hit, e.Position, 1f, 0.05f, 0.7f);
                     break;
                 case CombatEventType.Retaliate:
-                    // R-74: 반격. 다친 소리와 같이 나므로 맞은 소리를 낮고 작게 빌려 쓴다.
+                    // R-75: 반격. 다친 소리와 같이 나므로 맞은 소리를 낮고 작게 빌려 쓴다.
                     PlayAt(Sfx.Hit, e.Position, 0.8f, 0.05f, 0.8f);
                     break;
                 case CombatEventType.SteamBlast:

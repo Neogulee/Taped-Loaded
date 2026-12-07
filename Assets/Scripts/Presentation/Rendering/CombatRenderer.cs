@@ -431,7 +431,7 @@ namespace TapedLoaded.Presentation.Rendering
                         Shake(BigExplosionShake);
                         break;
                     case CombatEventType.Retaliate:
-                        // R-74: 맞는 순간 주인공 둘레로 가시가 확 돋는다. 반경만큼 고리와 흰 파편.
+                        // R-75: 맞는 순간 주인공 둘레로 가시가 확 돋는다. 반경만큼 고리와 흰 파편.
                         AddRing(e.Position, e.Value * 2f, KillColor, 0.2f);
                         SpawnSparks(e.Position, Color.white, 10, 6f, 0.25f, 2);
                         break;

@@ -49,7 +49,7 @@ namespace TapedLoaded.Domain.Combat
         /// <summary>과열되는 순간 플레이어 둘레에 증기가 터졌다(R-56). 값은 반경.</summary>
         SteamBlast,
 
-        /// <summary>주인공이 맞아서 둘레에 반격이 터졌다(R-74). 값은 반경. 총 번호는 반격한 총.</summary>
+        /// <summary>주인공이 맞아서 둘레에 반격이 터졌다(R-75). 값은 반경. 총 번호는 반격한 총.</summary>
         Retaliate,
 
         /// <summary>불타는 적에게서 둘레로 불이 번졌다(R-58). 값은 반경. 위치는 번진 적.</summary>

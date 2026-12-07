@@ -13,13 +13,13 @@ using TapedLoaded.Domain.Stats;
 namespace TapedLoaded.Tests
 {
     /// <summary>
-    /// 몸을 지키는 부품: R-71 체력·방어력·재생(세 총을 더해 주인공에게, 과적이면 준다), R-72 적중 회복, R-73 부수면 회복, R-74 반격.
+    /// 몸을 지키는 부품: R-72 체력·방어력·재생(세 총을 더해 주인공에게, 과적이면 준다), R-73 적중 회복, R-74 부수면 회복, R-75 반격.
     /// </summary>
     public sealed class BodyPartTests
     {
         private readonly GunRules _rules = new GunRules();
 
-        // ───────── R-71: 몸 능력치 ─────────
+        // ───────── R-72: 몸 능력치 ─────────
 
         [Test]
         public void BodyStats_FromEveryGun_AddUpOnThePlayer()
@@ -99,7 +99,7 @@ namespace TapedLoaded.Tests
             Assert.AreEqual(90f, world.Player.Health, 1e-3f, "는 만큼 지금 체력도 는다");
         }
 
-        // ───────── R-72: 적중 회복 ─────────
+        // ───────── R-73: 적중 회복 ─────────
 
         [Test]
         public void LifeSteal_HealsOnlyOnTheBulletsFirstHit()
@@ -119,7 +119,7 @@ namespace TapedLoaded.Tests
             Assert.AreEqual(55f, world.Player.Health, 1e-3f);
         }
 
-        // ───────── R-73: 부수면 회복 ─────────
+        // ───────── R-74: 부수면 회복 ─────────
 
         [Test]
         public void KillHeal_HealsWhenThisGunBreaksAnEnemy()
@@ -135,7 +135,7 @@ namespace TapedLoaded.Tests
             Assert.AreEqual(53f, world.Player.Health, 1e-3f);
         }
 
-        // ───────── R-74: 반격 ─────────
+        // ───────── R-75: 반격 ─────────
 
         [Test]
         public void Retaliate_HitsEnemiesAroundThePlayer_WithThisGunsDamage()
@@ -192,13 +192,13 @@ namespace TapedLoaded.Tests
 
             var plankGun = new Gun(start, _rules);
             plankGun.Attach(minter.Mint(parts.WoodPlank, random));
-            Assert.That(plankGun.Build.Stats.BodyHealth, Is.InRange(25f, 35f));
+            Assert.AreEqual(30f, plankGun.Build.Stats.BodyHealth, 1e-3f);
 
             var panGun = new Gun(start, _rules);
             float bareDamage = panGun.Build.Stats.Damage;
             panGun.Attach(minter.Mint(parts.FryingPan, random));
             Assert.Greater(panGun.Build.Stats.Damage, bareDamage, "프라이팬은 피해도 올린다");
-            Assert.That(panGun.Build.Stats.BodyDefense, Is.InRange(8f, 12f));
+            Assert.AreEqual(10f, panGun.Build.Stats.BodyDefense, 1e-3f);
         }
 
         private static PartDefinition BodyPart(string id, float health, float defense, float regen) =>
