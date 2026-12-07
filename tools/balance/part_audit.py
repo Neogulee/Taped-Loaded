@@ -109,17 +109,18 @@ class Part:
                 self.pct[stat] = self.pct.get(stat, 0) + v
             else:
                 self.mul[stat] = self.mul.get(stat, 1) * v
-        for a, b, r in re.findall(r"Explode\(([\d.]+f), ([\d.]+f), ([\d.]+f)\)", text):
-            self.explode += mid(a, b)
-            self.notes.append(f"폭발 {mid(a, b) * 100:.0f}%")
-        for a, b, d in re.findall(r"Burn\(([\d.]+f), ([\d.]+f), ([\d.]+f)\)", text):
-            self.burn = max(self.burn, mid(a, b))
+        # 적중 효과는 모두 고정값이다(R-71): Explode(비율, 반경), Burn(비율, 시간), Chain(확률, 횟수, 거리, 비율), Slow(비율, 시간)
+        for a, r in re.findall(r"Explode\(([\d.]+f), ([\d.]+f)\)", text):
+            self.explode += num(a)
+            self.notes.append(f"폭발 {num(a) * 100:.0f}%")
+        for a, d in re.findall(r"Burn\(([\d.]+f), ([\d.]+f)\)", text):
+            self.burn = max(self.burn, num(a))
             self.burn_duration = max(self.burn_duration, num(d))
-            self.notes.append(f"화상 {mid(a, b) * 100:.0f}%/초·{num(d):g}초")
-        for a, b, jumps, _rng, ratio in re.findall(r"Chain\(([\d.]+f), ([\d.]+f), (\d+), ([\d.]+f), ([\d.]+f)\)", text):
-            self.notes.append(f"연쇄 {mid(a, b) * 100:.0f}%·{jumps}번·{num(ratio) * 100:.0f}%")
-        for a, b, d in re.findall(r"Slow\(([\d.]+f), ([\d.]+f), ([\d.]+f)\)", text):
-            self.notes.append(f"둔화 {mid(a, b) * 100:.0f}%·{num(d):g}초")
+            self.notes.append(f"화상 {num(a) * 100:.0f}%/초·{num(d):g}초")
+        for a, jumps, _rng, ratio in re.findall(r"Chain\(([\d.]+f), (\d+), ([\d.]+f), ([\d.]+f)\)", text):
+            self.notes.append(f"연쇄 {num(a) * 100:.0f}%·{jumps}번·{num(ratio) * 100:.0f}%")
+        for a, d in re.findall(r"Slow\(([\d.]+f), ([\d.]+f)\)", text):
+            self.notes.append(f"둔화 {num(a) * 100:.0f}%·{num(d):g}초")
         for a in re.findall(r"Knockback\(([\d.]+f)\)", text):
             self.notes.append(f"밀치기 {num(a):g}칸")
         if "PerOtherTag" in text:

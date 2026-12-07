@@ -195,7 +195,8 @@ classDiagram
 - **예상 DPS는 적중 효과가 자기 몫을 적는다(R-28).** `GunBuild`는 빌드를 만들 때 `DamageEstimate`에 탄 피해를 넣고, 적중 효과 중 `IDamageEstimating`을 구현한 것(폭발, 화상)에게 자기 몫을 적게 한다. 연쇄·둔화·밀치기는 한 마리 기준으로 피해를 더하지 않으므로 구현하지 않는다(ISP). 화상이 겹치지 않는다는 규칙은 `DamageEstimate.AddBurn`이 전투 규칙과 똑같이(가장 센 것만) 따른다. `IBuildSink`와 같은 모으는 그릇(Collecting Parameter)이라, 새 피해 효과도 이 계산을 고치지 않고 끼어든다. 값은 빌드를 만들 때 한 번만 계산한다. HUD가 매 프레임 읽기 때문이다.
 - **범위는 정의에, 굴린 값은 인스턴스에(Type Object).** `PartDefinition`은 줄마다 `EffectRange`(최소·최대)를 갖고, `PartInstance`는 만들어질 때 한 번 굴린 실제 효과를 갖는다(R-20). 빌드 계산은 인스턴스의 굴린 효과만 보므로 `GunBuildCalculator`는 범위를 모른다.
 - **사잇값은 효과가 스스로 만든다.** 효과마다 숫자 구성이 달라서(폭발은 비율·반경, 연쇄는 확률·횟수…) 범위 쪽에서 일반적으로 섞을 수 없다. 그래서 각 효과가 `IRollableEffect.Lerp`로 같은 종류의 다른 효과와 섞는 법을 안다(Information Expert). 다른 스탯끼리 섞는 실수는 `EffectRange`를 만들 때 바로 예외가 난다.
-- **고정 효과는 난수를 쓰지 않는다.** 범위 없는 줄은 굴리지 않으므로, 콘텐츠에 범위를 추가하지 않는 한 기존 시드의 결과가 바뀌지 않는다(NFR-02).
+- **고정 효과는 난수를 쓰지 않는다.** 범위 없는 줄은 굴리지 않으므로, 콘텐츠에 범위를 추가하지 않는 한 기존 시드의 결과가 바뀌지 않는다(NFR-02). R-71로 콘텐츠의 범위를 모두 없애서 부품을 얻을 때 난수를 하나도 쓰지 않는다(그때 시드별 결과가 한 번 바뀌었다).
+- **굴림 장치는 남긴다(R-71).** 콘텐츠는 모두 고정값이지만 `EffectRange`·`IRollableEffect.Lerp`·범위 설명기는 그대로 둔다. 강화·품질처럼 같은 부품의 세기를 나누는 규칙이 생기면 다시 쓴다. `BuiltInParts`에는 범위를 만드는 도우미가 없어서 콘텐츠에 범위를 넣으려면 도우미부터 되살려야 하고, `ContentTests.EveryPart_EffectsAreFixed`가 막는다.
 - **범위 표시는 App이 한다.** 카드의 "피해 −6 [−7~−5]"(~~"피해 +27% [20~35%]"~~, R-42)는 `PartTextFormatter`가 효과 종류별로 등록한 범위 설명기로 만든다. 굴린 값과 정의의 범위를 그대로 보여 준다.
 - **보이는 수치는 정수, 칸은 도메인에 둔다(R-42).** "1이 실제로 얼마인지"(`GunStatInfo.DisplayStep`)는 굴림을 반올림하는 데도 필요해서 Domain에 둔다. App은 `TextUtil.Stat`으로 값 ÷ 칸을 보여 주고, 배수는 `TextUtil.Times`로 ×N·÷N으로 쓴다. 콘텐츠는 `Points(stat, n)`으로 보이는 숫자 그대로 적는다(공속 +3 = `Points(FireRate, 3)` = 초당 +0.3발). 내부 계산식(기본 + 고정값) × (1 + 비율) × 배수는 그대로라 화염 방사의 ÷7은 고정값 뒤에 걸린다. `ContentTests.EveryShownNumber_IsAWholeNumber`가 모든 부품의 보이는 숫자를 지킨다. 퍼센트를 고정값으로 옮기며 달라진 점: 시작 총이 셋 다 같아서 고정값이 어느 총에서나 같은 가치이고, 피해 부작용을 여러 개 쌓으면 퍼센트보다 아프다(바닥 1).
 - **강해지는 탄은 크기는 스탯, 차례는 사격 상태(R-31).** "열 가득일 때 +80%", "과열 뒤 탄 +175%", "큰 탄 +140%"는 `GunStat`이라서 부품이 다른 스탯처럼 더하고, 범위 굴림·한도·미리보기를 그대로 탄다. 지금 열이 얼마인지, 과열 뒤 탄이 몇 발 남았는지, 몇 번째 발인지는 전투 중에만 있는 상태라 `GunMount`가 든다(아래 2절). 빌드는 정적인 값만 안다.
@@ -1113,7 +1114,7 @@ sequenceDiagram
 | R-13 건너뛰기 | `EconomyRules.SkipReward`, `RunSession.SkipReward` | `EconomyTests.SkipReward_*`, `RunSessionTests.SkipReward_PaysScrap` |
 | R-18 희귀도 드롭 | `RarityDefinition.DropWeightAt`, `OfferGenerator.WeightOf`, `RunSession.OpenShop` | `OfferGeneratorTests.RarityWeight_*`, `ContentTests.Rarities_AreFourTiers_*` |
 | R-19 난이도 | `CombatWorld`(체력 배율), `WaveDirector`(등장 속도) | `CombatWorldTests.LaterStages_SpawnTougherEnemies` |
-| R-20 효과 굴림 | `EffectRange`, `IRollableEffect`, `PartInstance`, `PartMinter`, `PartTextFormatter.DescribeLine` | `EffectRangeTests`, `TextFormattingTests`, `ContentTests.EveryRange_*`, `EveryPart_BuildsAValidGun_*` |
+| R-20 효과 굴림(장치만, 콘텐츠는 R-71로 고정) | `EffectRange`, `IRollableEffect`, `PartInstance`, `PartMinter`, `PartTextFormatter.DescribeLine` | `EffectRangeTests`, `TextFormattingTests`, `ContentTests.EveryRange_*`, `EveryPart_BuildsAValidGun_*` |
 | R-21 화상 | `OnHitBurnEffect`, `BurnTrigger`, `CombatWorld.TickBurn` | `CombatWorldTests.Burn_KeepsDamagingAfterTheHit`, `Burn_DoesNotKeepTheEnemyFlashing`(화상 피해는 번쩍임을 켜지 않는다) |
 | R-22 밀치기 | `OnHitKnockbackEffect`, `KnockbackTrigger`, `CombatWorld.TakeKnockbackStep` | `CombatWorldTests.Knockback_PushesEnemyAlongTheShot` |
 | R-23 치명타 | `GunStat.CritChance/CritMultiplier`, `Projectile.MakeCritical`, `GunStats.ExpectedCritFactor` | `CombatWorldTests.CriticalHit_MultipliesDamage`, `GunBuildTests.Crit_*` |
@@ -1161,6 +1162,7 @@ sequenceDiagram
 | 키보드 선택(요구사항 규칙 20) | `ImGuiScreenHost.ConsumeKey`, `ImGuiScreen`의 `KeyPressed/NumberPressed/ArrowPressed/ConfirmPressed`, 보상·작업대·상점의 `HandleKeys`, 다음 방 보기(Enter 출발)·결과 화면 | 없음(IMGUI라 플레이로 확인) |
 | R-34 보강 | `Gun.Reinforce`, `GunBuildCalculator`, `EconomyRules.ReinforceCost`, `RunSession.TryReinforce`, `WorkbenchState.OnReinforce`, `WorkbenchScreen` | `EconomyTests.ReinforceCost_*`, `RunSessionTests.Reinforce_*`, `GunBuildTests.Reinforce_*`, `GameFlowTests.Workbench_Reinforce_*` |
 | R-24·R-70 카드 분량(2줄), 붙이기 미리보기 | `PartTextFormatter.CreateCard`, `Gun.PreviewWith`, `GunTextFormatter.CreatePreview`, `RewardScreen`, `WorkbenchScreen`, `ShopScreen` | `ContentTests.EveryPart_HasAtMostTwoEffectLines`, `TextFormattingTests.RangedLine_*`, `GunPreview_*`, `GunBuildTests.PreviewWith_*` |
+| R-71 고정 수치 | `BuiltInParts`(범위 도우미 없음) | `ContentTests.EveryPart_EffectsAreFixed` |
 | R-26 부품별 희귀도, R-14 가격 | `PartDefinition.Rarity`, `BuiltInRarities`, `EconomyRules.ValueOf/PriceOf/SellValueOf`, `EconomyRules.ShopPriceRatio` | `GunBuildTests.Rarity_DoesNotScaleEffects`, `EffectRangeTests.RolledValue_IsAppliedAsIs`, `EconomyTests.ShopPrice_*`(희귀도 배율 뒤 0.6, 분해 가치와 부품 값 사이), `EconomyTests.SellValue_*`, `ContentTests.EveryPart_HasACatalogRarity_*` |
 | NFR-02 결정성 | `SplitMix64Random`, `RunSession`(다음 방을 정하는 때가 행동으로만 정해짐, R-68) | `RunSessionTests.SameSeed_ProducesSameRouteAndOffers`, `RunSessionTests.Route_NextRoomIsFixedBeforeEntering_AndEnteringTwiceIsRejected` |
 | NFR-03 테스트 가능성 | 순수 C# 계층 전체, CI(`ci/`의 .NET 프로젝트, `.github/workflows/ci.yml`) | Unity 없이 도는 EditMode 테스트 전체. 푸시마다 CI가 `ArtAssetTests` 4개를 뺀 172개를 돈다 |
