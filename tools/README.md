@@ -8,6 +8,8 @@ Unity 밖에서 쓰는 개발 도구. 모두 Python 3.9 이상이고, Unity는 �
 | `ci/status.py` | 푸시한 뒤 | 그 커밋의 CI(컴파일·EditMode 테스트) 결과를 기다렸다가 보여 준다. 실패한 테스트 이름·메시지, 컴파일 오류 파일:줄, 정적 점검 새 지적. Checks API를 `gh`로 읽는다 |
 | `ci/status.py --save 제목 파일` | 밸런스 측정 결과를 받을 때 | 그 제목의 notice 조각을 순서대로 붙여 파일로 쓴다. 예) `--save "부품 밸런스 측정" /tmp/balance.md`, `--save "부품 조합 측정" /tmp/pairs.md` |
 | `ci/TapedLoaded.Balance/focus.txt`, `builds.txt` | 새 부품을 넣거나 빌드를 견줄 때 | "부품 조합 측정"(CI, `--pairs`)이 읽는다. `focus.txt`의 부품은 짝 전체를 시너지 순서로 따로 적고, `builds.txt`의 빌드(`이름 \| 1번 총 \| 2번 총 \| 3번 총`, 부품 id는 쉼표로)는 총 셋이 함께 쏘게 해서 잰다. 결과 읽는 법은 `docs/balance-notes.md` 5절 |
+| `ci/status.py --save "런 시뮬레이션" 파일` | 런 시뮬레이션 결과를 받을 때 | 커밋 메시지에 `[sim]`(판 수를 바꾸려면 `[sim 200]`)을 넣고 푸시하면 CI가 봇으로 한 판 전체를 돌린다(`ci/TapedLoaded.Balance --runs`, `docs/balance-simulator.md`). 결과 읽는 법은 `docs/balance-notes.md` 7절. main에 시험 커밋을 쌓지 말고 브랜치에서 돌린다 |
+| `git/push_check.py` | main에 푸시하기 직전 | `git fetch` 뒤 최신 main이 HEAD의 조상인지(아니면 rebase부터), 내 커밋 묶음이 바로 앞 8커밋이 넣은 줄·파일을 지우는지 본다. 2026-12-07의 덮어쓰기 두 번(507479c, 979ad5f)을 모두 잡는다. 일부러 고친 줄도 걸리니 목록을 보고 판단한다. CI의 "main 덮어쓰기 점검"이 main 푸시마다 같은 것을 경고 주석으로 남긴다 |
 | `ci/notice_file.py` | CI 안에서 | 파일 내용을 notice 주석으로 남긴다. 주석 하나가 4KB 남짓에서 잘려서 줄 단위로 나눈다 |
 | `ci/trx_annotations.py` | CI 안에서 | `dotnet test`의 .trx를 GitHub 주석(통과 수, 실패마다 한 줄)으로 바꾼다. 직접 돌릴 일은 없다 |
 | `check_csharp.py` | C# 코드를 고친 뒤 | 정적 점검 셋을 돌리고, 알려진 오탐을 뺀 **새 지적만** 보여 준다 |

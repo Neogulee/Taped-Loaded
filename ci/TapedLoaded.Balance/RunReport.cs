@@ -47,6 +47,7 @@ namespace TapedLoaded.Balance
             AppendStrategyTable(sb, strategies, records);
             AppendPairedTable(sb, strategies, records);
             AppendDeathTable(sb, strategies, records);
+            AppendRoomTable(sb, strategies, records);
             AppendBuildTable(sb, strategies, records);
             AppendTopBuilds(sb, strategies, records);
             AppendFavorites(sb, strategies, records);
@@ -130,6 +131,30 @@ namespace TapedLoaded.Balance
             }
         }
 
+        /// <summary>방마다 들어간 횟수 대비 거기서 진 비율. 어느 방이 유난히 어려운지 본다(방은 런이 무작위로 정한다, R-68).</summary>
+        private static void AppendRoomTable(StringBuilder sb, IRunStrategy[] strategies, RunRecord[][] records)
+        {
+            List<string> rooms = new BuiltInContentCatalog().CombatRooms.Select(r => r.DisplayName).ToList();
+            sb.Append("\n### 전투 방마다 진 비율 (그 방에 들어간 횟수 중)\n\n| 전략 |");
+            foreach (string room in rooms) sb.Append(' ').Append(room).Append(" |");
+            sb.Append(" 1스테이지에서 진 방 |\n|---|");
+            foreach (string _ in rooms) sb.Append("---|");
+            sb.Append("---|\n");
+            for (int s = 0; s < strategies.Length; s++)
+            {
+                sb.Append($"| {strategies[s].Name} |");
+                foreach (string room in rooms)
+                {
+                    int entered = records[s].Sum(r => r.RoomsEntered.Count(x => x == room));
+                    int lost = records[s].Count(r => !r.Victory && r.DeathRoom == room);
+                    sb.Append(entered == 0 ? " · |" : $" {lost / (float)entered:P0} ({entered}) |");
+                }
+
+                var first = records[s].Where(r => !r.Victory && r.DeathStage == 0).GroupBy(r => r.DeathRoom).OrderByDescending(g => g.Count());
+                sb.Append(' ').Append(string.Join(", ", first.Select(g => $"{g.Key} {g.Count()}"))).Append(" |\n");
+            }
+        }
+
         private static void AppendBuildTable(StringBuilder sb, IRunStrategy[] strategies, RunRecord[][] records)
         {
             sb.Append("\n### 끝난 빌드\n\n| 전략 | 총마다 부품(많은 순) | 예상 DPS 합 | 가장 센 총 몫(예상 DPS) | 가장 많이 깎은 총 몫(실제) | 과적 총 | 체력·방어력 몫 | 재생 몫 |\n");
@@ -158,7 +183,7 @@ namespace TapedLoaded.Balance
         private static void AppendTopBuilds(StringBuilder sb, IRunStrategy[] strategies, RunRecord[][] records)
         {
             var parts = PartNames();
-            sb.Append("\n### 예상 DPS가 가장 큰 총 (모든 전략, 상위 6판)\n\n| 전략 | 결과 | 예상 DPS | 실제 DPS(런 평균) | 실제로 깎은 몫 | 적재율 | 부품 |\n|---|---|---|---|---|---|---|\n");
+            sb.Append("\n### 예상 DPS가 가장 큰 총 (모든 전략, 상위 6판)\n\n| 전략 | 결과 | 예상 DPS | 실제로 깎은 몫 | 적재율 | 보스 처치 | 부품 |\n|---|---|---|---|---|---|---|\n");
             var all = new List<(string strategy, RunRecord record, int gun)>();
             for (int s = 0; s < strategies.Length; s++)
             {
@@ -174,8 +199,8 @@ namespace TapedLoaded.Balance
                 RunRecord r = row.record;
                 float dealt = r.GunDamageDealt.Sum() > 0f ? r.GunDamageDealt[row.gun] / r.GunDamageDealt.Sum() : 0f;
                 string result = r.Victory ? "이김" : $"{r.DeathStage + 1}에서 짐";
-                float actual = r.CombatSeconds > 0f ? r.GunDamageDealt[row.gun] / r.CombatSeconds : 0f;
-                sb.Append($"| {row.strategy} | {result} | {r.GunDps[row.gun]:0} | {actual:0} | {dealt:P0} | {r.GunLoad[row.gun]:0.00} | {Summarize(r.GunParts[row.gun], parts)} |\n");
+                string bossTime = r.Victory ? $"{r.BossSeconds:0}초" : "·";
+                sb.Append($"| {row.strategy} | {result} | {r.GunDps[row.gun]:0} | {dealt:P0} | {r.GunLoad[row.gun]:0.00} | {bossTime} | {Summarize(r.GunParts[row.gun], parts)} |\n");
             }
 
             sb.Append("\n중앙값(전략별 예상 DPS 합): ");
@@ -223,7 +248,7 @@ namespace TapedLoaded.Balance
         {
             var bosses = records.SelectMany(rs => rs).Where(r => r.BossName != null).Select(r => r.BossName).Distinct().OrderBy(n => n).ToList();
             if (bosses.Count == 0) return;
-            sb.Append("\n### 보스 (보스까지 간 판에서 이긴 비율)\n\n| 전략 |");
+            sb.Append("\n### 보스 (보스까지 간 판에서 이긴 비율, 이긴 판의 평균 처치 시간)\n\n| 전략 |");
             foreach (string b in bosses) sb.Append(' ').Append(b).Append(" |");
             sb.Append("\n|---|");
             foreach (string _ in bosses) sb.Append("---|");
@@ -234,7 +259,9 @@ namespace TapedLoaded.Balance
                 foreach (string b in bosses)
                 {
                     var reached = records[s].Where(r => r.BossName == b).ToList();
-                    sb.Append(reached.Count == 0 ? " · |" : $" {reached.Count(r => r.Victory) / (float)reached.Count:P0} ({reached.Count}판) |");
+                    var won = reached.Where(r => r.Victory).ToList();
+                    string time = won.Count > 0 ? $", {won.Average(r => r.BossSeconds):0}초" : string.Empty;
+                    sb.Append(reached.Count == 0 ? " · |" : $" {won.Count / (float)reached.Count:P0} ({reached.Count}판{time}) |");
                 }
 
                 sb.Append('\n');

@@ -40,6 +40,7 @@ namespace TapedLoaded.Balance
 
                 run.EnterNextStage();
                 var room = run.CurrentNode.Room;
+                record.RoomsEntered.Add(room.DisplayName);
                 var world = new CombatWorld(run.CreateCombatSetup(), run.CreateCombatRandom());
                 bool boss = world.Goal.Kind == StageGoalKind.DefeatBoss;
                 float cap = boss ? BossTimeLimit : rules.Map.StageDurationSeconds + 5f;
@@ -92,7 +93,12 @@ namespace TapedLoaded.Balance
                     break;
                 }
 
-                if (boss) record.BossName = room.Boss != null ? room.Boss.DisplayName : room.DisplayName;
+                if (boss)
+                {
+                    record.BossName = room.Boss != null ? room.Boss.DisplayName : room.DisplayName;
+                    record.BossSeconds = world.Elapsed;
+                }
+
                 run.CompleteCurrentStage();
             }
 
@@ -139,6 +145,12 @@ namespace TapedLoaded.Balance
         public string BossName { get; set; }
 
         public bool TimedOut { get; set; }
+
+        /// <summary>들어간 방 이름(차례대로). 마지막이 끝난 방이다.</summary>
+        public List<string> RoomsEntered { get; } = new List<string>();
+
+        /// <summary>보스를 잡는 데 걸린 시간(초). 못 잡았으면 0.</summary>
+        public float BossSeconds { get; set; }
 
         /// <summary>쓰러진 스테이지에서 간 만큼(버틴 시간 비율, 보스면 깎은 체력 비율). 이기면 0.</summary>
         public float LastStageProgress { get; set; }

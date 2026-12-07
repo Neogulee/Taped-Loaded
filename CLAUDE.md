@@ -24,7 +24,7 @@
 
 - **내 변경만 최신 main 위에 얹는다.** `git fetch` 뒤 `git rebase origin/main`(또는 내 커밋을 `git cherry-pick`)으로 합친다. 충돌은 양쪽 내용을 다 살려서 푼다.
 - **쓰지 않는다**: `git reset --soft origin/main` 뒤 커밋, 다른 브랜치 트리를 그대로 커밋(`commit-tree`), `checkout <브랜치> -- .`, 강제 푸시. 모두 남의 변경을 지운다.
-- **푸시 직전에 확인한다.** `git fetch` 뒤 `git log HEAD..origin/main`이 비어 있지 않으면 main이 바뀐 것이다. 다시 rebase하고, 코드가 겹쳤으면 CI를 다시 본 뒤 올린다. 올린 뒤 `git diff <올리기 전 origin/main> HEAD --stat`에 내가 건드리지 않은 파일이나 지운 줄이 있으면 바로 고친다.
+- **푸시 직전에 `python3 tools/git/push_check.py`를 돌린다.** main이 앞서 있으면(끝 코드 2) rebase부터, 앞 커밋들이 넣은 줄을 지운다고 나오면(1) 일부러 고친 것인지 보고 아니면 되살린다. 손으로 볼 때는: `git fetch` 뒤 `git log HEAD..origin/main`이 비어 있지 않으면 main이 바뀐 것이다. 다시 rebase하고, 코드가 겹쳤으면 CI를 다시 본 뒤 올린다. 올린 뒤 `git diff <올리기 전 origin/main> HEAD --stat`에 내가 건드리지 않은 파일이나 지운 줄이 있으면 바로 고친다. CI의 "main 덮어쓰기 점검"이 경고 주석을 남겼는지도 `tools/ci/status.py`로 본다.
 - 규칙 번호(R-xx)·테스트 개수도 겹칠 수 있다. 합칠 때 최신 main의 마지막 번호와 개수를 보고 내 것을 그 뒤로 옮긴다.
 - main을 덮어쓴 것을 알게 되면 되돌리지 말고, 지워진 쪽 내용을 되살리고 내 변경을 그 위에 다시 얹는 커밋을 올린 뒤 사용자에게 알린다.
 
