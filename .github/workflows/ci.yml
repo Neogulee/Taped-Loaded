@@ -52,6 +52,21 @@ jobs:
           fi
           exit $code
 
+  overwrite:
+    # main 덮어쓰기 점검(tools/git/push_check.py, CLAUDE.md "main에 올리는 법"). main에 올라온 커밋 묶음이
+    # 바로 앞 커밋들이 넣은 줄·파일을 지우면 경고 주석을 남긴다. 일부러 고친 것도 걸리므로 실패로 치지 않는다.
+    name: main 덮어쓰기 점검
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before != '0000000000000000000000000000000000000000' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 50
+
+      - name: 앞 커밋이 넣은 것을 지웠나
+        run: python3 tools/git/push_check.py --range "${{ github.event.before }}..${{ github.sha }}" --warn-only
+
   balance:
     # 부품 밸런스 측정(ci/TapedLoaded.Balance, docs/balance-notes.md). 실패해도 위 작업의 결과와는 따로 본다.
     name: 부품 밸런스 측정

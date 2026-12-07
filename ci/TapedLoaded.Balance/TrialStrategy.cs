@@ -16,15 +16,16 @@ namespace TapedLoaded.Balance
     /// 한 수 앞 봇(docs/balance-simulator.md 4절 "한 수 앞 시뮬레이션", 9절 2단계). 미리보기 숫자를 믿지 않고, 후보마다 실제로 붙여서 짧게 싸워 본다.
     ///
     /// - 후보: 보상 후보 × 총 셋 + 건너뛰기(지금 빌드 그대로). 고물상은 진열대 × 총 셋 + 총마다 보강.
-    /// - 시험 전투 ① 무리: 지금(또는 다음) 방의 적 구성으로 두 스테이지 뒤의 세기에서 <see cref="SwarmSeconds"/>초. 부순 수와 받은 피해를 잰다.
+    /// - 시험 전투 ① 무리: 지금(또는 다음) 방의 적 구성으로 두 스테이지 뒤의 세기에서 <see cref="SwarmSeconds"/>초. 스테이지 한가운데처럼
+    ///   처음부터 적을 둘레에 미리 내보낸다(10 + 3 × 스테이지). 실제로 깎은 체력(넘친 피해 제외)과 받은 피해를 잰다.
     ///   ② 보스: 보스 방 하나(결정마다 무작위)에서 <see cref="BossSeconds"/>초. 보스 체력을 깎은 비율을 잰다.
     ///   간격은 1/30초, 움직임은 <see cref="KiteBot"/>. 한 결정 안의 후보는 모두 같은 씨앗으로 싸워서(공통 난수) 차이만 남긴다.
-    /// - 점수 = (1 − w) × 부순 수 비 + w × 보스 깎은 비 − 0.3 × 늘어난 피해 비. 비는 지금 빌드(건너뛰기) 대비. w = 스테이지 ÷ 6이라 갈수록 보스를 더 본다.
+    /// - 점수 = (1 − w) × 깎은 체력 비 + w × 보스 깎은 비 − 0.3 × 늘어난 피해 비. 비는 지금 빌드(건너뛰기) 대비. w = 스테이지 ÷ 6이라 갈수록 보스를 더 본다.
     /// - 가장 좋은 후보가 지금 빌드보다 <see cref="RerollBelow"/> 덜 나으면 고철이 있을 때 한 번 리롤한다. 지금 빌드가 가장 좋으면 건너뛴다.
     /// </summary>
     public sealed class TrialStrategy : IRunStrategy
     {
-        private const float SwarmSeconds = 15f;
+        private const float SwarmSeconds = 12f;
         private const float BossSeconds = 15f;
         private const float TrialStep = 1f / 30f;
         private const int SwarmSeeds = 2;
@@ -36,7 +37,7 @@ namespace TapedLoaded.Balance
 
         public string Name => "시험 사격";
 
-        public string Description => "후보마다 실제로 붙여 짧게 싸워 본다(무리 15초 × 2 + 보스 15초). 부순 수·보스 깎은 비율·받은 피해로 고른다";
+        public string Description => "후보마다 실제로 붙여 짧게 싸워 본다(미리 둘러싼 무리 12초 × 2 + 보스 15초). 깎은 체력·보스 깎은 비율·받은 피해로 고른다";
 
         public void ResolveReward(RunSession run, RewardOffer offer, IRandom random, RunRecord record)
         {
@@ -170,14 +171,14 @@ namespace TapedLoaded.Balance
 
         private readonly struct Outcome
         {
-            public Outcome(float kills, float hurt, float boss)
+            public Outcome(float swarm, float hurt, float boss)
             {
-                Kills = kills;
+                Swarm = swarm;
                 Hurt = hurt;
                 Boss = boss;
             }
 
-            public float Kills { get; }
+            public float Swarm { get; }
 
             public float Hurt { get; }
 
@@ -207,15 +208,15 @@ namespace TapedLoaded.Balance
 
             public Outcome Measure(Loadout loadout)
             {
-                float kills = 0f;
+                float swarmDamage = 0f;
                 float hurt = 0f;
                 if (_bossWeight < 1f && _swarmRoom != null)
                 {
                     for (int s = 0; s < SwarmSeeds; s++)
                     {
                         var setup = new CombatSetup(loadout, _swarmRoom.Spawns, StageGoal.Survive(999f), _swarmStage, _rules.Combat, _rules.Guns, _swarmRoom.FloorColorHex);
-                        CombatWorld world = Fight(setup, _seed + (ulong)s * 7919UL, SwarmSeconds, ref hurt);
-                        kills += world.Kills;
+                        CombatWorld world = Fight(setup, _seed + (ulong)s * 7919UL, SwarmSeconds, ref hurt, CrowdOf(_swarmStage));
+                        swarmDamage += world.DamageDealt;
                     }
                 }
 
@@ -224,25 +225,48 @@ namespace TapedLoaded.Balance
                 {
                     var setup = new CombatSetup(loadout, _bossRoom.Spawns, StageGoal.DefeatBoss(_bossRoom.Boss), _bossStage, _rules.Combat, _rules.Guns, _bossRoom.FloorColorHex);
                     float ignored = 0f;
-                    CombatWorld world = Fight(setup, _seed ^ 0xB055UL, BossSeconds, ref ignored);
+                    CombatWorld world = Fight(setup, _seed ^ 0xB055UL, BossSeconds, ref ignored, 0);
                     boss = world.Boss != null ? MathUtil.Clamp01(1f - world.Boss.Health / world.Boss.MaxHealth) : 1f;
                 }
 
-                return new Outcome(kills, hurt, boss);
+                return new Outcome(swarmDamage, hurt, boss);
             }
 
             /// <summary>지금 빌드(current) 대비 몇 % 나은지. 0이면 같다.</summary>
             public float Score(Outcome candidate, Outcome current)
             {
-                float swarm = (candidate.Kills + 1f) / (current.Kills + 1f) - 1f;
+                float swarm = (candidate.Swarm + 10f) / (current.Swarm + 10f) - 1f;
                 float boss = (candidate.Boss + 0.02f) / (current.Boss + 0.02f) - 1f;
                 float hurt = (candidate.Hurt - current.Hurt) / (current.Hurt + 20f);
                 return (1f - _bossWeight) * swarm + _bossWeight * boss - HurtWeight * hurt * (1f - _bossWeight);
             }
 
-            private static CombatWorld Fight(CombatSetup setup, ulong seed, float seconds, ref float hurt)
+            /// <summary>스테이지 한가운데처럼 처음부터 적이 있게 미리 내보낼 수. 스테이지가 오를수록 많다.</summary>
+            private static int CrowdOf(int stage) => 10 + 3 * stage;
+
+            private static CombatWorld Fight(CombatSetup setup, ulong seed, float seconds, ref float hurt, int crowd)
             {
                 var world = new CombatWorld(setup, new SplitMix64Random(seed));
+                IReadOnlyList<SpawnEntry> entries = setup.Spawns.Entries;
+                if (crowd > 0 && entries.Count > 0)
+                {
+                    var place = new SplitMix64Random(seed ^ 0x5EEDUL);
+                    float totalWeight = 0f;
+                    for (int i = 0; i < entries.Count; i++) totalWeight += entries[i].Weight;
+                    for (int n = 0; n < crowd; n++)
+                    {
+                        float roll = place.NextFloat() * totalWeight;
+                        int pick = 0;
+                        while (pick < entries.Count - 1 && roll > entries[pick].Weight)
+                        {
+                            roll -= entries[pick].Weight;
+                            pick++;
+                        }
+
+                        Vec2 at = world.Player.Position + Vec2.FromAngleDegrees(place.NextFloat() * 360f) * (7f + 4f * place.NextFloat());
+                        world.SpawnEnemy(entries[pick].Enemy, at);
+                    }
+                }
                 int steps = (int)(seconds / TrialStep);
                 for (int i = 0; i < steps && world.Outcome == CombatOutcome.Ongoing; i++)
                 {

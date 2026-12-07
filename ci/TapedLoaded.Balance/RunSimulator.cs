@@ -23,11 +23,13 @@ namespace TapedLoaded.Balance
     {
         public const float BossTimeLimit = 240f;
 
-        public static RunRecord Play(IRunStrategy strategy, ulong seed)
+        /// <param name="prepare">판을 시작하기 전에 런을 손본다(예: 부품 하나를 들고 시작, <see cref="Gift"/>). 런 난수는 건드리지 않아야 짝 비교가 된다.</param>
+        public static RunRecord Play(IRunStrategy strategy, ulong seed, Action<RunSession> prepare = null)
         {
             var catalog = new BuiltInContentCatalog();
             var rules = GameRules.CreateDefault();
             var run = new RunSession(catalog, rules, seed);
+            prepare?.Invoke(run);
             var decisions = new SplitMix64Random(seed ^ 0x9E3779B97F4A7C15UL);
             var record = new RunRecord(strategy.Name, seed);
             float step = rules.Combat.FixedTimeStep;
@@ -96,6 +98,19 @@ namespace TapedLoaded.Balance
 
             record.Finish(run);
             return record;
+        }
+
+        /// <summary>id 부품 하나를 gunIndex 총에 붙인다(보상을 거치지 않아 런 난수가 그대로다).</summary>
+        public static void Gift(RunSession run, string id, int gunIndex)
+        {
+            foreach (PartDefinition part in run.Catalog.Parts)
+            {
+                if (part.Id != id) continue;
+                run.Loadout[gunIndex].Attach(new PartInstance(90000, part));
+                return;
+            }
+
+            throw new ArgumentException("없는 부품: " + id);
         }
     }
 

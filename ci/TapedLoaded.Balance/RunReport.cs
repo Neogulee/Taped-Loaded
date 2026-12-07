@@ -15,15 +15,16 @@ namespace TapedLoaded.Balance
     ///
     /// - 전략별: 승률, 진행도(클리어한 스테이지 + 마지막 스테이지에서 간 만큼, 0~7), 쓰러진 스테이지, 고른 것, 끝난 빌드.
     /// - 무작위와 견준 차이: 같은 씨앗끼리 짝지어 뺀 평균(±는 짝 차이의 표준오차). 0과 2 표준오차 넘게 떨어져야 차이로 읽는다.
-    /// - 부품: 무작위 봇 판에서 그 부품이 붙은 판과 안 붙은 판의 진행도 차(무작위라 고른 사람 실력이 섞이지 않는다),
-    ///   탐욕+몸 봇이 후보로 봤을 때 집은 비율.
+    /// - 부품: 그 부품 하나를 들고 시작한 무작위 봇과 맨손 무작위 봇의 같은 씨앗 짝 차이(<see cref="AppendPartTable"/>),
+    ///   탐욕+몸·시험 사격 봇이 후보로 봤을 때 집은 비율.
     /// </summary>
     public static class RunReport
     {
         private const string PartBot = "무작위";
         private const string PickBot = "탐욕+몸";
+        private const string TrialBot = "시험 사격";
 
-        public static string Build(int runsPerStrategy)
+        public static string Build(int runsPerStrategy, int giftRuns)
         {
             var clock = Stopwatch.StartNew();
             IRunStrategy[] strategies = RunStrategies.All;
@@ -50,7 +51,7 @@ namespace TapedLoaded.Balance
             AppendTopBuilds(sb, strategies, records);
             AppendFavorites(sb, strategies, records);
             AppendBossTable(sb, strategies, records);
-            AppendPartTable(sb, strategies, records);
+            AppendPartTable(sb, strategies, records, giftRuns);
 
             sb.Append("\n전략: ");
             sb.Append(string.Join(" · ", strategies.Select(x => $"**{x.Name}** = {x.Description}")));
@@ -157,7 +158,7 @@ namespace TapedLoaded.Balance
         private static void AppendTopBuilds(StringBuilder sb, IRunStrategy[] strategies, RunRecord[][] records)
         {
             var parts = PartNames();
-            sb.Append("\n### 예상 DPS가 가장 큰 총 (모든 전략, 상위 6판)\n\n| 전략 | 결과 | 예상 DPS | 실제로 깎은 몫 | 적재율 | 부품 |\n|---|---|---|---|---|---|\n");
+            sb.Append("\n### 예상 DPS가 가장 큰 총 (모든 전략, 상위 6판)\n\n| 전략 | 결과 | 예상 DPS | 실제 DPS(런 평균) | 실제로 깎은 몫 | 적재율 | 부품 |\n|---|---|---|---|---|---|---|\n");
             var all = new List<(string strategy, RunRecord record, int gun)>();
             for (int s = 0; s < strategies.Length; s++)
             {
@@ -173,7 +174,8 @@ namespace TapedLoaded.Balance
                 RunRecord r = row.record;
                 float dealt = r.GunDamageDealt.Sum() > 0f ? r.GunDamageDealt[row.gun] / r.GunDamageDealt.Sum() : 0f;
                 string result = r.Victory ? "이김" : $"{r.DeathStage + 1}에서 짐";
-                sb.Append($"| {row.strategy} | {result} | {r.GunDps[row.gun]:0} | {dealt:P0} | {r.GunLoad[row.gun]:0.00} | {Summarize(r.GunParts[row.gun], parts)} |\n");
+                float actual = r.CombatSeconds > 0f ? r.GunDamageDealt[row.gun] / r.CombatSeconds : 0f;
+                sb.Append($"| {row.strategy} | {result} | {r.GunDps[row.gun]:0} | {actual:0} | {dealt:P0} | {r.GunLoad[row.gun]:0.00} | {Summarize(r.GunParts[row.gun], parts)} |\n");
             }
 
             sb.Append("\n중앙값(전략별 예상 DPS 합): ");
@@ -239,45 +241,65 @@ namespace TapedLoaded.Balance
             }
         }
 
-        private static void AppendPartTable(StringBuilder sb, IRunStrategy[] strategies, RunRecord[][] records)
+        /// <summary>
+        /// 부품마다: 그 부품 하나를 첫 총에 붙이고 시작한 무작위 봇이, 같은 씨앗의 맨손 무작위 봇보다 얼마나 더 갔나(짝 차이).
+        /// 무작위 봇은 그 뒤 고르는 것도 무작위라 고른 사람 실력이 섞이지 않는다. 붙은 판끼리 견주면 오래 간 판일수록 부품이 많아서
+        /// 모든 부품이 좋아 보이므로(생존 편향) 이렇게 잰다. 탐욕+몸·시험 사격 봇이 후보로 봤을 때 집은 비율도 같이 둔다.
+        /// </summary>
+        private static void AppendPartTable(StringBuilder sb, IRunStrategy[] strategies, RunRecord[][] records, int giftRuns)
         {
-            int randomIndex = Array.FindIndex(strategies, x => x.Name == PartBot);
-            int pickIndex = Array.FindIndex(strategies, x => x.Name == PickBot);
-            if (randomIndex < 0) return;
-
+            if (giftRuns <= 0) return;
+            var clock = Stopwatch.StartNew();
             var parts = new BuiltInParts(new BuiltInRarities()).All;
-            RunRecord[] randomRuns = records[randomIndex];
-            RunRecord[] pickRuns = pickIndex >= 0 ? records[pickIndex] : Array.Empty<RunRecord>();
-            var rows = new List<(PartDefinition part, int with, float diff, float error, float pick, int offered)>();
-            foreach (PartDefinition part in parts)
+            var strategy = new RandomStrategy();
+            var baseline = new float[giftRuns];
+            var gifted = new float[parts.Count, giftRuns];
+            Parallel.For(0, (parts.Count + 1) * giftRuns, new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount }, i =>
             {
-                var with = randomRuns.Where(r => r.AllParts.Contains(part.Id)).Select(r => r.Progress).ToList();
-                var without = randomRuns.Where(r => !r.AllParts.Contains(part.Id)).Select(r => r.Progress).ToList();
-                float diff = 0f;
-                float error = 0f;
-                if (with.Count > 1 && without.Count > 1)
+                int p = i / giftRuns - 1;
+                int r = i % giftRuns;
+                ulong seed = GiftSeedOf(r);
+                if (p < 0)
                 {
-                    Stat a = Stat.Of(with);
-                    Stat b = Stat.Of(without);
-                    diff = a.Mean - b.Mean;
-                    error = (float)Math.Sqrt(a.Error * a.Error + b.Error * b.Error);
+                    baseline[r] = RunSimulator.Play(strategy, seed).Progress;
+                    return;
                 }
 
-                int offered = pickRuns.Sum(r => r.Offered.TryGetValue(part.Id, out int n) ? n : 0);
-                int taken = pickRuns.Sum(r => r.Taken.TryGetValue(part.Id, out int n) ? n : 0);
-                rows.Add((part, with.Count, diff, error, offered > 0 ? taken / (float)offered : float.NaN, offered));
-            }
+                string id = parts[p].Id;
+                gifted[p, r] = RunSimulator.Play(strategy, seed, run => RunSimulator.Gift(run, id, 0)).Progress;
+            });
 
-            sb.Append($"\n### 부품 ({PartBot} 판에서 붙은 판 − 안 붙은 판의 진행도, {PickBot}이 후보로 봤을 때 집은 비율)\n\n");
-            sb.Append("| 부품 | 희귀도 | 붙은 판 | 진행도 차 | 집은 비율(본 횟수) |\n|---|---|---|---|---|\n");
-            foreach (var row in rows.OrderByDescending(r => r.diff))
+            int pickA = Array.FindIndex(strategies, x => x.Name == PickBot);
+            int pickB = Array.FindIndex(strategies, x => x.Name == TrialBot);
+            var rows = new List<(PartDefinition part, Stat gain, string pickA, string pickB)>();
+            for (int p = 0; p < parts.Count; p++)
             {
-                string pick = float.IsNaN(row.pick) ? "·" : $"{row.pick:P0} ({row.offered})";
-                string mark = row.with > 1 && Math.Abs(row.diff) > 2f * row.error ? "**" : string.Empty;
-                sb.Append($"| {row.part.DisplayName} | {row.part.Rarity.DisplayName} | {row.with} | {mark}{row.diff:+0.00;-0.00} ±{row.error:0.00}{mark} | {pick} |\n");
+                var diff = new float[giftRuns];
+                for (int r = 0; r < giftRuns; r++) diff[r] = gifted[p, r] - baseline[r];
+                rows.Add((parts[p], Stat.Of(diff), PickRate(records, pickA, parts[p].Id), PickRate(records, pickB, parts[p].Id)));
             }
 
-            sb.Append("\n굵은 글씨는 0과 2 표준오차 넘게 떨어진 것. 무작위 봇은 후보를 고르게 집으므로, 붙은 판이 적은 부품은 희귀해서다.\n");
+            Stat all = Stat.Of(rows.Select(r => r.gain.Mean));
+            sb.Append($"\n### 부품: 하나 들고 시작하면 (무작위 봇 {giftRuns}판, 같은 씨앗의 맨손 판과 견준 진행도 차)\n\n");
+            sb.Append($"맨손 무작위 봇 진행도 {Stat.Of(baseline).Mean:0.00}. 부품 평균 {all.Mean:+0.00;-0.00}. 굵은 글씨는 0과 2 표준오차 넘게 떨어진 것.\n\n");
+            sb.Append($"| 부품 | 희귀도 | 진행도 차 | {PickBot} 집은 비율 | {TrialBot} 집은 비율 |\n|---|---|---|---|---|\n");
+            foreach (var row in rows.OrderByDescending(r => r.gain.Mean))
+            {
+                string mark = Math.Abs(row.gain.Mean) > 2f * row.gain.Error ? "**" : string.Empty;
+                sb.Append($"| {row.part.DisplayName} | {row.part.Rarity.DisplayName} | {mark}{row.gain.Mean:+0.00;-0.00} ±{row.gain.Error:0.00}{mark} | {row.pickA} | {row.pickB} |\n");
+            }
+
+            sb.Append($"\n집은 비율 = 붙인 수 ÷ 후보로 본 수(괄호, 리롤로 다시 본 것 포함). 이 표 {clock.Elapsed.TotalSeconds:0}초.\n");
+        }
+
+        private static ulong GiftSeedOf(int run) => 0xBEEFUL + (ulong)run * 104729UL;
+
+        private static string PickRate(RunRecord[][] records, int strategy, string id)
+        {
+            if (strategy < 0) return "·";
+            int offered = records[strategy].Sum(r => r.Offered.TryGetValue(id, out int n) ? n : 0);
+            int taken = records[strategy].Sum(r => r.Taken.TryGetValue(id, out int n) ? n : 0);
+            return offered == 0 ? "·" : $"{taken / (float)offered:P0} ({offered})";
         }
 
         private readonly struct Stat
