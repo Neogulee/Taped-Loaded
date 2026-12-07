@@ -18,6 +18,16 @@
 - 테스트 개수(`[Test]` + `[TestCase]`)를 README와 05-roadmap에 적어 둔다. 바뀌면 같이 고친다.
 - 요청 범위를 넘는 일은 하기 전에 묻는다. 커밋 메시지는 한국어로 쓴다. 지금까지는 작업 묶음마다 main에 커밋하고 푸시했다.
 
+## main에 올리는 법 (여러 세션이 같은 main에 올린다)
+
+다른 세션이 같은 시각에 main에 올릴 수 있다. 2026-12-07에 두 세션이 서로의 커밋을 한 번씩 덮어썼다(6fc95e3 → 507479c, 507479c·fc66c58 → 979ad5f). 둘 다 강제 푸시가 아니었는데도 일어났다. 작업 폴더의 파일 전체를 새 main으로 올리면 그 사이 남이 바꾼 것이 통째로 빠지기 때문이다.
+
+- **내 변경만 최신 main 위에 얹는다.** `git fetch` 뒤 `git rebase origin/main`(또는 내 커밋을 `git cherry-pick`)으로 합친다. 충돌은 양쪽 내용을 다 살려서 푼다.
+- **쓰지 않는다**: `git reset --soft origin/main` 뒤 커밋, 다른 브랜치 트리를 그대로 커밋(`commit-tree`), `checkout <브랜치> -- .`, 강제 푸시. 모두 남의 변경을 지운다.
+- **푸시 직전에 확인한다.** `git fetch` 뒤 `git log HEAD..origin/main`이 비어 있지 않으면 main이 바뀐 것이다. 다시 rebase하고, 코드가 겹쳤으면 CI를 다시 본 뒤 올린다. 올린 뒤 `git diff <올리기 전 origin/main> HEAD --stat`에 내가 건드리지 않은 파일이나 지운 줄이 있으면 바로 고친다.
+- 규칙 번호(R-xx)·테스트 개수도 겹칠 수 있다. 합칠 때 최신 main의 마지막 번호와 개수를 보고 내 것을 그 뒤로 옮긴다.
+- main을 덮어쓴 것을 알게 되면 되돌리지 말고, 지워진 쪽 내용을 되살리고 내 변경을 그 위에 다시 얹는 커밋을 올린 뒤 사용자에게 알린다.
+
 ## 이 환경의 한계와 도구
 
 - 이 작업 환경에는 C# 컴파일러가 없다. 대신 **CI**(GitHub Actions, `.github/workflows/ci.yml`)가 푸시마다 Domain·Content·App을 진짜 컴파일러로 컴파일하고(C# 9, .NET Standard 2.1) EditMode 테스트를 돌린다(Unity가 필요한 `ArtAssetTests` 4개는 뺀다). C#을 고치면 `python3 tools/check_csharp.py`로 먼저 보고, 푸시한 뒤 `python3 tools/ci/status.py`로 결과를 기다려 실패(테스트 이름·메시지, 컴파일 오류 파일:줄)를 고친다. 프록시가 Actions API(로그)를 막아서 이 도구는 Checks API의 주석만 읽는다. 결과를 보려고 main에 시험 커밋을 쌓지 말고, 여러 번 고쳐야 할 것 같으면 브랜치에서 돌린 뒤 합쳐서 올린다.
