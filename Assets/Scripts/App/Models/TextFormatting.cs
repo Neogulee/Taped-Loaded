@@ -1073,9 +1073,9 @@ namespace TapedLoaded.App.Models
             return $"열: {OverheatText(before)} → {OverheatText(after)}";
         }
 
-        /// <summary>과적 벌점(R-04)을 피해·공속이 몇 % 깎이는지로. 예) "피해·공속 −11%"</summary>
+        /// <summary>과적 벌점(R-04)을 공속이 몇 % 깎이는지로. 예) "공속 −11%"</summary>
         private static string OverloadText(GunBuild build) =>
-            "피해·공속 " + TextUtil.Signed((build.OverloadMultiplier - 1f) * 100f, "0") + "%";
+            "공속 " + TextUtil.Signed((build.OverloadMultiplier - 1f) * 100f, "0") + "%";
 
         private static string LoadLine(GunBuild build)
         {

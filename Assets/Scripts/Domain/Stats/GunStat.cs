@@ -48,7 +48,7 @@ namespace TapedLoaded.Domain.Stats
         /// <summary>열이 가득 찼을 때 기준의 고장 확률(0~1).</summary>
         MalfunctionChance,
 
-        /// <summary>적재 한도. 붙은 부품 무게가 이를 넘으면 피해와 공속이 함께 떨어진다(R-04).</summary>
+        /// <summary>적재 한도. 붙은 부품 무게가 이를 넘으면 연사가 떨어진다.</summary>
         WeightCapacity,
 
         /// <summary>탄 한 발이 치명타가 될 확률(0~1). 발사할 때 정한다(R-23).</summary>

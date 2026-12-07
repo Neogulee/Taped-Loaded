@@ -87,3 +87,21 @@ jobs:
 
       - name: 결과 표를 주석으로
         run: python3 tools/ci/notice_file.py "부품 조합 측정" ci/out/pairs.md
+
+  survival:
+    # 생존 측정(R-66 방어구 밸런스, docs/balance-notes.md 6절). 실제 방의 적과 자동 조종으로 60초를 버티게 해 몸 능력치와 부품의 총·방어구 쓰임을 견준다.
+    name: 생존 측정
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: 측정 (부품마다 총 vs 방어구, 몸 능력치 한 단위의 값)
+        run: dotnet run --project ci/TapedLoaded.Balance/TapedLoaded.Balance.csproj -c Release -- survival ci/out/survival.md
+
+      - name: 결과 표를 주석으로
+        run: python3 tools/ci/notice_file.py "생존 측정" ci/out/survival.md

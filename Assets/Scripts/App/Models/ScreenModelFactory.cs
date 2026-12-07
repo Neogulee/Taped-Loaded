@@ -21,6 +21,7 @@ namespace TapedLoaded.App.Models
     {
         private readonly PartTextFormatter _parts;
         private readonly GunTextFormatter _guns;
+        private readonly ArmorTextFormatter _armor;
 
         public ScreenModelFactory()
             : this(new PartTextFormatter())
@@ -37,6 +38,7 @@ namespace TapedLoaded.App.Models
         {
             _parts = parts ?? throw new ArgumentNullException(nameof(parts));
             _guns = new GunTextFormatter(_parts);
+            _armor = new ArmorTextFormatter(_parts);
         }
 
         /// <summary>새 효과 종류의 설명기를 등록할 때 쓴다.</summary>
@@ -50,6 +52,16 @@ namespace TapedLoaded.App.Models
                 cards[i] = _guns.CreateCard(run.Loadout[i], i, run.Rules.Economy);
             }
 
+            return cards;
+        }
+
+        /// <summary>총 3자루 뒤에 방어구 카드(R-66)를 붙인다. 작업대와 총 정보가 방어구를 네 번째 칸으로 그린다.</summary>
+        public GunCardViewModel[] CreateGunAndArmorCards(RunSession run)
+        {
+            GunCardViewModel[] guns = CreateGunCards(run);
+            var cards = new GunCardViewModel[guns.Length + 1];
+            Array.Copy(guns, cards, guns.Length);
+            cards[guns.Length] = _armor.CreateCard(run.Armor, run.Rules.Economy);
             return cards;
         }
 
@@ -177,22 +189,23 @@ namespace TapedLoaded.App.Models
             return previews;
         }
 
-        /// <summary>이 부품을 총 3자루에 각각 붙였을 때의 미리보기.</summary>
+        /// <summary>이 부품을 총 3자루와 방어구(R-66, 마지막 칸)에 각각 붙였을 때의 미리보기.</summary>
         public GunPreviewViewModel[] CreatePreviews(RunSession run, PartInstance part)
         {
-            var previews = new GunPreviewViewModel[Loadout.GunCount];
-            for (int g = 0; g < previews.Length; g++)
+            var previews = new GunPreviewViewModel[Loadout.GunCount + 1];
+            for (int g = 0; g < Loadout.GunCount; g++)
             {
                 previews[g] = _guns.CreatePreview(run.Loadout[g], g, part);
             }
 
+            previews[Loadout.GunCount] = _armor.CreatePreview(run.Armor, part);
             return previews;
         }
 
         public WorkbenchViewModel CreateWorkbench(RunSession run, string header, string message) => new WorkbenchViewModel
         {
             Header = header ?? string.Empty,
-            Guns = CreateGunCards(run),
+            Guns = CreateGunAndArmorCards(run),
             Reinforce = CreateReinforceOptions(run),
             Bag = CreateBagCards(run),
             BagPreviews = CreateBagPreviews(run),
@@ -205,12 +218,22 @@ namespace TapedLoaded.App.Models
             Message = message,
         };
 
-        /// <summary>R-34: 총마다 "적재 한도 +1 (고철 N)" 버튼.</summary>
+        /// <summary>R-34: 총마다(그리고 방어구, R-66) "적재 한도 +1 (고철 N)" 버튼. 마지막이 방어구다.</summary>
         public ReinforceOptionViewModel[] CreateReinforceOptions(RunSession run)
         {
             float perLevel = run.Rules.Guns.ReinforceCapacityPerLevel;
-            var options = new ReinforceOptionViewModel[Loadout.GunCount];
-            for (int g = 0; g < options.Length; g++)
+            var options = new ReinforceOptionViewModel[Loadout.GunCount + 1];
+            int armorCost = run.ArmorReinforceCost;
+            int armorLevel = run.Armor.Reinforcements;
+            options[Loadout.GunCount] = new ReinforceOptionViewModel
+            {
+                Label = $"적재 한도 +{TextUtil.Num(run.Rules.Body.ReinforceCapacityPerLevel, "0.#")} (고철 {armorCost})",
+                LevelText = armorLevel > 0 ? $"보강 {armorLevel}회" : string.Empty,
+                Cost = armorCost,
+                Affordable = run.Wallet.CanAfford(armorCost),
+            };
+
+            for (int g = 0; g < Loadout.GunCount; g++)
             {
                 int cost = run.ReinforceCostOf(g);
                 int level = run.Loadout[g].Reinforcements;
@@ -253,7 +276,7 @@ namespace TapedLoaded.App.Models
         /// <param name="liveWorld">총 정보를 연 아래에 진행 중인 전투. 없으면 null.</param>
         public GunInfoViewModel CreateGunInfo(RunSession run, CombatWorld liveWorld = null) => new GunInfoViewModel
         {
-            Guns = CreateGunCards(run),
+            Guns = CreateGunAndArmorCards(run),
             Damage = CreateGunDamage(run, liveWorld),
             StageNumber = MathUtil.Min(run.StageIndex + 1, run.TotalStages),
             TotalStages = run.TotalStages,
