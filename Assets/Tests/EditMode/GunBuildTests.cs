@@ -82,10 +82,27 @@ namespace TapedLoaded.Tests
             float halfOver = OverloadFor(7.5f);  // 적재율 1.5
             float doubleLoad = OverloadFor(10f); // 적재율 2.0
 
-            Assert.AreEqual(1f / (1f + 3f * 0.25f), halfOver, 1e-4f);
-            Assert.AreEqual(0.25f, doubleLoad, 1e-4f);
+            Assert.AreEqual(1f / (1f + 1.5f * 0.25f), halfOver, 1e-4f);
+            Assert.AreEqual(1f / (1f + 1.5f), doubleLoad, 1e-4f);
             // 초과분이 두 배면 (1/배율 − 1)은 네 배가 된다.
             Assert.AreEqual(4f * (1f / halfOver - 1f), 1f / doubleLoad - 1f, 1e-3f);
+        }
+
+        [Test]
+        public void Weight_OverCapacity_CutsDamageAndFireRateBySameRatio()
+        {
+            // R-04: 과적은 피해와 공속을 같은 배율로 깎는다. 사거리·탄속 같은 나머지 능력치는 그대로다.
+            var gun = new Gun(TestData.Gun(damage: 20f, fireRate: 2f, weightCapacity: 5f), _rules);
+            GunStats bare = gun.Build.Stats;
+            gun.Attach(TestData.Instance(TestData.Part("heavy", weight: 7.5f)));
+            GunBuild build = gun.Build;
+
+            float multiplier = 1f / (1f + 1.5f * 0.25f);
+            Assert.AreEqual(multiplier, build.OverloadMultiplier, 1e-4f);
+            Assert.AreEqual(20f * multiplier, build.Stats.Damage, 1e-4f);
+            Assert.AreEqual(2f * multiplier, build.Stats.FireRate, 1e-4f);
+            Assert.AreEqual(bare.Range, build.Stats.Range, 1e-4f);
+            Assert.AreEqual(bare.ProjectileSpeed, build.Stats.ProjectileSpeed, 1e-4f);
         }
 
         [Test]
