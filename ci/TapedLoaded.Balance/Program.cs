@@ -26,6 +26,8 @@ namespace TapedLoaded.Balance
     ///
     /// <c>--pairs [파일]</c>이면 부품 짝 측정(<see cref="PairReport"/>): 모든 부품 짝(같은 부품 둘 포함)을 같은 총에 붙여
     /// 같은 장면에서 잰다. 시너지 = 짝의 배율 ÷ 각자 배율의 곱. 1보다 크면 둘이 서로를 키운다.
+    ///
+    /// <c>--runs [판 수] [파일]</c>이면 런 시뮬레이션(<see cref="RunReport"/>): 고르는 법이 다른 봇들이 한 판 전체를 같은 씨앗 묶음으로 돌린다.
     /// </summary>
     public static class Program
     {
@@ -44,6 +46,16 @@ namespace TapedLoaded.Balance
             var parts = new BuiltInParts(new BuiltInRarities());
             var rules = new GunRules();
             Scenario[] scenarios = Scenario.All;
+
+            if (args.Length > 0 && args[0] == "--runs")
+            {
+                // 런 시뮬레이션: --runs [전략마다 판 수] [파일]
+                int runs = args.Length > 1 && int.TryParse(args[1], out int n) ? n : 100;
+                string runReport = RunReport.Build(runs);
+                Console.Write(runReport);
+                if (args.Length > 2) File.WriteAllText(args[2], runReport, new UTF8Encoding(false));
+                return 0;
+            }
 
             if (args.Length > 0 && args[0] == "--pairs")
             {

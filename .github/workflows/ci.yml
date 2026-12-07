@@ -87,3 +87,30 @@ jobs:
 
       - name: 결과 표를 주석으로
         run: python3 tools/ci/notice_file.py "부품 조합 측정" ci/out/pairs.md
+
+  runs:
+    # 런 시뮬레이션(ci/TapedLoaded.Balance --runs, docs/balance-simulator.md, docs/balance-notes.md 7절).
+    # 봇들이 한 판 전체를 수백 번 돌려서 무겁다. 커밋 메시지에 [sim]이 있을 때만 돈다(이 환경은 Actions API로 수동 실행을 못 한다).
+    # 판 수는 [sim] 뒤에 [sim 200]처럼 적으면 바뀐다(기본 100판).
+    name: 런 시뮬레이션
+    if: ${{ contains(github.event.head_commit.message, '[sim') || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: 시뮬레이션 (전략마다 한 판 전체)
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+        shell: bash
+        run: |
+          runs=$(printf '%s' "$MESSAGE" | grep -oE '\[sim [0-9]+\]' | grep -oE '[0-9]+' | head -1 || true)
+          mkdir -p ci/out
+          dotnet run --project ci/TapedLoaded.Balance/TapedLoaded.Balance.csproj -c Release -- --runs "${runs:-100}" ci/out/runs.md
+
+      - name: 결과 표를 주석으로
+        run: python3 tools/ci/notice_file.py "런 시뮬레이션" ci/out/runs.md
