@@ -6,7 +6,11 @@ namespace TapedLoaded.Domain.Guns
     /// <summary>총 공통 규칙: 무게 곡선, 과열, 고장, 강해지는 탄, 보강(R-04~R-06, R-31, R-34). 밸런스 조정용 설정 객체다.</summary>
     public sealed class GunRules
     {
-        public IWeightPenaltyCurve WeightPenalty { get; set; } = new QuadraticOverloadPenalty(3f);
+        /// <summary>
+        /// 과적 곡선(R-04). 배율을 피해와 공속에 둘 다 곱하므로 DPS는 그 제곱만큼 준다.
+        /// 계수 1.5는 공속에만 곱하던 때의 계수 3과 살짝 넘칠 때의 DPS 손해가 비슷하다(적재율 1.2에서 ×0.89 둘 다). 많이 넘치면 더 아프다(적재율 2에서 ×0.25 → ×0.16).
+        /// </summary>
+        public IWeightPenaltyCurve WeightPenalty { get; set; } = new QuadraticOverloadPenalty(1.5f);
 
         /// <summary>작업대에서 고철로 한 번 보강할 때 늘어나는 적재 한도(R-34).</summary>
         public float ReinforceCapacityPerLevel { get; set; } = 1f;

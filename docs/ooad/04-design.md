@@ -134,7 +134,7 @@ classDiagram
     class OnHitKnockbackEffect
     class IWeightPenaltyCurve {
         <<interface>>
-        +FireRateMultiplier(float loadRatio) float
+        +OverloadMultiplier(float loadRatio) float
     }
     class QuadraticOverloadPenalty
 
@@ -493,57 +493,9 @@ classDiagram
 - **다음 방은 런이 정해 둔다(R-68).** `RunSession`이 런을 만들 때와 `CompleteCurrentStage`에서 `RouteGenerator.PickNext`로 다음 방을 하나 정해 `NextNode`에 둔다. 화면은 이 값을 읽기만 하고(작업대 버튼의 방 이름, 다음 방 보기 화면), `EnterNextStage`가 그 방에 들어간다. 처음 물을 때 정하는(lazy) 방식은 쓰지 않았다. 그러면 작업대가 이름을 물었는지에 따라 고물상 진열대를 뽑는 난수 순서가 바뀌어, 같은 시드와 같은 행동인데 결과가 달라진다(NFR-02). 바로 앞 방을 빼는 것도 `PickNext`가 한다: 남은 방 수만큼만 굴리고 앞 방 자리를 건너뛰어서 난수를 한 번만 쓴다. ~~`GetRouteOptions`/`ChooseRoute(int)`로 후보 3개 중 하나를 고른다~~는 방 편향(`LootTable`, `RewardRules.RoomBias`)과 함께 지웠다.
 - **보강도 결제와 변경을 한 번에(R-34).** `RunSession.TryReinforce`가 값(그 총의 보강 횟수로 정해짐)을 치르고 `Gun.Reinforce`를 부른다. 고철이 모자라면 아무것도 바꾸지 않고 `NotEnoughScrap`을 돌려준다.
 
-### 3.1 방어구(R-66)
+### 3.1 ~~방어구(R-66)~~
 
-```mermaid
-classDiagram
-    direction LR
-    class Armor {
-        +Parts
-        +Reinforcements
-        +Build BodyBuild
-        +Attach(part)
-        +PreviewWith(part) BodyBuild
-        +Reinforce()
-    }
-    class BodyContribution {
-        <<value>>
-        +Health
-        +Defense
-        +RegenPerSecond
-        +MoveSpeedRatio
-        +MagnetRatio
-        +Capacity
-        +Of(part, rules)$
-    }
-    class BodyBuild {
-        +MaxHealth
-        +Defense
-        +RegenPerSecond
-        +MoveSpeed
-        +MagnetRadius
-        +LoadRatio
-        +Calculate(parts, combat, rules, reinforcements)$
-    }
-    class BodyRules {
-        +환산 비율
-        +DrawbackScale
-        +BaseWeightCapacity
-        +DamageTakenMultiplier(defense)$
-    }
-    RunSession *-- Armor
-    Armor --> BodyBuild : 계산
-    BodyBuild ..> BodyContribution : 부품마다 더함
-    BodyContribution ..> PartInstance : 효과를 통로에 적용
-    CombatSetup --> BodyBuild : Body
-    CombatWorld ..> BodyBuild : PlayerAvatar를 만든다
-```
-
-- **바꾸는 규칙은 부품 효과를 몰라도 된다.** `BodyContribution.Of`는 부품의 굴린 효과를 "부품을 모르는 통로"(`IBuildSink`만 구현)에 적용한다. 그래서 공격 방식(R-39)과 부품 조건(R-33)은 원래 계약대로 저절로 꺼지고, 적중 효과는 통로가 버린다. 새 효과 종류가 생겨도 방어구 코드는 그대로다(OCP).
-- **부품마다 정해진다.** 변화량은 시작 총 기준 계산표(`BodyRules.Reference*`)에서 잰다. 어느 총에 붙였을지와 상관이 없어서, 방어구 몫은 붙인 순서와 상관없이 그냥 더한다.
-- **총과 같은 모양.** `Armor`는 `Gun`처럼 부품·보강 횟수를 들고 빌드를 캐시하고 `PreviewWith`로 미리보기를 낸다. 결제와 변경은 `RunSession.TakeRewardToArmor`, `TryAttachFromBagToArmor`, `TryReinforceArmor`가 한 번에 한다. 화면은 붙일 곳을 번호로 다루고, 방어구는 `RunSession.ArmorSlot`(3)이다. 흐름 상태(`RewardState`, `WorkbenchState`)가 번호를 보고 총/방어구 행동을 고른다.
-- **전투는 몸 능력치만 안다.** `CombatSetup.Body`(없으면 맨몸)가 `PlayerAvatar`의 최대 체력·방어력·재생·이속·줍는 범위를 정한다. 피해는 `HurtPlayer` 한곳에서 방어력을 곱하고, 재생은 플레이어를 움직인 뒤 더한다. 전투 중 보상으로 방어구가 바뀌면 `CombatState.OnUncovered`가 `CombatWorld.RefreshBody`를 부른다.
-- **화면은 방어구를 네 번째 칸으로 그린다.** `ArmorTextFormatter`가 방어구를 `GunCardViewModel`·`GunPreviewViewModel`과 같은 모양으로 만들어서(기초 능력치 자리에 몸 능력치 다섯) 보상·작업대·고물상·총 정보가 칸 수만 늘려 그대로 그린다.
+2026-12-07에 없앴다(요구사항 규칙 10-1). `Armor`·`BodyBuild`·`BodyContribution`·`BodyRules`, `RunSession`의 방어구 행동(`ArmorSlot`·`TakeRewardToArmor`·`TryAttachFromBagToArmor`·`TryReinforceArmor`), `CombatSetup.Body`와 `PlayerAvatar`의 방어력·재생·줍는 범위, `ArmorTextFormatter`와 네 번째 칸, 생존 측정(`Survival.cs`·`KiteBot.cs`)을 모두 지웠다. 몸 능력치를 다시 넣을 때(체력·방어력 부품) 전투 쪽(받는 피해 × 100 ÷ (100 + 방어력), 재생, 전투 중 최대 체력 갱신)과 생존 측정은 커밋 aecd29e에서 가져다 쓸 수 있다.
 
 ## 4. 애플리케이션 계층
 
@@ -1106,7 +1058,7 @@ sequenceDiagram
 | UC-09 런 끝 | `ResultState` | `GameFlowTests.PlayerDeath_ShowsDefeat`, `ClearingBossStage_*` |
 | UC-10 총 정보, R-27 | `GameFlow.ToggleGunInfo`, `GunInfoState`, `ScreenModelFactory.CreateGunInfo`, `GunInfoScreen`, `UnityInputSource.WasGunInfoPressed` | `GameFlowTests.GunInfo_*`, `PlayerDeath_ShowsDefeat` |
 | R-01 스탯 | `StatSheet`, `StatModifier`, `PartInstance` | `StatsTests`, `GunBuildTests` |
-| R-04 무게 | `QuadraticOverloadPenalty` | `GunBuildTests.Weight_*` |
+| R-04 무게(과적은 피해·공속) | `QuadraticOverloadPenalty`, `GunBuildCalculator`(공속에, 늦은 피해 뒤 피해에), `GunTextFormatter`("피해·공속 −n%") | `GunBuildTests.Weight_*`(`Weight_OverCapacity_CutsDamageAndFireRateBySameRatio`) |
 | R-05, R-06 열기·고장(과열은 다 식어야 풀린다) | `GunMount`, `GunRules`, `GunBuild.SecondsToOverheat`, `GunTextFormatter`(과열까지 시간) | `GunMountTests`, `GunBuildTests.SecondsToOverheat_*`, `TextFormattingTests.Heat_*` |
 | R-41 과열 풀리는 열(온도 조절기) | `GunStat.OverheatRecover`, `GunRules.OverheatRecoverRatioFor`, `GunMount.Tick`, `ShotBoostEstimate`, `BuiltInParts.Thermostat`(부엌), `PartTextFormatter`("과열이 열 45%까지만 식으면 풀림"), `GunTextFormatter`(총 카드 "과열이 열 45%까지 식으면 풀림", 미리보기 특수 수치 "과열 풀리는 열 0% → 45%") | `SpecialPartTests.OverheatRecover_LetsTheGunFireBeforeItIsCold`, `HeatBonusEstimate_MatchesFiringTheMountFor30Seconds`(풀리는 열 0.45 경우), `TextFormattingTests.OverheatRecover_SaysAtWhatHeatTheGunFiresAgain`, `GunCard_ExplainsSpecialShots_*`(총 카드 줄) |
 | R-42 보이는 정수 | `GunStatInfo.DisplayStep`, `StatModifier.LerpTo`(칸에 맞춰 반올림), 적중 효과 `Lerp`(1%), `MathUtil.Snap`, `BuiltInParts.Points`, `TextUtil.Stat`·`Times`, `PartTextFormatter`(고정값·배수·적중 효과 문구), `GunTextFormatter`(총 카드·미리보기의 정수 표기, 과적은 "공속 −11%") | `ContentTests.EveryShownNumber_IsAWholeNumber`, `ContentTests.Rolls_LandOnWholeShownNumbers`, `TextFormattingTests.Stats_AreShownAsWholeNumbers`, `FireModeTests.Texts_ShowTheModeOnCardPreviewAndName_AndASecondTorchAsOff`(공속 ×8 · 피해 ÷7) |
@@ -1152,7 +1104,7 @@ sequenceDiagram
 | R-39 두 번째 방식 부품 | `BuiltInParts.Flamethrower`(사거리 −6을 묶음 안에) | `FireModeTests.GasTorch_SecondOneOnTheSameGun_DoesNotCutTheRangeAgain` |
 | R-49 바뀌는 것은 고르는 화면에, 전부는 총 정보에, 값만 색칠 | `GunTextFormatter.CreatePreview`(`BasicChanges`·`SpecialChanges`), `GunTextFormatter.CreateCard`(`BasicStats` 여섯·`SpecialLines` 기본값에서 달라진 것·`SummaryText`, 과열 풀리는 열 줄), `GunStatLineViewModel`, `ImGuiDraw.PreviewBody`·`BasicStatGrid`·`StatLineText`·`ColorNumbers`·`EffectLine`·`GunSummary`, `RewardScreen`, `GunInfoScreen`, `HudScreen`·`StagePreviewScreen`·`WorkbenchScreen`(DPS 없음) | `TextFormattingTests.GunPreview_ShowsBeforeAndAfter`(바뀐 피해만·관통은 특수로), `GunCard_NamesHitEffects_AndThePreviewAddsTheNewOne`(총 정보 기초 여섯·관통 0은 없음), `GunCard_ExplainsSpecialShots_*`, `GunCard_ShowsPartConditions_AndPreviewWarnsWhenOneSwitchesOff`, `FireModeTests.Texts_*`, `ScreenModelFactoryTests.Workbench_PreviewsEveryBagPartOnEveryGun`. 색칠은 목업과 Unity로 본다 |
 | R-50 실제로 준 피해(총마다, 총 정보에서만) | `CombatWorld.ApplyDamage`(총 자리 받음)·`DamageDealtBy`, `Enemy.BurnGunIndex`, `RunStatistics.DamageDealtBy`·`AddGunDamage`, `RunSession.RecordCombat`, `GameFlow.LiveCombatWorld`·`ToggleGunInfo`(결과 화면에서도), `GunInfoState.Enter`, `ScreenModelFactory.CreateGunInfo`(진행 중 전투 더함), `GunDamageViewModel`, `GunInfoScreen.DrawDamage`(몫 막대) | `CombatWorldTests.DamageDealtBy_CountsEachGunSeparately`, `DamageDealtBy_CountsBurnForTheGunThatLitIt`, `DamageDealtBy_LeavesOutOverkill`, `RunSessionTests.RecordCombat_AddsUpDamageByGun`, `ScreenModelFactoryTests.GunInfo_ShowsEachGunsRunDamageAndShare`, `GunInfo_AddsDamageOfTheFightInProgress`, `Result_LeavesGunDamageToGunInfo`, `GameFlowTests.PlayerDeath_ShowsDefeat`(결과 화면에서 총 정보 열고 닫기). 화면 배치는 Unity로 본다 |
-| R-66 방어구 | `Armor`, `BodyContribution`, `BodyBuild`, `BodyRules`, `RunSession.Armor`·`ArmorSlot`·`TakeRewardToArmor`·`TryAttachFromBagToArmor`·`TryReinforceArmor`, `CombatSetup.Body`, `PlayerAvatar`(방어력·재생·줍는 범위), `CombatWorld.HurtPlayer`·`Regenerate`·`RefreshBody`, `CombatState.OnUncovered`, `RewardState`·`WorkbenchState`(번호 3), `ArmorTextFormatter`, `ScreenModelFactory.CreatePreviews`·`CreateGunAndArmorCards`·`CreateReinforceOptions`, `RewardScreen`·`WorkbenchScreen`(4칸), 생존 측정 `ci/TapedLoaded.Balance/Survival.cs`·`KiteBot.cs` | `ArmorTests`(13개), `ScreenModelFactoryTests.Workbench_PreviewsEveryBagPartOnEveryGun`·`Shop_PreviewsUnsoldParts_AndDropsThePreviewOnceSold`, `GameFlowTests`(총 정보 4칸) |
+| ~~R-66 방어구~~ | ~~`Armor`, `BodyContribution`, `BodyBuild`, `BodyRules`, `RunSession.Armor`·`ArmorSlot`·`TakeRewardToArmor`·`TryAttachFromBagToArmor`·`TryReinforceArmor`, `CombatSetup.Body`, `PlayerAvatar`(방어력·재생·줍는 범위), `CombatWorld.HurtPlayer`·`Regenerate`·`RefreshBody`, `CombatState.OnUncovered`, `RewardState`·`WorkbenchState`(번호 3), `ArmorTextFormatter`, `ScreenModelFactory.CreatePreviews`·`CreateGunAndArmorCards`·`CreateReinforceOptions`, `RewardScreen`·`WorkbenchScreen`(4칸), 생존 측정 `ci/TapedLoaded.Balance/Survival.cs`·`KiteBot.cs`~~ | ~~`ArmorTests`(13개), `ScreenModelFactoryTests.Workbench_PreviewsEveryBagPartOnEveryGun`·`Shop_PreviewsUnsoldParts_AndDropsThePreviewOnceSold`, `GameFlowTests`(총 정보 4칸)~~ → 2026-12-07에 없앴다. 테스트 13개도 지웠다 |
 | R-67 종류별 등장 상한 | `EnemyDefinition.MaxAlive`, `CombatWorld.SpawnWave`·`CountAlive`, `BuiltInEnemies.Sprinkler/Washer` | `CombatWorldTests.WaveSpawns_StopAtPerKindCap_WhileOthersKeepComing`, `CombatWorldTests.BuiltInContent_HeavyShooters_AreCapped` |
 | R-69 붙인 부품이 보인다 | `GunLook`(`ShapeOf`·`TrailsOf`·`TryLumpTag`·`LumpSizeOf`, 대표 부품 표), `GunCostumes`, `GunSkins.TryGetPixels`, `SpriteFactory.Bullet`, `CombatRenderer`(`DrawGuns`·`NoticeAttachments`·`AttachFlashAlpha`, `DrawProjectiles`·`RefreshLook`·`SpawnTrails`·`PlaceBullet`, `MuzzleFlash`) | `GunLookTests` 전체(`Shape_FollowsTheMostCommonTag_LikeTheGunName`, `SignatureParts_ReplaceTheShape_FirstAttachedWins`, `Trails_StackFromEveryPartsTags`, `Lump_UsesTheFirstTag_AndGrowsWithWeight`, `SignatureParts_ExistInTheContent`, `EveryTag_ChangesTheBulletOrItsTrail_ExceptSplitAndReliability`). 그림은 Unity에서 본다 |
 | 효과음(요구사항 규칙 21, NFR-07) | `SoundCue`, `ISoundEffects`, `SilentSoundEffects`, `GameStateBase.PlayResult`, 상태 객체들, `CombatViewGroup`, `CombatEventType.GunFired`, `SoundSynth`, `SoundBank`, `SfxPlayer`, `SoftClipper`, `CombatAudio`, `FlowSounds` | `GameFlowTests.Sounds_FollowWhatHappened_FromDepartToReward`, 흐름 테스트마다 마지막 신호 확인(거절·클리어·보강·패배·사기·승리), `GameFlowTests.CombatViewGroup_PassesEveryCallToEachView`, `CombatWorldTests.GunFired_ComesOncePerVolley_WithTheVolleyDamage`. 소리 자체는 같은 계산을 파이썬으로 돌려 들어 보고 확인했다(유니티 테스트 없음) |

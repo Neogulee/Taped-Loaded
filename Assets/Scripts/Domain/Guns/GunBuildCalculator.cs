@@ -9,7 +9,7 @@ namespace TapedLoaded.Domain.Guns
 {
     /// <summary>
     /// 빌드 계산 절차를 한곳에 모은 순수 객체(Pure Fabrication).
-    /// 1) 기본 스탯과 보강(R-34)을 계산표에 넣고 2) 부품마다 효과를 적용하고 3) 계산한 뒤 3½) 늘어난 탄만큼 피해를 더하고(R-60) 4) 무게 페널티를 연사에 곱한다.
+    /// 1) 기본 스탯과 보강(R-34)을 계산표에 넣고 2) 부품마다 효과를 적용하고 3) 계산한 뒤 3½) 늘어난 탄만큼 피해를 더하고(R-60) 4) 과적 배율을 공속에, 늦게 정해지는 피해까지 더한 뒤 피해에도 곱한다(R-04).
     /// 5) 마지막으로 강해지는 탄의 평균 배율(R-31)을 구해 예상 DPS에 넣는다.
     /// 공격 방식(R-39)은 2)에서 먼저 붙인 방식 부품이 차지하고, 그 방식의 수정치 묶음도 2)에서 다른 부품과 같이 들어간다.
     /// 부품 효과는 같은 총의 다른 부품 수와 태그를 볼 수 있다(R-33). 붙인 순서와 상관없이 총 전체를 세고, 효과를 적용하는 부품 자신은 뺀다.
@@ -59,7 +59,7 @@ namespace TapedLoaded.Domain.Guns
             float capacity = StatLimits.Clamp(GunStat.WeightCapacity, values[(int)GunStat.WeightCapacity]);
             float loadRatio = totalWeight / capacity;
             IWeightPenaltyCurve curve = rules.WeightPenalty ?? new QuadraticOverloadPenalty(0f);
-            float overload = MathUtil.Clamp(curve.FireRateMultiplier(loadRatio), 0.01f, 1f);
+            float overload = MathUtil.Clamp(curve.OverloadMultiplier(loadRatio), 0.01f, 1f);
             values[(int)GunStat.FireRate] *= overload;
 
             // R-63: 열 여유(냉각 − 초당 열)를 피해로. 공속이 무게 페널티까지 다 정해진 뒤라야 셀 수 있어서 맨 끝에서 한다.
@@ -79,6 +79,10 @@ namespace TapedLoaded.Domain.Guns
                 sink.Sheet.Add(StatModifier.Flat(GunStat.Damage, lateDamage));
                 values[(int)GunStat.Damage] = sink.Sheet.Evaluate(GunStat.Damage);
             }
+
+            // R-04: 과적은 공속과 함께 피해도 같은 배율로 깎는다. 늦게 정해지는 피해까지 다 더한 뒤라야 해서 맨 끝에서 한다.
+            // 적중 효과(화상·둔화·밀치기·전기)는 피해와 따로 돌아도 공속이 줄어 걸리는 횟수가 같이 준다.
+            values[(int)GunStat.Damage] *= overload;
 
             var stats = new GunStats(values);
             return new GunBuild(stats, sink.Triggers.ToArray(), totalWeight, capacity, overload, ShotBoostEstimate.For(stats, rules), sink.FireMode);
