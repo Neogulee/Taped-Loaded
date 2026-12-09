@@ -173,14 +173,14 @@ namespace TapedLoaded.Content
 
             RubberGrip = Part("rubber_grip", "고무 손잡이", "꽉 쥐어진다. 더 많이 붙여도 버틴다.", 0.9f, 8,
                 Tags(PartTag.Reliability),
-                Effects(Flat(GunStat.WeightCapacity, 1.25f)),
+                Effects(Flat(GunStat.WeightCapacity, 1.0f)), // 2026-12-09: 1.25 → 1.0. 짐받이와 함께 한 총에 20~30개를 싣게 해 주는 엔진이었다(fun-research 8절)
                 None(),
                 common);
 
             // 적재를 크게 늘리는 대신 연사를 내준다. 고무 손잡이보다 많이 싣고, 공짜는 아니다.
             BikeRack = Part("bike_rack", "자전거 짐받이", "짐을 잔뜩 싣는다. 대신 총이 묵직해서 방아쇠가 굼뜨다.", 1.0f, 8,
                 Tags(PartTag.Reliability),
-                Effects(Flat(GunStat.WeightCapacity, 2.25f)),
+                Effects(Flat(GunStat.WeightCapacity, 1.75f)), // 2026-12-09: 2.25 → 1.75(같은 까닭)
                 Effects(Points(GunStat.FireRate, -1)),
                 common);
 

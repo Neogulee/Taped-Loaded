@@ -33,7 +33,6 @@ namespace TapedLoaded.Domain.Combat
         private readonly SpatialHashGrid _grid;
         private readonly WaveDirector _waves;
         private readonly float _healthMultiplier;
-        private readonly float _bossHealthMultiplier;
 
         private readonly List<Enemy> _enemies = new List<Enemy>(256);
         private readonly Stack<Enemy> _enemyPool = new Stack<Enemy>(256);
@@ -73,8 +72,7 @@ namespace TapedLoaded.Domain.Combat
             _gunRules = setup.GunRules;
             _grid = new SpatialHashGrid(_rules.GridCellSize);
             Arena = new ArenaBounds(_rules.ArenaHalfWidth, _rules.ArenaHalfHeight);
-            _bossHealthMultiplier = 1f + _rules.HealthGrowthPerStage * setup.StageIndex;
-            _healthMultiplier = _bossHealthMultiplier + _rules.HealthGrowthPerStageSquared * setup.StageIndex * setup.StageIndex;
+            _healthMultiplier = 1f + _rules.HealthGrowthPerStage * setup.StageIndex;
 
             float rampSeconds = setup.Goal.Kind == StageGoalKind.Survive
                 ? setup.Goal.SurviveSeconds
@@ -205,7 +203,7 @@ namespace TapedLoaded.Domain.Combat
         {
             if (definition == null) throw new ArgumentNullException(nameof(definition));
             Enemy enemy = _enemyPool.Count > 0 ? _enemyPool.Pop() : new Enemy();
-            enemy.Reset(_nextEnemyId++, definition, Arena.Clamp(position, definition.Radius), definition.IsBoss ? _bossHealthMultiplier : _healthMultiplier);
+            enemy.Reset(_nextEnemyId++, definition, Arena.Clamp(position, definition.Radius), _healthMultiplier);
             _enemies.Add(enemy);
             definition.Behavior.Begin(enemy, this);
             return enemy;

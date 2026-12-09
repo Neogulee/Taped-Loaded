@@ -433,7 +433,7 @@ namespace TapedLoaded.Tests
         [Test]
         public void LaterStages_SpawnTougherEnemies()
         {
-            // R-19·R-80: 적 체력 × (1 + 0.3 × s + 0.08 × s²). 보스는 제곱 항 없이 R-19만.
+            // R-19: 적 체력 × (1 + 0.3 × 스테이지 번호)
             CombatRules rules = TestData.QuietCombatRules();
             var world = new CombatWorld(
                 TestData.Setup(TestData.Loadout(_gunRules), rules: rules, stageIndex: 2),
@@ -441,11 +441,8 @@ namespace TapedLoaded.Tests
 
             Enemy enemy = world.SpawnEnemy(TestData.Enemy(health: 100f), new Vec2(30f, 0f));
 
-            Assert.AreEqual(100f * (1f + rules.HealthGrowthPerStage * 2f + rules.HealthGrowthPerStageSquared * 4f), enemy.MaxHealth, 1e-3f);
+            Assert.AreEqual(100f * (1f + rules.HealthGrowthPerStage * 2f), enemy.MaxHealth, 1e-3f);
             Assert.AreEqual(enemy.MaxHealth, enemy.Health, 1e-3f);
-
-            Enemy boss = world.SpawnEnemy(new EnemyDefinition("boss", "boss", "#FFFFFF", 100f, 0f, 0.5f, 0f, 1, isBoss: true), new Vec2(-30f, 0f));
-            Assert.AreEqual(100f * (1f + rules.HealthGrowthPerStage * 2f), boss.MaxHealth, 1e-3f, "보스는 R-19만");
         }
 
         [Test]
