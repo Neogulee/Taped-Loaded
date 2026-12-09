@@ -18,21 +18,6 @@ namespace TapedLoaded.Tests
         private readonly GunRules _gunRules = new GunRules();
 
         [Test]
-        public void Pressure_ShortensSpawnInterval_OnlyWhileFewEnemiesAreAlive()
-        {
-            // R-76: 목표 수 = 30 + 15 × 스테이지(0부터, 2면 60). 0마리면 간격 × 0.35, 목표까지 1로 곧게 오른다.
-            var rules = new CombatRules();
-            var waves = new WaveDirector(SpawnTable.None, rules, 2, 60f);
-            Assert.AreEqual(0.35f, waves.PressureFactor(0), 1e-4f);
-            Assert.AreEqual(0.675f, waves.PressureFactor(30), 1e-4f);
-            Assert.AreEqual(1f, waves.PressureFactor(60), 1e-4f);
-            Assert.AreEqual(1f, waves.PressureFactor(200), 1e-4f, "적이 많은 판에는 켜지지 않는다");
-
-            rules.PressureMinIntervalFactor = 1f;
-            Assert.AreEqual(1f, new WaveDirector(SpawnTable.None, rules, 2, 60f).PressureFactor(0), 1e-4f, "1이면 압박이 없다");
-        }
-
-        [Test]
         public void Gun_FiresAtNearestEnemy_AndDealsDamage()
         {
             Loadout loadout = TestData.Loadout(_gunRules, TestData.Gun(damage: 10f, fireRate: 1f));

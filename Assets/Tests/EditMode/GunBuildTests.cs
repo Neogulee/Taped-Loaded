@@ -175,6 +175,17 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
+        public void ProjectilesPerVolley_AreCappedByTheRules()
+        {
+            // R-79: 한 번에 쏘는 탄은 GunRules.MaxProjectiles(기본 12)발까지. 탄마다 붙는 피해(R-60 깔때기)도 그 수로 센다.
+            var many = new Gun(TestData.Gun(count: 30f), _rules);
+            Assert.AreEqual(12, many.Build.Stats.ProjectileCount);
+
+            var loose = new Gun(TestData.Gun(count: 30f), new GunRules { MaxProjectiles = 40 });
+            Assert.AreEqual(30, loose.Build.Stats.ProjectileCount);
+        }
+
+        [Test]
         public void SecondsToOverheat_IsCapacityOverHeatBalance()
         {
             // R-05: 발당 5 × 연사 2 − 냉각 6 = 초당 +4, 용량 100 → 25초
@@ -183,19 +194,6 @@ namespace TapedLoaded.Tests
 
             Assert.AreEqual(25f, hot.Build.SecondsToOverheat, 1e-3f);
             Assert.IsTrue(float.IsPositiveInfinity(cool.Build.SecondsToOverheat));
-        }
-
-        [Test]
-        public void ExtraProjectiles_AddHeatPerShot()
-        {
-            // R-79: 발당 열 × (1 + 0.1 × (탄 수 − 1)). 5발이면 × 1.4. 0으로 두면 예전처럼 탄 수와 상관없다.
-            var single = new Gun(TestData.Gun(heatPerShot: 10f, count: 1f), _rules);
-            var five = new Gun(TestData.Gun(heatPerShot: 10f, count: 5f), _rules);
-            Assert.AreEqual(10f, single.Build.Stats.HeatPerShot, 1e-3f);
-            Assert.AreEqual(14f, five.Build.Stats.HeatPerShot, 1e-3f);
-
-            var off = new GunRules { HeatPerExtraProjectile = 0f };
-            Assert.AreEqual(10f, new Gun(TestData.Gun(heatPerShot: 10f, count: 5f), off).Build.Stats.HeatPerShot, 1e-3f);
         }
 
         [Test]

@@ -25,10 +25,11 @@ namespace TapedLoaded.Domain.Guns
         public float HeadroomStep { get; set; } = 2f;
 
         /// <summary>
-        /// R-79: 한 번에 여러 발을 쏘면 그만큼 열이 더 난다. 발당 열 × (1 + 이 값 × (탄 수 − 1)). 0이면 탄 수와 상관없다(예전).
-        /// 탄 수는 곱으로 불어나는데(+자 배관 ×3, 최대 40발) 열은 한 번 쏠 때 한 번만 쌓여서, 무게·열 견제가 탄 수에는 안 걸렸다.
+        /// R-79: 한 번에 쏘는 탄 수의 상한. 탄 수는 곱(+자 배관 ×3)과 탄마다 붙는 효과(깔때기 R-60, 풍선 폭발)로 불어나서,
+        /// 런 시뮬레이션에서 잘 고른 빌드가 한 번에 20~40발을 쏘며 4~6스테이지를 거의 안 맞고 보스를 몇 초에 잡았다(docs/fun-research.md 8절).
+        /// 스탯 안전 범위(StatLimits, 40발)보다 좁은 설계 규칙이다.
         /// </summary>
-        public float HeatPerExtraProjectile { get; set; } = 0.1f;
+        public int MaxProjectiles { get; set; } = 12;
 
         /// <summary>과열되는 순간 터지는 증기 폭발(R-56)의 반경. 플레이어 둘레다.</summary>
         public float OverheatBlastRadius { get; set; } = 3f;
