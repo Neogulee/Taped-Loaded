@@ -46,6 +46,12 @@ namespace TapedLoaded.Domain.Combat
 
         public float HealthGrowthPerStage { get; set; } = 0.3f;
 
+        /// <summary>
+        /// R-80: 보스가 아닌 적의 체력에 더하는 스테이지² 항. 체력 × (1 + 0.3 × s + 이 값 × s²). 빌드가 갖춰진 뒤의 4~6스테이지가 거의 안 맞을 만큼
+        /// 쉬웠다(런 시뮬레이션, docs/fun-research.md 8절). 보스는 중간 빌드가 이미 30~110초 걸려서 R-19 그대로 둔다.
+        /// </summary>
+        public float HealthGrowthPerStageSquared { get; set; } = 0.08f;
+
         public float SpawnRateGrowthPerStage { get; set; } = 0.15f;
 
         public float BounceSearchRadius { get; set; } = 6f;
