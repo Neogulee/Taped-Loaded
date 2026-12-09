@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using TapedLoaded.App.Models;
 using TapedLoaded.Content;
 using TapedLoaded.Domain.Combat;
 using TapedLoaded.Domain.Common;
@@ -45,6 +46,8 @@ namespace TapedLoaded.Balance
                 bool boss = world.Goal.Kind == StageGoalKind.DefeatBoss;
                 float cap = boss ? BossTimeLimit : rules.Map.StageDurationSeconds + 5f;
                 bool timedOut = false;
+                var log = new StageLog(run.StageIndex, room.DisplayName, boss);
+                int steps = 0;
 
                 while (true)
                 {
@@ -56,6 +59,7 @@ namespace TapedLoaded.Balance
                     {
                         RewardOffer offer = run.CreateRewardOffer();
                         record.CountOffer(offer);
+                        record.RewardTimes.Add(record.CombatSeconds + world.Elapsed);
                         strategy.ResolveReward(run, offer, decisions, record);
                         world.RefreshGunBuilds();
                     }
@@ -70,8 +74,13 @@ namespace TapedLoaded.Balance
                     world.Step(step, new CombatInput(KiteBot.Decide(world)));
                     for (int e = 0; e < world.Events.Count; e++)
                     {
-                        if (world.Events[e].Type == CombatEventType.PlayerHurt) record.DamageTaken += world.Events[e].Value;
+                        if (world.Events[e].Type != CombatEventType.PlayerHurt) continue;
+                        record.DamageTaken += world.Events[e].Value;
+                        log.DamageTaken += world.Events[e].Value;
                     }
+
+                    log.SampleHealth(world.Player.Health / MathUtil.Max(1f, world.Player.MaxHealth));
+                    if (++steps % StageLog.SampleEvery == 0) log.SampleCrowd(world);
 
                     if (world.JunkCollectedThisStep > 0) run.AddJunk(world.JunkCollectedThisStep);
                 }
@@ -79,6 +88,10 @@ namespace TapedLoaded.Balance
                 run.RecordCombat(world);
                 record.Kills += world.Kills;
                 record.CombatSeconds += world.Elapsed;
+                log.Seconds = world.Elapsed;
+                log.Kills = world.Kills;
+                log.Died = world.Outcome == CombatOutcome.PlayerDied || timedOut;
+                record.Stages.Add(log);
 
                 if (world.Outcome == CombatOutcome.PlayerDied || timedOut)
                 {
@@ -176,6 +189,23 @@ namespace TapedLoaded.Balance
 
         public int Scrapped { get; set; }
 
+        /// <summary>스테이지마다 기록(재미 지표, <see cref="FunReport"/>). 들어간 차례대로, 마지막이 끝난 스테이지다.</summary>
+        public List<StageLog> Stages { get; } = new List<StageLog>();
+
+        /// <summary>보상 화면이 뜬 때(그 판의 누적 전투 초). 스테이지 사이 시간은 빠진다.</summary>
+        public List<float> RewardTimes { get; } = new List<float>();
+
+        /// <summary>판 전체에서 가장 낮았던 체력 비율(스테이지마다 체력이 다시 찬다). 쓰러지면 0.</summary>
+        public float MinHealthRatio
+        {
+            get
+            {
+                float min = 1f;
+                foreach (StageLog s in Stages) min = MathUtil.Min(min, s.MinHealthRatio);
+                return min;
+            }
+        }
+
         /// <summary>판이 끝났을 때 총마다 붙은 부품 id.</summary>
         public List<string>[] GunParts { get; } = { new List<string>(), new List<string>(), new List<string>() };
 
@@ -193,6 +223,9 @@ namespace TapedLoaded.Balance
         public float BodyRegen { get; private set; }
 
         public int ScrapLeft { get; private set; }
+
+        /// <summary>판이 끝났을 때 부품이 가장 많은 총(같으면 더 많이 깎은 총)의 이름 뒷부분(R-35). 예) "산탄총", 부품이 없으면 "고물총".</summary>
+        public string MainGunKind { get; private set; }
 
         /// <summary>보상 후보로 본 부품 id(리롤로 다시 본 것 포함, 같은 보상에서 겹치면 한 번).</summary>
         public Dictionary<string, int> Offered { get; } = new Dictionary<string, int>();
@@ -246,6 +279,98 @@ namespace TapedLoaded.Balance
                 BodyDefense += gun.Build.Stats.BodyDefense;
                 BodyRegen += gun.Build.Stats.BodyRegen;
             }
+
+            int main = 0;
+            for (int g = 1; g < Loadout.GunCount; g++)
+            {
+                int more = GunParts[g].Count - GunParts[main].Count;
+                if (more > 0 || (more == 0 && GunDamageDealt[g] > GunDamageDealt[main])) main = g;
+            }
+
+            string name = GunNamer.NameOf(run.Loadout[main]);
+            int space = name.IndexOf(' ');
+            MainGunKind = space >= 0 ? name.Substring(space + 1) : name;
+        }
+    }
+
+    /// <summary>
+    /// 한 스테이지의 기록(재미 지표, docs/fun-research.md 3절). 체력은 스텝마다, 화면 위 적·탄 수는 <see cref="SampleEvery"/>스텝마다 센다.
+    /// </summary>
+    public sealed class StageLog
+    {
+        /// <summary>화면 위 개수를 세는 간격(스텝). 1/60초 스텝이면 0.1초마다.</summary>
+        public const int SampleEvery = 6;
+
+        private float _projectileSum;
+        private int _samples;
+
+        public StageLog(int index, string room, bool boss)
+        {
+            Index = index;
+            Room = room;
+            Boss = boss;
+        }
+
+        /// <summary>0부터 센 스테이지 번호.</summary>
+        public int Index { get; }
+
+        public string Room { get; }
+
+        public bool Boss { get; }
+
+        public float Seconds { get; set; }
+
+        public int Kills { get; set; }
+
+        public float DamageTaken { get; set; }
+
+        /// <summary>이 스테이지에서 가장 낮았던 체력 ÷ 최대 체력. 쓰러지면 0.</summary>
+        public float MinHealthRatio { get; private set; } = 1f;
+
+        /// <summary>쓰러졌거나 보스 시간이 다했다.</summary>
+        public bool Died { get; set; }
+
+        public int PeakEnemies { get; private set; }
+
+        /// <summary>한꺼번에 떠 있던 내 탄의 최대 수. 화면이 얼마나 덮이는지의 어림(리뷰의 "화면이 안 보인다").</summary>
+        public int PeakProjectiles { get; private set; }
+
+        public float MeanProjectiles => _samples > 0 ? _projectileSum / _samples : 0f;
+
+        public int PeakEnemyShots { get; private set; }
+
+        public float KillsPerSecond => Seconds > 0f ? Kills / Seconds : 0f;
+
+        internal void SampleHealth(float ratio)
+        {
+            if (ratio < MinHealthRatio) MinHealthRatio = MathUtil.Max(0f, ratio);
+        }
+
+        internal void SampleCrowd(CombatWorld world)
+        {
+            int enemies = 0;
+            foreach (Enemy e in world.Enemies)
+            {
+                if (e.IsAlive) enemies++;
+            }
+
+            int shots = 0;
+            foreach (Projectile p in world.Projectiles)
+            {
+                if (p.IsAlive) shots++;
+            }
+
+            int enemyShots = 0;
+            foreach (EnemyShot s in world.EnemyShots)
+            {
+                if (s.IsAlive) enemyShots++;
+            }
+
+            if (enemies > PeakEnemies) PeakEnemies = enemies;
+            if (shots > PeakProjectiles) PeakProjectiles = shots;
+            if (enemyShots > PeakEnemyShots) PeakEnemyShots = enemyShots;
+            _projectileSum += shots;
+            _samples++;
         }
     }
 }

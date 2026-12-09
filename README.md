@@ -66,7 +66,7 @@ flowchart LR
 
 GitHub에 푸시하면 **CI**(GitHub Actions)가 Unity 없이 같은 테스트를 돌린다. 순수 C# 계층(Domain·Content·App)을 C# 9·.NET Standard 2.1로 컴파일하고, 그림 파일을 보는 `ArtAssetTests` 4개를 뺀 234개를 돌린다. 결과는 커밋 옆 ✅/❌로 보이고, 실패하면 테스트 이름·메시지나 컴파일 오류가 주석으로 남는다. Presentation·Editor는 CI에서 컴파일하지 않으므로 Unity에서 본다. 프로젝트 파일은 `ci/`, 워크플로는 `.github/workflows/ci.yml`이다.
 
-커밋 메시지에 `[sim]`을 넣으면 CI가 **런 시뮬레이션**도 돌린다: 고르는 법이 다른 봇 일곱(건너뛰기·무작위·탐욕·탐욕+몸·고르게·몰빵·시험 사격)이 같은 씨앗 묶음으로 한 판 전체를 돌고, 승률·진행도·끝난 빌드·부품 값을 표로 남긴다(`docs/balance-notes.md` 7절). 무거워서 푸시마다 돌리지 않는다. main에 올라온 푸시가 바로 앞 커밋들이 넣은 줄을 지우면 "main 덮어쓰기 점검"이 경고를 남긴다(`tools/git/push_check.py`).
+커밋 메시지에 `[sim]`을 넣으면 CI가 **런 시뮬레이션**도 돌린다: 고르는 법이 다른 봇 일곱(건너뛰기·무작위·탐욕·탐욕+몸·고르게·몰빵·시험 사격)이 같은 씨앗 묶음으로 한 판 전체를 돌고, 승률·진행도·끝난 빌드·부품 값을 표로 남긴다(`docs/balance-notes.md` 7절). 끝에는 출시작 리뷰에서 뽑은 **재미 지표**(긴장과 흐름, 스테이지별 곡선, 운이 정한 판, 빌드 다양성)도 붙는다(`docs/fun-research.md`). 무거워서 푸시마다 돌리지 않는다. main에 올라온 푸시가 바로 앞 커밋들이 넣은 줄을 지우면 "main 덮어쓰기 점검"이 경고를 남긴다(`tools/git/push_check.py`).
 
 Unity에서 눈으로만 볼 수 있는 것은 [`docs/playtest-checklist.md`](docs/playtest-checklist.md)에 모아 두었다.
 
@@ -103,7 +103,7 @@ tools/               Unity 밖 도구(Python): C# 정적 점검, Mermaid 검사,
 ci/                  CI용 .NET 프로젝트: asmdef를 따라 Domain·Content·App·EditMode 테스트를 Unity 없이 컴파일 (.github/workflows/ci.yml)
                      TapedLoaded.Balance: 실제 전투를 돌려 부품마다 장면별 DPS를 재는 측정 (docs/balance-notes.md 4절),
                      --pairs면 모든 부품 짝의 시너지와 총 셋 빌드(builds.txt) 측정 (5절),
-                     --runs면 고르는 법이 다른 봇들이 한 판 전체를 도는 런 시뮬레이션 (7절, docs/balance-simulator.md)
+                     --runs면 고르는 법이 다른 봇들이 한 판 전체를 도는 런 시뮬레이션 (7절, docs/balance-simulator.md)과 재미 지표 (docs/fun-research.md)
 ```
 
 의존은 안쪽으로만 간다: `Presentation → App → Domain ← Content`. 어셈블리 정의(.asmdef)로 강제하므로 Domain에서 `UnityEngine`을 쓰거나 App에서 Content를 참조하면 컴파일이 안 된다.

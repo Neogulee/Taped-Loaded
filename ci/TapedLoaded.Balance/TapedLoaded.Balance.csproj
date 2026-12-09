@@ -18,5 +18,6 @@
   <ItemGroup>
     <ProjectReference Include="../TapedLoaded.Domain/TapedLoaded.Domain.csproj" />
     <ProjectReference Include="../TapedLoaded.Content/TapedLoaded.Content.csproj" />
+    <ProjectReference Include="../TapedLoaded.App/TapedLoaded.App.csproj" />
   </ItemGroup>
 </Project>
