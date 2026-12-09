@@ -24,6 +24,12 @@ namespace TapedLoaded.Domain.Guns
         /// <summary>열 여유가 이만큼 있을 때마다 열 여유 피해(R-63)를 한 번 더한다.</summary>
         public float HeadroomStep { get; set; } = 2f;
 
+        /// <summary>
+        /// R-79: 한 번에 여러 발을 쏘면 그만큼 열이 더 난다. 발당 열 × (1 + 이 값 × (탄 수 − 1)). 0이면 탄 수와 상관없다(예전).
+        /// 탄 수는 곱으로 불어나는데(+자 배관 ×3, 최대 40발) 열은 한 번 쏠 때 한 번만 쌓여서, 무게·열 견제가 탄 수에는 안 걸렸다.
+        /// </summary>
+        public float HeatPerExtraProjectile { get; set; } = 0.1f;
+
         /// <summary>과열되는 순간 터지는 증기 폭발(R-56)의 반경. 플레이어 둘레다.</summary>
         public float OverheatBlastRadius { get; set; } = 3f;
 

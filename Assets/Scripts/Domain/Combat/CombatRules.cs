@@ -52,9 +52,12 @@ namespace TapedLoaded.Domain.Combat
         /// 압박(R-76): 살아 있는 적이 이 수(+ 스테이지마다 <see cref="PressureTargetPerStage"/>)보다 적으면 등장 간격을 줄인다.
         /// 화력이 적 나오는 속도를 앞질러 방이 비면 더 내보내서, 잘 짠 빌드도 후반에 할 일이 남게 한다. 적이 많은 판(약한 빌드)에는 켜지지 않는다.
         /// </summary>
-        public float PressureTargetBase { get; set; } = 50f;
+        public float PressureTargetBase { get; set; } = 30f;
 
-        public float PressureTargetPerStage { get; set; } = 12f;
+        public float PressureTargetPerStage { get; set; } = 15f;
+
+        /// <summary>압박이 켜지는 때: 등장 간격이 줄어드는 기준 시간(버틸 시간)에 대한 비율. 스테이지가 막 시작해 적이 0마리인 때는 누구에게나 켜져서 뺀다.</summary>
+        public float PressureStartFraction { get; set; } = 0.25f;
 
         /// <summary>살아 있는 적이 0일 때 등장 간격에 곱하는 값. 목표 수까지 1로 곧게 오른다. 1이면 압박이 없다.</summary>
         public float PressureMinIntervalFactor { get; set; } = 0.35f;

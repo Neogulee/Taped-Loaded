@@ -186,6 +186,19 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
+        public void ExtraProjectiles_AddHeatPerShot()
+        {
+            // R-79: 발당 열 × (1 + 0.1 × (탄 수 − 1)). 5발이면 × 1.4. 0으로 두면 예전처럼 탄 수와 상관없다.
+            var single = new Gun(TestData.Gun(heatPerShot: 10f, count: 1f), _rules);
+            var five = new Gun(TestData.Gun(heatPerShot: 10f, count: 5f), _rules);
+            Assert.AreEqual(10f, single.Build.Stats.HeatPerShot, 1e-3f);
+            Assert.AreEqual(14f, five.Build.Stats.HeatPerShot, 1e-3f);
+
+            var off = new GunRules { HeatPerExtraProjectile = 0f };
+            Assert.AreEqual(10f, new Gun(TestData.Gun(heatPerShot: 10f, count: 5f), off).Build.Stats.HeatPerShot, 1e-3f);
+        }
+
+        [Test]
         public void PreviewWith_MatchesAttaching_WithoutChangingTheGun()
         {
             var gun = new Gun(TestData.Gun(damage: 10f, fireRate: 1f), _rules);

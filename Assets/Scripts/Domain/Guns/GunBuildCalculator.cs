@@ -50,6 +50,13 @@ namespace TapedLoaded.Domain.Guns
                 values[s] = sink.Sheet.Evaluate((GunStat)s);
             }
 
+            // R-79: 여러 발을 한 번에 쏘면 열이 더 난다. 과열·열 여유(R-63)·미리보기의 초당 열이 모두 이 값을 쓴다.
+            float pellets = StatLimits.Clamp(GunStat.ProjectileCount, values[(int)GunStat.ProjectileCount]);
+            if (rules.HeatPerExtraProjectile > 0f && pellets > 1f)
+            {
+                values[(int)GunStat.HeatPerShot] *= 1f + rules.HeatPerExtraProjectile * (pellets - 1f);
+            }
+
             // R-60: 탄이 늘어난 만큼 한 발 피해를 더한다. 탄 수가 다 정해진 뒤라야 셀 수 있어서 계산의 끝에서 한다.
             float lateDamage = 0f;
             float pelletBonus = values[(int)GunStat.PelletDamageBonus];
