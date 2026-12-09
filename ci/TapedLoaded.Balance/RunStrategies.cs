@@ -276,13 +276,29 @@ namespace TapedLoaded.Balance
             {
                 GunBuild build = g == gunIndex && swapped != null ? swapped : loadout[g].Build;
                 GunStats stats = build.Stats;
-                dps += build.EstimatedDps;
+                dps += build.EstimatedDps * Uptime(build);
                 health += stats.BodyHealth + stats.BodyDefense;
                 regen += stats.BodyRegen + stats[GunStat.LifeSteal] * build.EstimatedDps * 0.5f + stats[GunStat.KillHeal];
             }
 
             if (_mode == ScoreMode.Dps) return dps;
             return dps * (1f + BodyPoint * health + RegenPoint * regen);
+        }
+
+        private static readonly GunRules Rules = new GunRules();
+
+        /// <summary>
+        /// 계속 쏠 때 쏘는 시간의 비율(2026-12-09). 예상 DPS(R-28)는 과열을 세지 않지만 미리보기에는 열(초당 열·과열까지 시간)이 보이므로,
+        /// 잘 읽는 플레이어처럼 과열로 멈추는 시간을 뺀다. 과열되면 열이 회복 비율까지 식을 때까지(R-05, 식는 속도 × OverheatCoolingMultiplier) 못 쏜다.
+        /// </summary>
+        internal static float Uptime(GunBuild build)
+        {
+            float on = build.SecondsToOverheat;
+            if (float.IsInfinity(on)) return 1f;
+            GunStats stats = build.Stats;
+            float cooling = stats.CoolingRate * Rules.OverheatCoolingMultiplier;
+            float off = cooling > 0f ? stats.HeatCapacity * (1f - Rules.OverheatRecoverRatioFor(stats)) / cooling : 10f;
+            return on / (on + MathUtil.Max(0.01f, off));
         }
     }
 }
