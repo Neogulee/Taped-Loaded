@@ -52,6 +52,7 @@ namespace TapedLoaded.Balance
             AppendTopBuilds(sb, strategies, records);
             AppendFavorites(sb, strategies, records);
             AppendBossTable(sb, strategies, records);
+            FunReport.Append(sb, strategies, records);
             AppendPartTable(sb, strategies, records, giftRuns);
 
             sb.Append("\n전략: ");
