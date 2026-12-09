@@ -27,7 +27,11 @@ namespace TapedLoaded.App.Models
             return NameFor(gun.Definition, gun.Parts, extra);
         }
 
-        /// <summary>가장 많이 붙은 태그. 같은 수면 먼저 붙인 부품의 것. 태그가 하나도 없으면 false.</summary>
+        /// <summary>
+        /// 가장 많이 붙은 태그. 같은 수면 먼저 붙인 부품의 것. 태그가 하나도 없으면 false.
+        /// R-78: 안정(Reliability)은 다른 태그가 하나도 없을 때만 고른다. 안정은 손잡이·짐받이·양말과 몸 부품처럼 받침 부품에 붙어서,
+        /// 세면 거의 늘 이겨 버려 총 이름(과 탄 모양, GunLook)이 공격 성격을 못 드러냈다(런 시뮬레이션에서 이긴 판 주력 총의 40~90%가 "튼튼총").
+        /// </summary>
         public static bool TryDominantTag(IReadOnlyList<PartInstance> parts, PartInstance extra, out PartTag dominant)
         {
             var counts = new Dictionary<PartTag, int>();
@@ -49,8 +53,10 @@ namespace TapedLoaded.App.Models
             dominant = default;
             int best = 0;
             int bestOrder = int.MaxValue;
+            bool onlyReliability = counts.Count == 1 && counts.ContainsKey(PartTag.Reliability);
             foreach (KeyValuePair<PartTag, int> pair in counts)
             {
+                if (pair.Key == PartTag.Reliability && !onlyReliability) continue;
                 int order = firstSeen[pair.Key];
                 if (pair.Value > best || (pair.Value == best && order < bestOrder))
                 {

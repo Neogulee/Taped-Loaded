@@ -162,7 +162,9 @@ namespace TapedLoaded.Content
                     new SpawnEntry(enemies.BallBot, 1.5f),
                     new SpawnEntry(enemies.ServingBot, 1.5f),
                     new SpawnEntry(enemies.Iron, 1.5f)),
-                floorColorHex: "#302C1E"),
+                floorColorHex: "#302C1E",
+                earliestStage: 1), // R-77: 가장 어려운 방(런 시뮬레이션 7-3의 8)이라 부품이 없는 첫 스테이지에는 안 나온다
+
         };
 
         /// <summary>보스 방 셋. 마지막 스테이지에서 하나가 무작위로 나온다(R-17).</summary>

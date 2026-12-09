@@ -29,6 +29,20 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
+        public void Reliability_NamesTheGun_OnlyWhenNothingElseIsAttached()
+        {
+            // R-78: 받침 부품의 안정 태그는 다른 태그가 있으면 이름을 정하지 않는다.
+            Gun gun = YellowGun();
+            gun.Attach(Instance("grip", 1, PartTag.Reliability));
+            Assert.AreEqual("노란 튼튼총", GunNamer.NameOf(gun), "안정뿐이면 튼튼총");
+
+            gun.Attach(Instance("socks", 2, PartTag.Reliability));
+            gun.Attach(Instance("rack", 3, PartTag.Reliability, PartTag.Heavy));
+            gun.Attach(Instance("split", 4, PartTag.Split));
+            Assert.AreEqual("노란 대포", GunNamer.NameOf(gun), "안정이 셋이어도 다른 태그 가운데 많은 것(같으면 먼저 붙인 것)");
+        }
+
+        [Test]
         public void GunsWithoutANamePrefix_KeepTheirName()
         {
             var gun = new Gun(TestData.Gun("shooter"), _rules);

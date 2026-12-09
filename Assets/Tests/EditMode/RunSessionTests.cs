@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using TapedLoaded.Content;
 using TapedLoaded.Domain.Combat;
 using TapedLoaded.Domain.Common;
 using TapedLoaded.Domain.Guns;
@@ -287,6 +288,28 @@ namespace TapedLoaded.Tests
 
             var single = new[] { rooms[0] };
             Assert.AreSame(rooms[0], generator.PickNext(0, single, null, rooms[0], new SplitMix64Random(1)).Room);
+        }
+
+        [Test]
+        public void Route_KeepsARoomOut_UntilItsEarliestStage()
+        {
+            // R-77: EarliestStage가 1인 방은 첫 스테이지(0)에 나오지 않고, 그다음부터는 나온다.
+            var generator = new RouteGenerator(new MapRules());
+            var easy = new RoomDefinition("easy", "easy", string.Empty, RoomKind.Combat, SpawnTable.None);
+            var other = new RoomDefinition("other", "other", string.Empty, RoomKind.Combat, SpawnTable.None);
+            var hard = new RoomDefinition("hard", "hard", string.Empty, RoomKind.Combat, SpawnTable.None, earliestStage: 1);
+            var rooms = new[] { easy, other, hard };
+            int hardAtFirst = 0;
+            int hardLater = 0;
+            for (ulong seed = 1; seed <= 200; seed++)
+            {
+                if (generator.PickNext(0, rooms, null, null, new SplitMix64Random(seed)).Room == hard) hardAtFirst++;
+                if (generator.PickNext(1, rooms, null, easy, new SplitMix64Random(seed)).Room == hard) hardLater++;
+            }
+
+            Assert.AreEqual(0, hardAtFirst);
+            Assert.Greater(hardLater, 60);
+            Assert.AreEqual(1, new BuiltInContentCatalog().CombatRooms.Count(r => r.EarliestStage == 1), "창고 하나만 첫 스테이지에 안 나온다");
         }
 
         [Test]

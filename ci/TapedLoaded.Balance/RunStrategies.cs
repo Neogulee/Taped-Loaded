@@ -31,7 +31,7 @@ namespace TapedLoaded.Balance
         {
             new SkipAllStrategy(),
             new RandomStrategy(),
-            new GreedyStrategy("탐욕", "총 셋의 예상 DPS(R-28) 합이 가장 오르는 부품·총을 고른다. 오르는 것이 없으면 건너뛴다", ScoreMode.Dps, GunChoice.Any),
+            new GreedyStrategy("탐욕", "총 셋의 예상 DPS(R-28, 과열로 멈추는 시간을 뺌) 합이 가장 오르는 부품·총을 고른다. 오르는 것이 없으면 건너뛴다", ScoreMode.Dps, GunChoice.Any),
             new GreedyStrategy("탐욕+몸", "탐욕과 같되 몸 능력치(체력·방어력·재생·흡혈·처치 회복)도 어림값으로 쳐 준다", ScoreMode.DpsAndBody, GunChoice.Any),
             new GreedyStrategy("고르게", "부품이 가장 적은 총에 붙인다. 그 총에서 탐욕+몸 점수가 가장 오르는 부품을 고른다", ScoreMode.DpsAndBody, GunChoice.Fewest),
             new GreedyStrategy("몰빵", "모든 부품을 첫 총에 붙인다. 그 총에서 탐욕+몸 점수가 가장 오르는 부품을 고르고, 건너뛰지 않는다", ScoreMode.DpsAndBody, GunChoice.First),
@@ -276,13 +276,29 @@ namespace TapedLoaded.Balance
             {
                 GunBuild build = g == gunIndex && swapped != null ? swapped : loadout[g].Build;
                 GunStats stats = build.Stats;
-                dps += build.EstimatedDps;
+                dps += build.EstimatedDps * Uptime(build);
                 health += stats.BodyHealth + stats.BodyDefense;
                 regen += stats.BodyRegen + stats[GunStat.LifeSteal] * build.EstimatedDps * 0.5f + stats[GunStat.KillHeal];
             }
 
             if (_mode == ScoreMode.Dps) return dps;
             return dps * (1f + BodyPoint * health + RegenPoint * regen);
+        }
+
+        private static readonly GunRules Rules = new GunRules();
+
+        /// <summary>
+        /// 계속 쏠 때 쏘는 시간의 비율(2026-12-09). 예상 DPS(R-28)는 과열을 세지 않지만 미리보기에는 열(초당 열·과열까지 시간)이 보이므로,
+        /// 잘 읽는 플레이어처럼 과열로 멈추는 시간을 뺀다. 과열되면 열이 회복 비율까지 식을 때까지(R-05, 식는 속도 × OverheatCoolingMultiplier) 못 쏜다.
+        /// </summary>
+        internal static float Uptime(GunBuild build)
+        {
+            float on = build.SecondsToOverheat;
+            if (float.IsInfinity(on)) return 1f;
+            GunStats stats = build.Stats;
+            float cooling = stats.CoolingRate * Rules.OverheatCoolingMultiplier;
+            float off = cooling > 0f ? stats.HeatCapacity * (1f - Rules.OverheatRecoverRatioFor(stats)) / cooling : 10f;
+            return on / (on + MathUtil.Max(0.01f, off));
         }
     }
 }

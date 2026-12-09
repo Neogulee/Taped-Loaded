@@ -50,6 +50,12 @@ namespace TapedLoaded.Domain.Guns
                 values[s] = sink.Sheet.Evaluate((GunStat)s);
             }
 
+            // R-79: 한 번에 쏘는 탄 수의 상한. 깔때기(R-60)가 세는 탄 수도 이 뒤의 값이다.
+            if (rules.MaxProjectiles >= 1 && values[(int)GunStat.ProjectileCount] > rules.MaxProjectiles)
+            {
+                values[(int)GunStat.ProjectileCount] = rules.MaxProjectiles;
+            }
+
             // R-60: 탄이 늘어난 만큼 한 발 피해를 더한다. 탄 수가 다 정해진 뒤라야 셀 수 있어서 계산의 끝에서 한다.
             float lateDamage = 0f;
             float pelletBonus = values[(int)GunStat.PelletDamageBonus];

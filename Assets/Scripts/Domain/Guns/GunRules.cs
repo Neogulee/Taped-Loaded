@@ -24,6 +24,13 @@ namespace TapedLoaded.Domain.Guns
         /// <summary>열 여유가 이만큼 있을 때마다 열 여유 피해(R-63)를 한 번 더한다.</summary>
         public float HeadroomStep { get; set; } = 2f;
 
+        /// <summary>
+        /// R-79: 한 번에 쏘는 탄 수의 상한. 탄 수는 곱(+자 배관 ×3)과 탄마다 붙는 효과(깔때기 R-60, 풍선 폭발)로 불어나서,
+        /// 런 시뮬레이션에서 잘 고른 빌드가 한 번에 20~40발을 쏘며 화력이 중간 빌드의 10배 넘게 뻗었다(docs/fun-research.md 8절).
+        /// 스탯 안전 범위(StatLimits, 40발)보다 좁은 설계 규칙이다.
+        /// </summary>
+        public int MaxProjectiles { get; set; } = 12;
+
         /// <summary>과열되는 순간 터지는 증기 폭발(R-56)의 반경. 플레이어 둘레다.</summary>
         public float OverheatBlastRadius { get; set; } = 3f;
 

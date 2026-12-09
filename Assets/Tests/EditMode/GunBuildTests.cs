@@ -175,6 +175,17 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
+        public void ProjectilesPerVolley_AreCappedByTheRules()
+        {
+            // R-79: 한 번에 쏘는 탄은 GunRules.MaxProjectiles(기본 12)발까지. 탄마다 붙는 피해(R-60 깔때기)도 그 수로 센다.
+            var many = new Gun(TestData.Gun(count: 30f), _rules);
+            Assert.AreEqual(12, many.Build.Stats.ProjectileCount);
+
+            var loose = new Gun(TestData.Gun(count: 30f), new GunRules { MaxProjectiles = 40 });
+            Assert.AreEqual(30, loose.Build.Stats.ProjectileCount);
+        }
+
+        [Test]
         public void SecondsToOverheat_IsCapacityOverHeatBalance()
         {
             // R-05: 발당 5 × 연사 2 − 냉각 6 = 초당 +4, 용량 100 → 25초
