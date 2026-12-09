@@ -47,25 +47,35 @@ namespace TapedLoaded.Domain.Map
 
             Guard.That(combatRooms.Count > 0, "전투 방이 없습니다.");
 
-            // 바로 앞 방을 빼고 남은 방 가운데 하나를 고르게 뽑는다. 방이 하나뿐이면 그 방이 또 나온다.
-            int skip = -1;
+            // R-77: 아직 나올 수 없는 방(EarliestStage가 지금보다 늦음)은 뺀다. 다 빠지면 모든 방에서 고른다.
+            IReadOnlyList<RoomDefinition> open = combatRooms;
+            var allowed = new List<RoomDefinition>(combatRooms.Count);
             for (int i = 0; i < combatRooms.Count; i++)
             {
-                if (combatRooms[i] == previous)
+                if (combatRooms[i].EarliestStage <= stageIndex) allowed.Add(combatRooms[i]);
+            }
+
+            if (allowed.Count > 0 && allowed.Count < combatRooms.Count) open = allowed;
+
+            // 바로 앞 방을 빼고 남은 방 가운데 하나를 고르게 뽑는다. 방이 하나뿐이면 그 방이 또 나온다.
+            int skip = -1;
+            for (int i = 0; i < open.Count; i++)
+            {
+                if (open[i] == previous)
                 {
                     skip = i;
                     break;
                 }
             }
 
-            if (skip < 0 || combatRooms.Count == 1)
+            if (skip < 0 || open.Count == 1)
             {
-                return new StageNode(combatRooms[random.NextInt(0, combatRooms.Count)], stageIndex);
+                return new StageNode(open[random.NextInt(0, open.Count)], stageIndex);
             }
 
-            int pick = random.NextInt(0, combatRooms.Count - 1);
+            int pick = random.NextInt(0, open.Count - 1);
             if (pick >= skip) pick++;
-            return new StageNode(combatRooms[pick], stageIndex);
+            return new StageNode(open[pick], stageIndex);
         }
     }
 }

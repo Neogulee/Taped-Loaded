@@ -12,6 +12,8 @@ namespace TapedLoaded.Domain.Combat
         private readonly float _baseInterval;
         private readonly float _rampSeconds;
         private readonly float _intervalAtEnd;
+        private readonly float _pressureTarget;
+        private readonly float _pressureMin;
         private float _timer;
 
         public WaveDirector(SpawnTable table, CombatRules rules, int stageIndex, float rampSeconds)
@@ -21,6 +23,8 @@ namespace TapedLoaded.Domain.Combat
             _baseInterval = _table.BaseInterval / rate;
             _rampSeconds = MathUtil.Max(1f, rampSeconds);
             _intervalAtEnd = MathUtil.Clamp(rules.SpawnIntervalAtEnd, 0.05f, 1f);
+            _pressureTarget = MathUtil.Max(0f, rules.PressureTargetBase + rules.PressureTargetPerStage * stageIndex);
+            _pressureMin = MathUtil.Clamp(rules.PressureMinIntervalFactor, 0.05f, 1f);
             _timer = 0.5f; // 시작하자마자 몰려오지 않게 잠깐 숨 돌릴 틈
         }
 
@@ -32,7 +36,7 @@ namespace TapedLoaded.Domain.Combat
             if (_timer > 0f) return;
 
             float progress = MathUtil.Clamp01(elapsed / _rampSeconds);
-            float interval = _baseInterval * MathUtil.Lerp(1f, _intervalAtEnd, progress);
+            float interval = _baseInterval * MathUtil.Lerp(1f, _intervalAtEnd, progress) * PressureFactor(alive);
             _timer += MathUtil.Max(0.05f, interval);
 
             int batch = random.NextInt(_table.BatchMin, _table.BatchMax + 1);
@@ -41,6 +45,13 @@ namespace TapedLoaded.Domain.Combat
                 EnemyDefinition enemy = _table.Pick(random);
                 if (enemy != null) output.Add(enemy);
             }
+        }
+
+        /// <summary>R-76: 살아 있는 적이 목표보다 적을수록 간격을 줄인다. 0마리면 최소값, 목표 이상이면 1.</summary>
+        internal float PressureFactor(int alive)
+        {
+            if (_pressureTarget <= 0f || alive >= _pressureTarget) return 1f;
+            return MathUtil.Lerp(_pressureMin, 1f, alive / _pressureTarget);
         }
     }
 }

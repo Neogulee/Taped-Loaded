@@ -20,7 +20,8 @@ namespace TapedLoaded.Domain.Map
             RoomKind kind,
             SpawnTable spawns,
             EnemyDefinition boss = null,
-            string floorColorHex = null)
+            string floorColorHex = null,
+            int earliestStage = 0)
         {
             if (string.IsNullOrEmpty(id)) throw new ArgumentException("id가 비었습니다.", nameof(id));
             if (kind == RoomKind.Boss && boss == null) throw new ArgumentException("보스 방에는 보스가 있어야 합니다.", nameof(boss));
@@ -32,6 +33,7 @@ namespace TapedLoaded.Domain.Map
             Spawns = spawns ?? SpawnTable.None;
             Boss = boss;
             FloorColorHex = string.IsNullOrEmpty(floorColorHex) ? FloorColors.Default : floorColorHex;
+            EarliestStage = earliestStage < 0 ? 0 : earliestStage;
         }
 
         public string Id { get; }
@@ -48,6 +50,9 @@ namespace TapedLoaded.Domain.Map
 
         /// <summary>전투 때 깔리는 바닥 색(R-29). 부엌은 타일, 욕실은 푸른 타일처럼 방마다 다르다.</summary>
         public string FloorColorHex { get; }
+
+        /// <summary>이 방이 나올 수 있는 가장 이른 스테이지(0부터, R-77). 어려운 방이 부품도 없는 첫 스테이지에 나오지 않게 한다.</summary>
+        public int EarliestStage { get; }
 
         public override string ToString() => Id;
     }
