@@ -9,7 +9,7 @@
 # 대상 설명(prompt)에는 무엇을 그릴지만 쓴다. 화풍은 스타일이, 색은 팔레트가 정한다.
 # 6차: 주인공을 망가풍 치비로 바꾸면서 적도 같은 화풍(rd_pro__default, "cute ... in anime manga style")으로 다시 뽑았다.
 # 7차("더 일본 덕후스럽게"): 주인공을 쥐귀 메카닉 소녀로 바꾸고, 적을 모에풍(반짝이는 큰 눈, 볼터치)으로 다시 뽑았다.
-# 먼지 뭉치는 후보 둘 다 해골처럼 보여 6차 그림을 두었다. 보스 셋은 잔액이 모자라 6차 그림 그대로다(아래 설명은 7차용).
+# 먼지 뭉치는 후보 둘 다 해골처럼 보여 6차 그림을 두었다. 보스 셋은 12-18에 7차 설명으로 다시 뽑았다(초록 바탕).
 # "fang"처럼 날카로운 낱말을 넣으면 검열(content_rejected)에 걸렸다. 흰 바탕을 대고 remove_bg를 켠다.
 ASSETS = [
     # id, 설명(사람용), 크기, 대상 설명
@@ -85,14 +85,17 @@ ASSETS = [
      "a big orange robot guard dog boss in kawaii moe anime style filling the whole frame, chibi proportions with a big "
      "round head, floppy metal ears, huge sparkling angry anime eyes with star highlights, pink blush marks, a cute "
      "pouting mouth, metal armor plates, a spiked collar with a bell, standing on four legs, front three-quarter view, "
-     "full body, large and centered, on a plain white background"),
+     "full body, large and centered, on a plain bright green background"),
     ("robot_vacuum", "보스: 로봇청소기", 96,
-     "huge round robot vacuum cleaner boss in cute anime manga style, silver metal body, a big angry cartoon face with "
-     "glowing red eyes on the front, red warning lights, two spinning side brushes, front three-quarter view, full body, "
-     "centered"),
+     "a huge round robot vacuum cleaner boss in kawaii moe anime style filling the whole frame, shiny silver and pastel "
+     "blue body, a big face screen with huge sparkling angry anime eyes with star highlights, pink blush marks, a cute "
+     "pouting mouth, little cat-ear shaped sensors on top, red warning lights, two spinning side brushes, front "
+     "three-quarter view, full body, large and centered, on a plain bright green background"),
     ("printer_3d", "보스: 3D 프린터", 100,
-     "big purple 3D printer machine boss in cute anime manga style, boxy frame with a nozzle print head, a glowing red eye "
-     "light and an angry cartoon expression on its front panel, front view, full body, centered"),
+     "a big boxy 3D printer machine boss in kawaii moe anime style filling the whole frame, pastel purple frame with a "
+     "nozzle print head on top, a front display screen showing huge sparkling angry anime eyes with star highlights, "
+     "pink blush marks, a cute pouting mouth, little spool of pink filament on the side like a hair bun, stubby little "
+     "feet, front view, full body, large and centered, on a plain bright green background"),
     ("gun", "총(색은 게임이 총마다 곱한다)", 16,
      "small scrap pistol made of junk wrapped in tape, light grey and white, side view, pointing right"),
     # 바닥 얼룩. 게임은 그림의 색은 버리고 모양(흰 실루엣)만 검게 아주 옅게(알파 0.1) 드문드문 깐다(CombatRenderer.ScatterDecals).
