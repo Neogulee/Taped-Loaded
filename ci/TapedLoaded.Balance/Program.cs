@@ -52,9 +52,18 @@ namespace TapedLoaded.Balance
                 // 런 시뮬레이션: --runs [전략마다 판 수] [파일] [부품마다 시작 선물 판 수]
                 int runs = args.Length > 1 && int.TryParse(args[1], out int n) ? n : 100;
                 int gifts = args.Length > 3 && int.TryParse(args[3], out int g) ? g : runs;
-                string runReport = RunReport.Build(runs, gifts);
+                string runReport = Tuning.Describe() + RunReport.Build(runs, gifts);
                 Console.Write(runReport);
                 if (args.Length > 2) File.WriteAllText(args[2], runReport, new UTF8Encoding(false));
+                return 0;
+            }
+
+            if (args.Length > 0 && args[0] == "--builds")
+            {
+                // 빌드 측정만(builds.txt). 짝 측정 2천여 개를 기다리지 않고 총 셋 빌드의 시너지만 볼 때 쓴다.
+                string buildReport = Tuning.Describe() + BuildReport.Build(parts.All, rules, scenarios, PairSeeds, Path.Combine(AppContext.BaseDirectory, "builds.txt"));
+                Console.Write(buildReport);
+                if (args.Length > 1) File.WriteAllText(args[1], buildReport, new UTF8Encoding(false));
                 return 0;
             }
 
@@ -121,7 +130,7 @@ namespace TapedLoaded.Balance
 
         private static float RunOnce(Loadout loadout, GunRules rules, Scenario scenario, int seed)
         {
-            var combatRules = new CombatRules { SeparationStrength = 0f };
+            var combatRules = Tuning.Apply(new CombatRules { SeparationStrength = 0f });
             if (scenario.ArenaHalfSize.X > 0f)
             {
                 combatRules.ArenaHalfWidth = scenario.ArenaHalfSize.X;

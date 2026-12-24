@@ -96,13 +96,109 @@ namespace TapedLoaded.Tests
             Assert.AreEqual(100f, near.Health, 1e-3f, "적시기만 하고 피해는 없다");
         }
 
+        // ───────── R-81: 거둘 상태가 걸린 적을 먼저 겨눈다 ─────────
+
+        private static Enemy FirstHit(CombatWorld world, params Enemy[] enemies)
+        {
+            Enemy hit = null;
+            TestData.StepUntil(world, () =>
+            {
+                foreach (Enemy enemy in enemies)
+                {
+                    if (enemy.Health < enemy.MaxHealth) hit = enemy;
+                }
+
+                return hit != null;
+            });
+            return hit;
+        }
+
+        [Test]
+        public void Aim_PrefersAMarkedEnemy_WithinTheWindow()
+        {
+            // 표시(R-62)는 모든 총의 탄 피해를 올린다. 그래서 어느 총이든 표시된 적이 가장 가까운 적보다 3칸 안쪽으로만 더 멀면 그쪽을 쏜다.
+            Loadout loadout = TestData.Loadout(_rules, TestData.Gun(damage: 10f, fireRate: 1f));
+            var world = new CombatWorld(TestData.Setup(loadout), new SplitMix64Random(3));
+            Enemy near = world.SpawnEnemy(TestData.Enemy(health: 100f), new Vec2(4f, 0f));
+            Enemy marked = world.SpawnEnemy(TestData.Enemy(health: 100f), new Vec2(0f, 6f));
+            ((IHitContext)world).ApplyMark(marked, 30f, 0.5f);
+
+            Assert.AreSame(marked, FirstHit(world, near, marked));
+        }
+
+        [Test]
+        public void Aim_StaysOnTheNearestEnemy_WhenTheMarkedOneIsTooFar_OrTheRuleIsOff()
+        {
+            Loadout loadout = TestData.Loadout(_rules, TestData.Gun(damage: 10f, fireRate: 1f));
+            var world = new CombatWorld(TestData.Setup(loadout), new SplitMix64Random(3));
+            Enemy near = world.SpawnEnemy(TestData.Enemy(health: 100f), new Vec2(3f, 0f));
+            Enemy marked = world.SpawnEnemy(TestData.Enemy(health: 100f), new Vec2(0f, 8f));
+            ((IHitContext)world).ApplyMark(marked, 30f, 0.5f);
+            Assert.AreSame(near, FirstHit(world, near, marked), "3 + 3칸보다 먼 표시는 쫓지 않는다");
+
+            CombatRules off = TestData.QuietCombatRules();
+            off.HarvestAimWindow = 0f;
+            Loadout loadout2 = TestData.Loadout(_rules, TestData.Gun(damage: 10f, fireRate: 1f));
+            var world2 = new CombatWorld(TestData.Setup(loadout2, rules: off), new SplitMix64Random(3));
+            Enemy near2 = world2.SpawnEnemy(TestData.Enemy(health: 100f), new Vec2(4f, 0f));
+            Enemy marked2 = world2.SpawnEnemy(TestData.Enemy(health: 100f), new Vec2(0f, 6f));
+            ((IHitContext)world2).ApplyMark(marked2, 30f, 0.5f);
+            Assert.AreSame(near2, FirstHit(world2, near2, marked2), "창이 0이면 언제나 가장 가까운 적");
+        }
+
+        [Test]
+        public void Aim_OnlyGunsThatHarvestAStatus_ChaseIt()
+        {
+            // 젖음은 연쇄 전기가 있는 총만, 기름은 화상을 붙이는 총만, 둔화는 느려진 적에게 더 아픈 총만 쫓는다.
+            // 보통 총은 젖은 적이 있어도 가장 가까운 적을 쏜다.
+            Loadout plain = TestData.Loadout(_rules, TestData.Gun(damage: 10f, fireRate: 1f));
+            var plainWorld = new CombatWorld(TestData.Setup(plain), new SplitMix64Random(4));
+            Enemy near = plainWorld.SpawnEnemy(TestData.Enemy(health: 100f), new Vec2(4f, 0f));
+            Enemy wet = plainWorld.SpawnEnemy(TestData.Enemy(health: 100f), new Vec2(0f, 6f));
+            ((IHitContext)plainWorld).ApplyWet(wet, 30f, 2f);
+            Assert.AreSame(near, FirstHit(plainWorld, near, wet));
+
+            Loadout electric = TestData.Loadout(_rules, TestData.Gun(damage: 10f, fireRate: 1f));
+            electric[0].Attach(TestData.Instance(TestData.Part("battery", benefits: new IPartEffect[] { new OnHitChainEffect(0.2f, 1, 1f, 0.5f) })));
+            Assert.IsTrue(electric[0].Build.HarvestsWet);
+            Assert.IsFalse(electric[0].Build.HarvestsOil);
+            var electricWorld = new CombatWorld(TestData.Setup(electric), new SplitMix64Random(4));
+            Enemy near2 = electricWorld.SpawnEnemy(TestData.Enemy(health: 100f), new Vec2(4f, 0f));
+            Enemy wet2 = electricWorld.SpawnEnemy(TestData.Enemy(health: 100f), new Vec2(0f, 6f));
+            ((IHitContext)electricWorld).ApplyWet(wet2, 30f, 2f);
+            Assert.AreSame(wet2, FirstHit(electricWorld, near2, wet2));
+
+            Loadout fire = TestData.Loadout(_rules, TestData.Gun(damage: 10f, fireRate: 1f));
+            fire[0].Attach(TestData.Instance(TestData.Part("lighter", benefits: new IPartEffect[] { new OnHitBurnEffect(0.3f, 2f) })));
+            Assert.IsTrue(fire[0].Build.HarvestsOil);
+            var fireWorld = new CombatWorld(TestData.Setup(fire), new SplitMix64Random(4));
+            Enemy near3 = fireWorld.SpawnEnemy(TestData.Enemy(health: 100f), new Vec2(4f, 0f));
+            Enemy oiled = fireWorld.SpawnEnemy(TestData.Enemy(health: 100f), new Vec2(0f, 6f));
+            ((IHitContext)fireWorld).ApplyOil(oiled, 30f, 2f);
+            Assert.AreSame(oiled, FirstHit(fireWorld, near3, oiled));
+
+            // 이미 타는 기름 묻은 적은 쫓지 않는다. 화상은 겹치지 않아서(R-21) 또 쏴 봐야 불이 번지지 않는다.
+            Loadout fire2 = TestData.Loadout(_rules, TestData.Gun(damage: 10f, fireRate: 1f));
+            fire2[0].Attach(TestData.Instance(TestData.Part("lighter", benefits: new IPartEffect[] { new OnHitBurnEffect(0.3f, 2f) })));
+            var burningWorld = new CombatWorld(TestData.Setup(fire2), new SplitMix64Random(4));
+            Enemy near4 = burningWorld.SpawnEnemy(TestData.Enemy(health: 100f), new Vec2(4f, 0f));
+            Enemy burning = burningWorld.SpawnEnemy(TestData.Enemy(health: 1000f), new Vec2(0f, 6f));
+            ((IHitContext)burningWorld).ApplyOil(burning, 30f, 2f);
+            ((IHitContext)burningWorld).ApplyBurn(burning, 0.01f, 30f, 0);
+            TestData.StepUntil(burningWorld, () => near4.Health < near4.MaxHealth, 120);
+            Assert.Less(near4.Health, near4.MaxHealth, "타는 적 대신 가장 가까운 적을 쏜다");
+        }
+
         [Test]
         public void WetEnemies_TakeDoubleChainDamage_WhoeverWettedThem()
         {
             // 연쇄는 맞은 적 옆으로 튄다. 옆의 적을 미리 적셔 두면(다른 총이 적셨다고 본다) 연쇄 피해가 두 배다.
             Loadout loadout = TestData.Loadout(_rules, TestData.Gun(damage: 10f, fireRate: 0.1f));
             loadout[0].Attach(TestData.Instance(TestData.Part("battery", benefits: new IPartEffect[] { new OnHitChainEffect(1f, 2, 3f, 0.5f) })));
-            var world = new CombatWorld(TestData.Setup(loadout), new SplitMix64Random(6));
+            // 젖음 배율만 보려고 조준 규칙(R-81)은 끈다. 켜 두면 전기 총이 젖은 적부터 겨눈다.
+            CombatRules rules = TestData.QuietCombatRules();
+            rules.HarvestAimWindow = 0f;
+            var world = new CombatWorld(TestData.Setup(loadout, rules: rules), new SplitMix64Random(6));
             Enemy target = world.SpawnEnemy(TestData.Enemy(health: 100f), new Vec2(5f, 0f));
             Enemy wet = world.SpawnEnemy(TestData.Enemy(health: 100f), new Vec2(5f, 1.5f));
             Enemy dry = world.SpawnEnemy(TestData.Enemy(health: 100f), new Vec2(5f, -1.6f));

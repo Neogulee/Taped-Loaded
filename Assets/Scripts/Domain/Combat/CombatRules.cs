@@ -53,6 +53,12 @@ namespace TapedLoaded.Domain.Combat
         public float HomingSearchRadius { get; set; } = 7f;
 
         /// <summary>
+        /// R-81: 거둘 상태가 걸린 적(표시된 적, 전기 총에게 젖은 적, 불 총에게 기름 묻은 적, 얼음 송곳 총에게 느려진 적)을
+        /// 가장 가까운 적보다 이만큼(칸)까지 더 멀어도 먼저 겨눈다. 0이면 언제나 가장 가까운 적이다.
+        /// </summary>
+        public float HarvestAimWindow { get; set; } = 3f;
+
+        /// <summary>
         /// 여러 발일 때 탄 사이 최소 각도(R-07). 분열 부품은 퍼짐 각도를 따로 적지 않아서(R-70) 이 값이 곧 퍼짐이다:
         /// 탄 n발이면 (n − 1) × 12°. 4°이던 때 분열 부품이 퍼짐 +20~40°를 따로 붙였던 것과 비슷한 폭이 되게 골랐다(10°로는 퍼짐이 좁아져 +자 배관·샤워기 헤드가 실측 +14% 세졌다).
         /// </summary>

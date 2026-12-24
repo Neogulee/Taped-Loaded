@@ -34,7 +34,8 @@ namespace TapedLoaded.Balance
             new GreedyStrategy("탐욕", "총 셋의 예상 DPS(R-28, 과열로 멈추는 시간을 뺌) 합이 가장 오르는 부품·총을 고른다. 오르는 것이 없으면 건너뛴다", ScoreMode.Dps, GunChoice.Any),
             new GreedyStrategy("탐욕+몸", "탐욕과 같되 몸 능력치(체력·방어력·재생·흡혈·처치 회복)도 어림값으로 쳐 준다", ScoreMode.DpsAndBody, GunChoice.Any),
             new GreedyStrategy("고르게", "부품이 가장 적은 총에 붙인다. 그 총에서 탐욕+몸 점수가 가장 오르는 부품을 고른다", ScoreMode.DpsAndBody, GunChoice.Fewest),
-            new GreedyStrategy("몰빵", "모든 부품을 첫 총에 붙인다. 그 총에서 탐욕+몸 점수가 가장 오르는 부품을 고르고, 건너뛰지 않는다", ScoreMode.DpsAndBody, GunChoice.First),
+            new GreedyStrategy("몰빵", "모든 부품을 첫 총에 붙인다. 그 총에서 탐욕+몸 점수가 가장 오르는 부품을 고르고, 건너뛰지 않는다", ScoreMode.DpsAndBody, GunChoice.First, alwaysTake: true),
+            new GreedyStrategy("한 총에(가려서)", "첫 총에만 붙이되 오르는 것이 없으면 건너뛴다. 탐욕+몸(총을 자유로)·고르게(가장 적은 총)와 점수·건너뛰기 규칙이 같고 총 고르는 법만 다른 대조군", ScoreMode.DpsAndBody, GunChoice.First),
             new TrialStrategy(),
         };
     }
@@ -109,7 +110,8 @@ namespace TapedLoaded.Balance
     /// - 점수 = 총 셋의 예상 DPS(R-28) 합. 탐욕+몸이면 × (1 + 몸 몫). 몸 몫은 balance-notes 6-4의 실측(체력·방어력 +25 ≈ 재생 초당 0.5 ≈ 수치 부품 하나 ≈ 총 셋 DPS의 7%)으로
     ///   체력·방어력 1 = 0.0027, 재생 초당 1 = 0.135. 흡혈(R-73)은 그 총 DPS의 절반이 맞는다고 보고, 처치 회복(R-74)은 초당 한 마리로 쳐서 재생에 더한다.
     /// - 가장 좋은 것이 점수를 <see cref="RerollBelow"/>보다 적게 올리면, 고철이 있을 때 한 보상에 <see cref="MaxRerolls"/>번까지 리롤한다.
-    /// - 오르는 것이 없으면 건너뛴다(몰빵은 건너뛰지 않는다).
+    /// - 오르는 것이 없으면 건너뛴다(몰빵은 건너뛰지 않는다. "한 총에(가려서)"는 몰빵과 같은 총에 붙이되 건너뛴다:
+    ///   탐욕+몸·고르게와 점수·건너뛰기 규칙이 같고 총 고르는 법만 달라서, 한 총에 모으는 것과 나누는 것을 공정하게 견준다).
     /// - 스테이지 사이: 고물상 부품을 사서 붙이기와 총 보강을 "고철 1당 점수 상승"이 큰 차례로, 오르는 것이 <see cref="BuyAtLeast"/> 넘는 동안 한다.
     /// </summary>
     public sealed class GreedyStrategy : IRunStrategy
@@ -122,9 +124,11 @@ namespace TapedLoaded.Balance
 
         private readonly ScoreMode _mode;
         private readonly GunChoice _choice;
+        private readonly bool _alwaysTake;
 
-        public GreedyStrategy(string name, string description, ScoreMode mode, GunChoice choice)
+        public GreedyStrategy(string name, string description, ScoreMode mode, GunChoice choice, bool alwaysTake = false)
         {
+            _alwaysTake = alwaysTake;
             Name = name;
             Description = description;
             _mode = mode;
@@ -166,7 +170,7 @@ namespace TapedLoaded.Balance
                     continue;
                 }
 
-                if (gain <= 0f && _choice != GunChoice.First)
+                if (gain <= 0f && !_alwaysTake)
                 {
                     run.SkipReward(offer);
                     record.Skips++;

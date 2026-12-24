@@ -400,7 +400,7 @@ namespace TapedLoaded.Domain.Combat
 
                 GunStats stats = mount.Build.Stats;
                 Vec2 origin = Player.Position + mount.Offset;
-                Enemy target = FindNearestEnemy(origin, stats.Range);
+                Enemy target = FindTarget(origin, stats.Range, mount.Build);
                 if (target == null) continue;
 
                 Vec2 aim = (target.Position - origin).Normalized;
@@ -441,6 +441,51 @@ namespace TapedLoaded.Domain.Combat
             }
 
             _events.Add(new CombatEvent(CombatEventType.SteamBlast, Player.Position, Player.Position, radius, gunIndex));
+        }
+
+        /// <summary>
+        /// R-81: 총이 겨눌 적. 보통은 가장 가까운 적이지만, 이 총이 더 아프게 때릴 수 있는 상태가 걸린 적이
+        /// 그보다 <see cref="CombatRules.HarvestAimWindow"/>칸 안쪽으로만 더 멀면 그 적을 먼저 겨눈다(그런 적이 여럿이면 가까운 쪽).
+        /// 표시(R-62)는 모든 총이, 젖음(R-52)은 연쇄 전기가 있는 총이, 기름(R-61)은 화상을 붙이는 총이, 둔화는 느려진 적에게 더 아픈 총(R-57)이 거둔다.
+        /// 기름은 아직 안 타는 적만 쫓는다. 화상은 겹치지 않아서(R-21) 이미 타는 적을 또 쏘면 불이 번지지 않는다.
+        /// 세 총은 저마다 총구에서 가장 가까운 적을 골라서, 한 총이 건 상태를 다른 총이 못 거두는 일이 잦았다(형광펜 +15%, 젖음 +20%).
+        /// </summary>
+        private Enemy FindTarget(Vec2 origin, float range, GunBuild build)
+        {
+            float window = _rules.HarvestAimWindow;
+            if (window <= 0f || build == null) return FindNearestEnemy(origin, range);
+
+            bool wet = build.HarvestsWet;
+            bool oil = build.HarvestsOil;
+            bool slow = build.HarvestsSlow;
+            Enemy nearest = null;
+            Enemy harvest = null;
+            float nearestDistance = float.MaxValue;
+            float harvestDistance = float.MaxValue;
+            for (int i = 0; i < _enemies.Count; i++)
+            {
+                Enemy enemy = _enemies[i];
+                if (!enemy.IsTargetable) continue;
+                float reach = range + enemy.Radius;
+                float distance = Vec2.DistanceSquared(enemy.Position, origin);
+                if (distance > reach * reach) continue;
+                if (distance < nearestDistance)
+                {
+                    nearest = enemy;
+                    nearestDistance = distance;
+                }
+
+                if (distance < harvestDistance
+                    && (enemy.IsMarked || (wet && enemy.IsWet) || (oil && enemy.IsOiled && !enemy.IsBurning) || (slow && enemy.SlowTimer > 0f)))
+                {
+                    harvest = enemy;
+                    harvestDistance = distance;
+                }
+            }
+
+            if (harvest == null || ReferenceEquals(harvest, nearest)) return nearest;
+            float limit = MathUtil.Sqrt(nearestDistance) + window;
+            return harvestDistance <= limit * limit ? harvest : nearest;
         }
 
         private Enemy FindNearestEnemy(Vec2 origin, float range)

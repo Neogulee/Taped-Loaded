@@ -299,14 +299,16 @@ namespace TapedLoaded.Presentation.Rendering
             _guns = new SpritePool(root, "Guns", sprites.Square, material, GunBackOrder);
             _player = CreateSingle(root, "Player", sprites.Circle, material, 20);
             _projectiles = new SpritePool(root, "Projectiles", sprites.Circle, material, 30);
-            _enemyShotGlows = new SpritePool(root, "EnemyShotGlows", sprites.Glow, material, 31);
-            _enemyShots = new SpritePool(root, "EnemyShots", sprites.Circle, material, 32);
-            _enemyShotCores = new SpritePool(root, "EnemyShotCores", sprites.Circle, material, 33);
             _projectileCores = new SpritePool(root, "ProjectileCores", sprites.Pixel, material, 34);
             _rings = new SpritePool(root, "Rings", sprites.Ring, material, 40);
             _lines = new SpritePool(root, "Lines", sprites.Square, material, 41);
             _sparks = new SpritePool(root, "Sparks", sprites.Pixel, material, 42);
+            // 적 탄은 맞으면 아픈 유일한 것이라 연출(폭발 고리·선·불똥)과 피해 숫자보다 위에 그린다.
+            // 예전에는 31~33이라 폭발이 잦은 빌드에서 고리와 숫자가 적 탄을 덮었다. 빛 번짐만 숫자 아래에 둔다.
+            _enemyShotGlows = new SpritePool(root, "EnemyShotGlows", sprites.Glow, material, 43);
             _damageNumbers = new DamageNumbers(root, material, 45);
+            _enemyShots = new SpritePool(root, "EnemyShots", sprites.Circle, material, 46);
+            _enemyShotCores = new SpritePool(root, "EnemyShotCores", sprites.Circle, material, 47);
             _vignette = CreateSingle(root, "Vignette", sprites.Vignette, material, 90);
 
             gameObject.SetActive(false);
@@ -707,8 +709,6 @@ namespace TapedLoaded.Presentation.Rendering
                 if (enemy.TelegraphKind != TelegraphKind.None)
                 {
                     // 예고 중에는 붉게 달아오르며 좌우로 1도트씩 떤다(그림은 키우지 않는다).
-                    float pulse = Mathf.PingPong(Time.time * 10f, 1f);
-                    color = Color.Lerp(color, TelegraphColor, 0.35f + 0.4f * enemy.Telegraph * pulse);
                     if (art == null) size *= 1f + 0.12f * enemy.Telegraph;
                     else if (enemy.Telegraph > 0.3f) at.x += (Mathf.FloorToInt(Time.time * 24f) % 2 == 0 ? 1f : -1f) * Px;
                 }
@@ -720,6 +720,14 @@ namespace TapedLoaded.Presentation.Rendering
                 // R-62: 형광 표시는 형광 연두로 천천히 깜빡여서 "여기를 노려라"가 보인다.
                 if (enemy.IsMarked) color = Color.Lerp(color, MarkTint, 0.25f + 0.2f * Mathf.PingPong(Time.time * 3f, 1f));
                 if (enemy.IsBurning && art == null) color = Color.Lerp(color, BurnTint, 0.35f + 0.25f * Mathf.PingPong(Time.time * 6f, 1f));
+
+                if (enemy.TelegraphKind != TelegraphKind.None)
+                {
+                    // 예고의 붉은빛은 상태 색(둔화·젖음·기름·표시) 뒤에 섞는다. 앞에 섞으면 상태가 겹친 적은 붉은 몫이 15~20%만 남아
+                    // 곧 공격한다는 신호가 묻혔다. 위험 신호가 상태 표시보다 먼저 읽혀야 한다.
+                    float pulse = Mathf.PingPong(Time.time * 10f, 1f);
+                    color = Color.Lerp(color, TelegraphColor, 0.35f + 0.4f * enemy.Telegraph * pulse);
+                }
 
                 Sprite drawn = art;
                 if (IsFlashing(enemy))

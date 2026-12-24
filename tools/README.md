@@ -50,6 +50,10 @@ tools/localtest/run.sh --sim 30     # 런 시뮬레이션, 전략마다 30판(10
 - 대역의 비교 규칙이 진짜 NUnit과 다를 수 있다. 여기서 통과해도 마지막 확인은 CI다.
 - 만든 파일은 모두 `ci/out/` 아래에 생긴다(.gitignore).
 
+측정 도구(`ci/TapedLoaded.Balance`)를 직접 부를 때: 인자 없이 부르면 부품 68종 × 장면 10개(4초쯤), `--builds [파일]`은 builds.txt의 총 셋 빌드만(3초쯤),
+`--pairs [파일]`은 부품 짝 전부와 빌드(오래 걸린다), `--runs [판 수] [파일] [시작 선물 판 수]`는 런 시뮬레이션이다.
+규칙 손잡이를 바꿔 재려면 환경변수 실험 스위치를 쓴다(`Tuning.cs`. 지금은 `TL_HARVEST_WINDOW`: R-81의 조준 창, 0이면 끔). 게임은 이 변수를 읽지 않는다.
+
 새 지적은 하나씩 보고, 진짜 문제면 고치고, 오탐이 확실할 때만 `--update`한다. 지금까지 나온 오탐 유형:
 
 - `[member?]`: Unity·.NET·NUnit 멤버(`AudioSource.panStereo`, `Mathf.Clamp`, `CollectionAssert.DoesNotContain` 등). 점검기는 우리 코드에 선언된 멤버만 안다.

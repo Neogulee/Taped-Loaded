@@ -17,7 +17,7 @@
 |---|---|
 | WASD / 방향키 | 이동 |
 | Tab / I | 총 정보(총 3자루의 전체 성능, 붙은 부품, 이번 런에 준 피해). 보는 동안 게임이 멈춘다. 결과 화면에서도 열린다 |
-| (자동) | 총 3자루가 각자 가장 가까운 적을 조준해서 쏜다 |
+| (자동) | 총 3자루가 각자 가장 가까운 적을 조준해서 쏜다. 표시·젖음·기름·둔화처럼 그 총이 거둘 상태가 걸린 적이 조금만 더 멀면 그쪽부터 쏜다(R-81) |
 | 1 · 2 · 3 | 선택 화면에서 그 총·상품 고르기 |
 | ← / → (A / D) | 보상·가방·상품 카드 고르기 |
 | Enter / Space | 다음으로(다음 방 보기 "출발", 작업대 "다음 방", 상점 "나가기", 결과 "다시 시작") |
@@ -62,9 +62,9 @@ flowchart LR
 
 ## 테스트
 
-**Window > General > Test Runner > EditMode > Run All.** 테스트는 247개다. 규칙과 전투가 순수 C#이라 씬이나 Play 모드 없이 몇 초 안에 끝난다.
+**Window > General > Test Runner > EditMode > Run All.** 테스트는 250개다. 규칙과 전투가 순수 C#이라 씬이나 Play 모드 없이 몇 초 안에 끝난다.
 
-GitHub에 푸시하면 **CI**(GitHub Actions)가 Unity 없이 같은 테스트를 돌린다. 순수 C# 계층(Domain·Content·App)을 C# 9·.NET Standard 2.1로 컴파일하고, 그림 파일을 보는 `ArtAssetTests` 4개를 뺀 243개를 돌린다. 결과는 커밋 옆 ✅/❌로 보이고, 실패하면 테스트 이름·메시지나 컴파일 오류가 주석으로 남는다. Presentation·Editor는 CI에서 컴파일하지 않으므로 Unity에서 본다. 프로젝트 파일은 `ci/`, 워크플로는 `.github/workflows/ci.yml`이다.
+GitHub에 푸시하면 **CI**(GitHub Actions)가 Unity 없이 같은 테스트를 돌린다. 순수 C# 계층(Domain·Content·App)을 C# 9·.NET Standard 2.1로 컴파일하고, 그림 파일을 보는 `ArtAssetTests` 4개를 뺀 246개를 돌린다. 결과는 커밋 옆 ✅/❌로 보이고, 실패하면 테스트 이름·메시지나 컴파일 오류가 주석으로 남는다. Presentation·Editor는 CI에서 컴파일하지 않으므로 Unity에서 본다. 프로젝트 파일은 `ci/`, 워크플로는 `.github/workflows/ci.yml`이다.
 
 작업 환경에 .NET SDK가 있으면 푸시하지 않고도 같은 테스트를 돌릴 수 있다: `tools/localtest/run.sh`(NuGet에 못 닿는 곳을 위해 NUnit 대신 작은 대역을 쓴다. 준비와 한계는 `tools/README.md`). `tools/localtest/run.sh --sim 30`은 런 시뮬레이션을 전략마다 30판 돌린다.
 

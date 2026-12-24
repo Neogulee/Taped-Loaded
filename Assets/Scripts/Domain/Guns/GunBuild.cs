@@ -28,6 +28,12 @@ namespace TapedLoaded.Domain.Guns
             ShotBoosts = shotBoosts;
             FireMode = fireMode;
 
+            for (int i = 0; i < HitTriggers.Count; i++)
+            {
+                if (HitTriggers[i] is ChainTrigger) HarvestsWet = true;
+                if (HitTriggers[i] is BurnTrigger) HarvestsOil = true;
+            }
+
             DamageEstimate estimate = EstimateDamage(Stats, HitTriggers, shotBoosts.Total);
             EstimatedDps = estimate.Total;
             BulletDps = estimate.BulletDps;
@@ -39,6 +45,15 @@ namespace TapedLoaded.Domain.Guns
         public FireMode FireMode { get; }
 
         public IReadOnlyList<IHitTrigger> HitTriggers { get; }
+
+        /// <summary>R-81: 이 총이 젖은 적을 더 아프게 때리는가(연쇄 전기가 있다, R-52). 겨눌 적을 고를 때 본다.</summary>
+        public bool HarvestsWet { get; }
+
+        /// <summary>R-81: 이 총이 기름 묻은 적을 더 아프게 때리는가(화상을 붙인다, R-61).</summary>
+        public bool HarvestsOil { get; }
+
+        /// <summary>R-81: 이 총이 느려진 적을 더 아프게 때리는가(R-57).</summary>
+        public bool HarvestsSlow => Stats.SlowedDamageBonus > 0f;
 
         public float TotalWeight { get; }
 
