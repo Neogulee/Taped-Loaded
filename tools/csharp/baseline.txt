@@ -1,7 +1,7 @@
 [arity] Scripts/Presentation/Audio/SfxPlayer.cs Play called with 0 args; declared [(1, 1), (1, 1), (1, 1), (1, 1), (1, 4)]
 [arity] Scripts/Presentation/Audio/SfxPlayer.cs Save called with 0 args; declared [(2, 2), (2, 2), (2, 2)]
 [arity] Scripts/Presentation/PlayerPrefsProgressStore.cs Save called with 0 args; declared [(2, 2), (2, 2), (2, 2)]
-[arity] Scripts/Presentation/UI/ImGuiStyles.cs Draw called with 5 args; declared [(1, 1), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2)]
+[arity] Scripts/Presentation/UI/ImGuiStyles.cs Draw called with 5 args; declared [(1, 1), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2)]
 [arity] Tests/EditMode/CombatWorldTests.cs InRange called with 2 args; declared [(3, 3)]
 [arity] Tests/EditMode/EffectRangeTests.cs InRange called with 2 args; declared [(3, 3)]
 [member?] Scripts/App/Models/GunNaming.cs: .MaxValue
@@ -243,6 +243,7 @@
 [member?] Scripts/Presentation/UI/ImGuiStyles.cs: .textColor
 [member?] Scripts/Presentation/UI/ImGuiStyles.cs: .type
 [member?] Scripts/Presentation/UI/ImGuiStyles.cs: .white
+[member?] Scripts/Presentation/UI/PauseScreen.cs: .Action
 [member?] Scripts/Presentation/UI/PixelFonts.cs: .Bilinear
 [member?] Scripts/Presentation/UI/PixelFonts.cs: .Point
 [member?] Scripts/Presentation/UI/PixelFonts.cs: .mainTexture
@@ -253,10 +254,14 @@
 [member?] Scripts/Presentation/UI/PixelFrames.cs: .RGBA32
 [member?] Scripts/Presentation/UI/TitleScreen.cs: .MiddleCenter
 [member?] Scripts/Presentation/UI/TitleScreen.cs: .none
+[member?] Scripts/Presentation/UnityInputSource.cs: .Escape
 [member?] Scripts/Presentation/UnityInputSource.cs: .GetKeyDown
 [member?] Scripts/Presentation/UnityInputSource.cs: .I
+[member?] Scripts/Presentation/UnityInputSource.cs: .P
 [member?] Scripts/Presentation/UnityInputSource.cs: .Tab
+[member?] Scripts/Presentation/UnityInputSource.cs: .escapeKey
 [member?] Scripts/Presentation/UnityInputSource.cs: .iKey
+[member?] Scripts/Presentation/UnityInputSource.cs: .pKey
 [member?] Scripts/Presentation/UnityInputSource.cs: .tabKey
 [member?] Scripts/Presentation/UnityInputSource.cs: .wasPressedThisFrame
 [member?] Tests/EditMode/ArtAssetTests.cs: .FindAssets

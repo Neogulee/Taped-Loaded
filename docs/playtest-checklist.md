@@ -10,7 +10,7 @@ Presentation·Editor(UnityEngine을 쓰는 코드)는 CI가 컴파일하지 않�
 ## 0. 열자마자
 
 - [ ] Console에 컴파일 오류가 없다. Presentation은 CI가 못 보므로 이게 첫 확인이다(지난번 CS0120처럼 소리가 안 나는 것으로만 드러날 수 있다).
-- [ ] Test Runner → EditMode → Run All: 274개 모두 통과. CI가 빼는 `ArtAssetTests` 4개는 여기서만 돈다.
+- [ ] Test Runner → EditMode → Run All: 277개 모두 통과. CI가 빼는 `ArtAssetTests` 4개는 여기서만 돈다.
 - [ ] 소리가 난다. 안 나면 화면 오른쪽 위와 Console(`[Taped & Loaded]`)의 진단을 본다(README "소리가 안 날 때").
 
 ## 0-1. 2026-12-25에 고친 것 (브랜치 `claude/analysis-fixes`, 05-roadmap "분석 뒤 고친 것")
@@ -37,6 +37,7 @@ Presentation·Editor(UnityEngine을 쓰는 코드)는 CI가 컴파일하지 않�
 - [ ] **손맛(가장 중요)**: 야근·철야가 "어렵지만 해 볼 만한지". 봇으로는 야근 55 %, 철야 17 %였는데(balance-notes 9-2) 사람은 더 잘 피한다. 너무 쉬우면/어려우면 `Content/BuiltInDifficulties.cs`의 배수를 고친다.
 - [ ] 야근·철야에서 빨라진 적 탄(×1.2, ×1.4)이 피할 만한지, 그리고 보통의 후반(4~6번째 방)에도 탄이 조금씩 빨라지면 좋을지(`CombatRules.EnemyShotSpeedGrowthPerStage`, 지금 0. 봇으로는 판단이 안 됐다, balance-notes 9-1).
 - [ ] 연습에서 처음 하는 사람이 보스까지 가는지.
+- [ ] **일시 정지(UC-12)**: 전투 중 Esc나 P로 멈추고(적·탄·시간이 멈춘다) 같은 키로 돌아온다. 보상·작업대·고물상·다음 방 보기에서도 열린다. "처음부터 다시"·"시작 화면으로"는 한 번 누르면 글이 바뀌고 한 번 더 눌러야 듣는다. 총 정보(Tab)가 떠 있을 때 Esc는 총 정보만 닫는다. 결과 화면의 Esc는 시작 화면으로 간다(일시 정지가 뜨지 않는다).
 
 ## 0-3. 보스 단계 (R-85, 2026-12-25)
 

@@ -81,6 +81,16 @@ namespace TapedLoaded.App.Models
         public PartCardViewModel[] Parts { get; set; } = Array.Empty<PartCardViewModel>();
     }
 
+    /// <summary>일시 정지 화면(UC-12).</summary>
+    public sealed class PauseViewModel
+    {
+        /// <summary>어디까지 왔는지 한 줄. 예) "3/7 스테이지 · 보통".</summary>
+        public string Progress { get; set; } = string.Empty;
+
+        /// <summary>조작 안내 줄들.</summary>
+        public string[] Controls { get; set; } = Array.Empty<string>();
+    }
+
     /// <summary>시작 화면의 난이도 카드 하나(R-84).</summary>
     public sealed class DifficultyOptionViewModel
     {

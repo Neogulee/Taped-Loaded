@@ -68,5 +68,21 @@ namespace TapedLoaded.Presentation
 
             return pressed;
         }
+
+        public bool WasPausePressed()
+        {
+            bool pressed = false;
+
+#if ENABLE_INPUT_SYSTEM && TL_INPUT_SYSTEM
+            Keyboard keyboard = Keyboard.current;
+            if (keyboard != null) pressed |= keyboard.escapeKey.wasPressedThisFrame || keyboard.pKey.wasPressedThisFrame;
+#endif
+
+#if ENABLE_LEGACY_INPUT_MANAGER
+            pressed |= Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.P);
+#endif
+
+            return pressed;
+        }
     }
 }

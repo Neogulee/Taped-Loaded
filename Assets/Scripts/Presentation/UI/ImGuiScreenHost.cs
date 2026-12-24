@@ -41,6 +41,8 @@ namespace TapedLoaded.Presentation.UI
 
         public TitleScreen Title { get; private set; }
 
+        public PauseScreen Pause { get; private set; }
+
         public StagePreviewScreen StagePreview { get; private set; }
 
         public RewardScreen Reward { get; private set; }
@@ -69,6 +71,7 @@ namespace TapedLoaded.Presentation.UI
 
             Hud = new HudScreen(this);
             Title = new TitleScreen(this);
+            Pause = new PauseScreen(this);
             StagePreview = new StagePreviewScreen(this);
             Reward = new RewardScreen(this);
             Workbench = new WorkbenchScreen(this);
@@ -80,6 +83,7 @@ namespace TapedLoaded.Presentation.UI
             // 총 정보는 다른 화면 위에 잠깐 얹는 것이라 맨 앞이다.
             _modals.Clear();
             _modals.Add(GunInfo);
+            _modals.Add(Pause);
             _modals.Add(Result);
             _modals.Add(Reward);
             _modals.Add(Shop);

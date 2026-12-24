@@ -180,6 +180,7 @@ namespace TapedLoaded.App.Flow
 
         public void Tick(float deltaTime)
         {
+            if (Input.WasPausePressed()) TogglePause();
             if (Input.WasGunInfoPressed()) ToggleGunInfo();
 
             IGameState state = CurrentState;
@@ -190,6 +191,22 @@ namespace TapedLoaded.App.Flow
         /// UC-10: 총 정보를 열거나 닫는다. 런이 있으면 어느 화면 위에든 얹을 수 있고(끝난 런의 결과 화면 위에도, R-50),
         /// 떠 있는 동안 아래 상태는 Tick을 받지 않으므로 전투도 멈춘다.
         /// </summary>
+        /// <summary>
+        /// UC-12: 일시 정지를 열거나 닫는다. 판이 진행 중일 때만 열린다(시작 화면·결과 화면에서는 아무 일도 없다).
+        /// 총 정보가 떠 있으면 그것부터 닫는다.
+        /// </summary>
+        public void TogglePause()
+        {
+            if (CurrentState is PauseState || CurrentState is GunInfoState)
+            {
+                PopState();
+                return;
+            }
+
+            if (Run == null || Run.Status != RunStatus.InProgress || CurrentState == null) return;
+            PushState(new PauseState(this));
+        }
+
         public void ToggleGunInfo()
         {
             if (CurrentState is GunInfoState)

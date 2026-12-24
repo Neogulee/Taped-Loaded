@@ -17,6 +17,9 @@ namespace TapedLoaded.App.Views
 
         /// <summary>이번 프레임에 총 정보 키(Tab 또는 I)를 눌렀는지. 한 프레임에 한 번만 묻는다.</summary>
         bool WasGunInfoPressed();
+
+        /// <summary>일시 정지 키(Esc·P)를 이번 프레임에 눌렀나(UC-12).</summary>
+        bool WasPausePressed();
     }
 
     /// <summary>UC-02 다음 방 보기(R-68). 고르는 것이 없고, 보고 출발하기만 한다.</summary>
@@ -34,6 +37,25 @@ namespace TapedLoaded.App.Views
         void OnSelectDifficulty(int index);
 
         void OnStart();
+    }
+
+    /// <summary>일시 정지(UC-12). 진행 중인 판 위에 뜬다.</summary>
+    public interface IPauseView
+    {
+        void Show(PauseViewModel model, IPauseListener listener);
+
+        void Hide();
+    }
+
+    public interface IPauseListener
+    {
+        void OnResume();
+
+        /// <summary>이 판을 버리고 같은 난이도로 새 판을 시작한다. 버린 판은 기록에 넣지 않는다.</summary>
+        void OnRestart();
+
+        /// <summary>이 판을 버리고 시작 화면으로 간다. 버린 판은 기록에 넣지 않는다.</summary>
+        void OnQuitToTitle();
     }
 
     public interface IStagePreviewView
@@ -262,6 +284,20 @@ namespace TapedLoaded.App.Views
         }
     }
 
+    /// <summary>일시 정지 화면이 없는 곳(테스트 등)의 자리 채움.</summary>
+    public sealed class HiddenPauseView : IPauseView
+    {
+        public static readonly HiddenPauseView Instance = new HiddenPauseView();
+
+        public void Show(PauseViewModel model, IPauseListener listener)
+        {
+        }
+
+        public void Hide()
+        {
+        }
+    }
+
     public sealed class GameViews
     {
         public GameViews(
@@ -274,8 +310,10 @@ namespace TapedLoaded.App.Views
             IResultView result,
             IGunInfoView gunInfo,
             ISoundEffects sounds = null,
-            ITitleView title = null)
+            ITitleView title = null,
+            IPauseView pause = null)
         {
+            Pause = pause ?? HiddenPauseView.Instance;
             Title = title ?? HiddenTitleView.Instance;
             StagePreview = stagePreview ?? throw new ArgumentNullException(nameof(stagePreview));
             Combat = combat ?? throw new ArgumentNullException(nameof(combat));
@@ -289,6 +327,8 @@ namespace TapedLoaded.App.Views
         }
 
         public ITitleView Title { get; }
+
+        public IPauseView Pause { get; }
 
         public IStagePreviewView StagePreview { get; }
 

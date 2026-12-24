@@ -63,7 +63,8 @@ namespace TapedLoaded.Presentation
                 _ui.Result,
                 _ui.GunInfo,
                 new FlowSounds(sound),
-                _ui.Title);
+                _ui.Title,
+                _ui.Pause);
 
             _flow = new GameFlow(
                 new BuiltInContentCatalog(),

@@ -508,6 +508,109 @@ namespace TapedLoaded.Tests
             Assert.IsFalse(_views.Title.Model.Difficulties[1].Cleared);
         }
 
+        [Test]
+        public void Pause_StopsCombat_AndResumes()
+        {
+            // UC-12: 진행 중인 판 위에 일시 정지를 얹는다. 떠 있는 동안 전투 시간이 흐르지 않는다.
+            GameRules rules = TestData.RichRules();
+            rules.Map.StageDurationSeconds = 30f;
+            GameFlow flow = NewFlowInCombat(new TestCatalog(), rules);
+            var combat = (CombatState)flow.CurrentState;
+            flow.Tick(0.05f);
+            float before = combat.World.Elapsed;
+
+            _input.PressPause();
+            flow.Tick(0.05f);
+            Assert.IsInstanceOf<PauseState>(flow.CurrentState);
+            Assert.IsTrue(_views.Pause.Visible);
+            Assert.AreEqual("1/7 스테이지 · 보통", _views.Pause.Model.Progress);
+            float paused = combat.World.Elapsed;
+            for (int i = 0; i < 20; i++) flow.Tick(0.05f);
+            Assert.AreEqual(paused, combat.World.Elapsed, "멈춘 동안 전투는 흐르지 않는다");
+            Assert.GreaterOrEqual(paused, before);
+
+            // 총 정보를 얹었다가, 일시 정지 키로 그것부터 닫는다.
+            _input.PressGunInfo();
+            flow.Tick(0.05f);
+            Assert.IsInstanceOf<GunInfoState>(flow.CurrentState);
+            _input.PressPause();
+            flow.Tick(0.05f);
+            Assert.IsInstanceOf<PauseState>(flow.CurrentState);
+
+            // 같은 키로 닫는다.
+            _input.PressPause();
+            flow.Tick(0.05f);
+            Assert.IsInstanceOf<CombatState>(flow.CurrentState);
+            Assert.IsFalse(_views.Pause.Visible);
+            flow.Tick(0.05f);
+            Assert.Greater(combat.World.Elapsed, paused, "닫으면 다시 흐른다");
+
+            // 버튼으로도 닫는다. 닫힌 뒤에 온 입력은 버린다.
+            _input.PressPause();
+            flow.Tick(0.05f);
+            IPauseListener listener = _views.Pause.Listener;
+            listener.OnResume();
+            Assert.IsInstanceOf<CombatState>(flow.CurrentState);
+            RunSession run = flow.Run;
+            listener.OnQuitToTitle();
+            listener.OnRestart();
+            Assert.AreSame(run, flow.Run);
+            Assert.IsInstanceOf<CombatState>(flow.CurrentState);
+        }
+
+        [Test]
+        public void Pause_CanAbandonTheRun_WithoutRecordingIt()
+        {
+            // UC-12, R-84: 일시 정지에서 판을 버리면(다시 시작, 시작 화면으로) 기록에 넣지 않는다. 끝까지 간 판만 센다.
+            var progress = new InMemoryProgressStore();
+            var flow = new GameFlow(new TestCatalog(), TestData.RichRules(), _views.ToGameViews(), _input, 1234, progress);
+            flow.OpenTitle();
+
+            // 시작 화면에서는 일시 정지가 없다.
+            _input.PressPause();
+            flow.Tick(0.05f);
+            Assert.IsInstanceOf<TitleState>(flow.CurrentState);
+
+            _views.Title.Listener.OnSelectDifficulty(1);
+            _views.Title.Listener.OnStart();
+
+            // 다음 방 보기 위에서도 멈출 수 있다. 다시 시작하면 같은 난이도의 새 판이다.
+            _input.PressPause();
+            flow.Tick(0.05f);
+            Assert.IsInstanceOf<PauseState>(flow.CurrentState);
+            RunSession first = flow.Run;
+            _views.Pause.Listener.OnRestart();
+            Assert.IsInstanceOf<StagePreviewState>(flow.CurrentState);
+            Assert.AreNotSame(first, flow.Run);
+            Assert.AreSame(TestCatalog.Hard, flow.Run.Difficulty);
+            Assert.IsFalse(_views.Pause.Visible);
+            Assert.AreEqual(1, flow.StateDepth);
+
+            _views.StagePreview.Listener.OnDepart();
+            _input.PressPause();
+            flow.Tick(0.05f);
+            _views.Pause.Listener.OnQuitToTitle();
+            Assert.IsInstanceOf<TitleState>(flow.CurrentState);
+            Assert.IsNull(flow.Run);
+            Assert.IsNull(_views.Combat.World, "전투 화면이 해제됐다");
+            Assert.AreEqual(0, progress.Load("hard").Runs, "버린 판은 기록에 없다");
+            Assert.AreEqual("아직 기록 없음", _views.Title.Model.Difficulties[1].RecordLine);
+        }
+
+        [Test]
+        public void Pause_IsNotOfferedOnTheResultScreen()
+        {
+            GameFlow flow = NewFlowInCombat(new TestCatalog());
+            ((CombatState)flow.CurrentState).World.Player.Health = 0f;
+            TickUntil(flow, () => flow.CurrentState is ResultState);
+
+            _input.PressPause();
+            flow.Tick(0.05f);
+
+            Assert.IsInstanceOf<ResultState>(flow.CurrentState);
+            Assert.IsFalse(_views.Pause.Visible);
+        }
+
         private GameFlow NewFlow(TestCatalog catalog, GameRules rules = null)
         {
             var flow = new GameFlow(catalog, rules ?? TestData.RichRules(), _views.ToGameViews(), _input, 1234);
@@ -544,8 +647,9 @@ namespace TapedLoaded.Tests
         public readonly FakeGunInfoView GunInfo = new FakeGunInfoView();
         public readonly FakeSounds Sounds = new FakeSounds();
         public readonly FakeTitleView Title = new FakeTitleView();
+        public readonly FakePauseView Pause = new FakePauseView();
 
-        public GameViews ToGameViews() => new GameViews(StagePreview, Combat, Hud, Reward, Workbench, Shop, Result, GunInfo, Sounds, Title);
+        public GameViews ToGameViews() => new GameViews(StagePreview, Combat, Hud, Reward, Workbench, Shop, Result, GunInfo, Sounds, Title, Pause);
     }
 
     internal sealed class FakeSounds : ISoundEffects
@@ -582,6 +686,36 @@ namespace TapedLoaded.Tests
             _gunInfoPressed = false;
             return pressed;
         }
+
+        private bool _pausePressed;
+
+        /// <summary>다음 Tick에서 일시 정지 키를 한 번 누른 것으로 친다.</summary>
+        public void PressPause() => _pausePressed = true;
+
+        public bool WasPausePressed()
+        {
+            bool pressed = _pausePressed;
+            _pausePressed = false;
+            return pressed;
+        }
+    }
+
+    internal sealed class FakePauseView : IPauseView
+    {
+        public bool Visible { get; private set; }
+
+        public PauseViewModel Model { get; private set; }
+
+        public IPauseListener Listener { get; private set; }
+
+        public void Show(PauseViewModel model, IPauseListener listener)
+        {
+            Model = model;
+            Listener = listener;
+            Visible = true;
+        }
+
+        public void Hide() => Visible = false;
     }
 
     internal sealed class FakeStagePreviewView : IStagePreviewView

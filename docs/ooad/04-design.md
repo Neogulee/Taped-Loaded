@@ -544,6 +544,7 @@ classDiagram
     class ShopState
     class ResultState
     class GunInfoState
+    class PauseState
     class IGunInfoView {
         <<interface>>
         +Show(GunInfoViewModel, IGunInfoListener)
@@ -579,6 +580,7 @@ classDiagram
     GameStateBase <|-- ShopState
     GameStateBase <|-- ResultState
     GameStateBase <|-- GunInfoState
+    GameStateBase <|-- PauseState
     RewardState ..|> IRewardListener
     GunInfoState ..|> IGunInfoListener
     GameFlow --> GameViews
@@ -817,6 +819,8 @@ stateDiagram-v2
     Result --> StagePreview : 같은 난이도로 다시
     Result --> Title : 시작 화면으로
 ```
+
+일시 정지(`PauseState`, UC-12)는 총 정보처럼 진행 중인 판의 어느 상태 위에든 얹힌다(`GameFlow.TogglePause`, 입력 원천의 Esc·P). 얹힌 동안 아래 상태가 `Tick`을 받지 않아 전투가 멈춘다. 여기서 판을 버리면(`StartNewRun`·`OpenTitle`) `ResultState`를 거치지 않으므로 기록에 들어가지 않는다.
 
 시작 화면(`TitleState`, UC-11)은 런이 없는 유일한 상태다. 난이도를 고르면 `GameFlow.Difficulty`가 바뀌고(`IProgressStore.LastDifficultyId`에 남는다), 시작하면 그 난이도로 `RunSession`을 만든다. 결과 화면에 들어올 때 `ResultState`가 끝난 판을 그 난이도의 기록에 한 번 넣는다(총 정보를 열었다 닫는 것은 `Enter`를 다시 부르지 않으므로 두 번 세지 않는다).
 
@@ -1070,6 +1074,7 @@ sequenceDiagram
 | UC-08 클리어, R-16 | `CombatState.Finish`, `RunSession.CompleteCurrentStage` | `GameFlowTests.ClearingStage_*`, `RunSessionTests.CompleteStage_PaysClearReward` |
 | UC-09 런 끝 | `ResultState` | `GameFlowTests.PlayerDeath_ShowsDefeat`, `ClearingBossStage_*`, `Result_RecordsTheRunForItsDifficulty_AndCanGoBackToTitle` |
 | UC-11 난이도 고르기 | `TitleState`, `GameFlow.Difficulty`·`SelectDifficulty`·`OpenTitle`, `ScreenModelFactory.CreateTitle`, `ITitleView`(`TitleScreen`), `IProgressStore` | `GameFlowTests.Title_PicksADifficulty_AndTheRunKeepsIt`, `TextFormattingTests.DirectionParticle_FollowsTheLastSyllable` |
+| UC-12 일시 정지 | `PauseState`, `GameFlow.TogglePause`, `IInputSource.WasPausePressed`, `IPauseView`(`PauseScreen`), `ScreenModelFactory.CreatePause` | `GameFlowTests.Pause_StopsCombat_AndResumes`, `Pause_CanAbandonTheRun_WithoutRecordingIt`, `Pause_IsNotOfferedOnTheResultScreen` |
 | UC-10 총 정보, R-27 | `GameFlow.ToggleGunInfo`, `GunInfoState`, `ScreenModelFactory.CreateGunInfo`, `GunInfoScreen`, `UnityInputSource.WasGunInfoPressed` | `GameFlowTests.GunInfo_*`, `PlayerDeath_ShowsDefeat` |
 | R-01 스탯 | `StatSheet`, `StatModifier`, `PartInstance` | `StatsTests`, `GunBuildTests` |
 | R-04 무게(과적은 피해·공속) | `QuadraticOverloadPenalty`, `GunBuildCalculator`(공속에, 늦은 피해 뒤 피해에), `GunTextFormatter`("피해·공속 −n%") | `GunBuildTests.Weight_*`(`Weight_OverCapacity_CutsDamageAndFireRateBySameRatio`) |
@@ -1142,4 +1147,4 @@ sequenceDiagram
 | R-71 고정 수치 | `BuiltInParts`(범위 도우미 없음) | `ContentTests.EveryPart_EffectsAreFixed` |
 | R-26 부품별 희귀도, R-14 가격 | `PartDefinition.Rarity`, `BuiltInRarities`, `EconomyRules.ValueOf/PriceOf/SellValueOf`, `EconomyRules.ShopPriceRatio` | `GunBuildTests.Rarity_DoesNotScaleEffects`, `EffectRangeTests.RolledValue_IsAppliedAsIs`, `EconomyTests.ShopPrice_*`(희귀도 배율 뒤 0.6, 분해 가치와 부품 값 사이), `EconomyTests.SellValue_*`, `ContentTests.EveryPart_HasACatalogRarity_*` |
 | NFR-02 결정성 | `SplitMix64Random`(`Keyed`: 줄기·번호별 흐름), `RunSession`(방·보상·고물상·전투 난수 줄기를 나눔, 다음 방을 정하는 때가 행동으로만 정해짐, R-68) | `RunSessionTests.SameSeed_ProducesSameRouteAndOffers`, `RunSessionTests.SameSeed_KeepsRoomsOffersAndShop_WhateverThePlayerDoes`, `RunSessionTests.Reroll_ShowsDifferentOffersFromTheSameRewardStream`, `RunSessionTests.Route_NextRoomIsFixedBeforeEntering_AndEnteringTwiceIsRejected` |
-| NFR-03 테스트 가능성 | 순수 C# 계층 전체, CI(`ci/`의 .NET 프로젝트, `.github/workflows/ci.yml`) | Unity 없이 도는 EditMode 테스트 전체. 푸시마다 CI가 `ArtAssetTests` 4개를 뺀 270개를 돈다. 작업 환경에서는 `tools/localtest/run.sh`(NUnit 대역) |
+| NFR-03 테스트 가능성 | 순수 C# 계층 전체, CI(`ci/`의 .NET 프로젝트, `.github/workflows/ci.yml`) | Unity 없이 도는 EditMode 테스트 전체. 푸시마다 CI가 `ArtAssetTests` 4개를 뺀 273개를 돈다. 작업 환경에서는 `tools/localtest/run.sh`(NUnit 대역) |

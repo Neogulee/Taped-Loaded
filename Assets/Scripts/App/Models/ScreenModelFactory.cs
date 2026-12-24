@@ -66,6 +66,21 @@ namespace TapedLoaded.App.Models
             return cards;
         }
 
+        /// <summary>UC-12: 일시 정지 화면. 어디까지 왔는지와 조작 안내.</summary>
+        public PauseViewModel CreatePause(RunSession run)
+        {
+            int stage = MathUtil.Min(run.StageIndex + 1, run.TotalStages);
+            return new PauseViewModel
+            {
+                Progress = $"{stage}/{run.TotalStages} 스테이지 · {run.Difficulty.DisplayName}",
+                Controls = new[]
+                {
+                    "이동 WASD · 방향키   총은 알아서 쏜다",
+                    "총 정보 Tab   음소거 M   계속 Esc",
+                },
+            };
+        }
+
         /// <summary>UC-11, R-84: 시작 화면. 난이도마다 보통과 다른 점과 기록을 적는다.</summary>
         public TitleViewModel CreateTitle(IReadOnlyList<DifficultyDefinition> difficulties, DifficultyDefinition selected, IProgressStore progress)
         {
