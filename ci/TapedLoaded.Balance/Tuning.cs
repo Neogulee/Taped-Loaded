@@ -27,7 +27,7 @@ namespace TapedLoaded.Balance
             return rules;
         }
 
-        private static readonly string[] Switches = { "TL_HARVEST_WINDOW", "TL_DIFF", "TL_DIFFICULTY", "TL_STRATEGIES", "TL_BOT", "TL_GROW", "TL_ORDER" };
+        private static readonly string[] Switches = { "TL_HARVEST_WINDOW", "TL_DIFF", "TL_DIFFICULTY", "TL_STRATEGIES", "TL_BOT", "TL_GROW", "TL_ORDER", "TL_GIFT_PARTS" };
 
         /// <summary>
         /// 런 시뮬레이션의 난이도(R-84). TL_DIFFICULTY=콘텐츠의 난이도 id, 또는 TL_DIFF="체력,등장,피해,속도,탄속"(배수 다섯, 빈 자리는 1).

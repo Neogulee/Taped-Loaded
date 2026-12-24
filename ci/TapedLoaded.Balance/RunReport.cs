@@ -323,7 +323,10 @@ namespace TapedLoaded.Balance
         {
             if (giftRuns <= 0) return;
             var clock = Stopwatch.StartNew();
-            var parts = new BuiltInParts(new BuiltInRarities()).All;
+            // TL_GIFT_PARTS=id,id면 그 부품만 잰다(부품 하나를 고친 뒤 빨리 볼 때).
+            string only = Environment.GetEnvironmentVariable("TL_GIFT_PARTS");
+            List<PartDefinition> parts = new BuiltInParts(new BuiltInRarities()).All
+                .Where(p => string.IsNullOrEmpty(only) || Array.IndexOf(only.Split(','), p.Id) >= 0).ToList();
             var strategy = new RandomStrategy();
             var baseline = new float[giftRuns];
             var gifted = new float[parts.Count, giftRuns];
