@@ -431,7 +431,7 @@ namespace TapedLoaded.Domain.Runs
             if (pool.Count == 0) return RunActionResult.InvalidSelection;
             if (!Wallet.TrySpend(ShopOrderCost)) return RunActionResult.NotEnoughScrap;
 
-            IRandom random = SplitMix64Random.Keyed(Seed, ShopOrderStream, ((ulong)StageIndex << 8) | (ulong)_shopOrders);
+            IRandom random = SplitMix64Random.Keyed(Seed, ShopOrderStream, ((ulong)(uint)StageIndex << 8) | (uint)_shopOrders);
             List<PartDefinition> picks = PartSampler.DrawDistinct(pool, weights, Rules.Economy.ShopPartCount, random);
             var items = new List<ShopItem>(picks.Count);
             for (int i = 0; i < picks.Count; i++)
