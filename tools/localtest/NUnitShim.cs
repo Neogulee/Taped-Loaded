@@ -86,6 +86,7 @@ namespace NUnit.Framework
     {
         public static void Contains(string expected, string actual, string message = "", params object[] args) { if (actual == null || !actual.Contains(expected)) throw new AssertionException("Expected string containing \"" + expected + "\" but was \"" + actual + "\" — " + message); }
         public static void EndsWith(string expected, string actual, string message = "", params object[] args) { if (actual == null || !actual.EndsWith(expected, StringComparison.Ordinal)) throw new AssertionException("Expected string ending with \"" + expected + "\" but was \"" + actual + "\" — " + message); }
+        public static void StartsWith(string expected, string actual, string message = "", params object[] args) { if (actual == null || !actual.StartsWith(expected, StringComparison.Ordinal)) throw new AssertionException("Expected string ending with \"" + expected + "\" but was \"" + actual + "\" — " + message); }
     }
 }
 

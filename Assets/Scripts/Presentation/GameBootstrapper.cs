@@ -62,14 +62,16 @@ namespace TapedLoaded.Presentation
                 _ui.Shop,
                 _ui.Result,
                 _ui.GunInfo,
-                new FlowSounds(sound));
+                new FlowSounds(sound),
+                _ui.Title);
 
             _flow = new GameFlow(
                 new BuiltInContentCatalog(),
                 GameRules.CreateDefault(),
                 views,
                 new UnityInputSource(),
-                ResolveSeed());
+                ResolveSeed(),
+                new PlayerPrefsProgressStore());
 
             if (!UnityInputSource.IsAvailable)
             {
@@ -79,7 +81,7 @@ namespace TapedLoaded.Presentation
             }
         }
 
-        private void Start() => _flow.StartNewRun();
+        private void Start() => _flow.OpenTitle();
 
         private void Update()
         {

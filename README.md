@@ -32,6 +32,7 @@
 
 ```mermaid
 flowchart LR
+    T[시작 화면: 난이도 고르기] --> A
     A[다음 방 보기: 무작위로 정해진 방] -->|1~6번째 스테이지| B[전투: 60초 버티기]
     A -->|7번째 스테이지| F[보스: 셋 중 하나]
     B -->|잡동사니 게이지가 차면| C[3택1 보상]
@@ -43,7 +44,11 @@ flowchart LR
     F -->|처치| G[승리]
     B -->|쓰러지면| H[패배]
     F -->|쓰러지면| H
+    G -->|다시 / 시작 화면| T
+    H -->|다시 / 시작 화면| T
 ```
+
+난이도는 넷이다(R-84): **연습**(로봇이 무르고 덜 아프다), **보통**(기본), **야근**, **철야**. 잠긴 것은 없고, 시작 화면에 난이도마다 이긴 판 수와 가장 빠른 승리가 남는다. 어려운 단계는 적 체력·수·빠르기·받는 피해·적 탄 빠르기를 같이 올린다.
 
 - 방은 고르지 않는다. 스테이지마다 전투 방 넷(부엌·욕실·차고·창고) 가운데 하나가 무작위로 나오고, 바로 앞 방은 다시 나오지 않는다. 가장 어려운 창고는 2스테이지부터 나온다(R-77). 다음 방은 작업대의 "다음 방" 버튼에 적혀 있고, 출발 전 "다음 방 보기" 화면에서 그 방에 나오는 적(많이 나오는 순)이나 보스를 본다(고르지는 않는다). 방마다 나오는 적과 바닥이 다를 뿐, 어느 방에서든 모든 부품이 같은 확률(희귀도만 따름)로 나온다(R-68).
 - 부품은 총 하나에 **개수 제한 없이** 붙인다. 대신 **무게**(한도를 넘으면 그 총의 피해·공속과 그 총이 주는 체력·방어력·재생이 함께, 넘친 양의 제곱으로 떨어짐)와 **열기**(과열되면 못 쏨)가 견제한다. 둘 다 붙이기 전에 미리보기 숫자로 보인다. 한 번에 쏘는 탄은 12발까지다(R-79). 적재 한도는 작업대에서 **고철로 늘릴 수 있다**(같은 총은 할수록 비쌈).
@@ -62,9 +67,9 @@ flowchart LR
 
 ## 테스트
 
-**Window > General > Test Runner > EditMode > Run All.** 테스트는 250개다. 규칙과 전투가 순수 C#이라 씬이나 Play 모드 없이 몇 초 안에 끝난다.
+**Window > General > Test Runner > EditMode > Run All.** 테스트는 266개다. 규칙과 전투가 순수 C#이라 씬이나 Play 모드 없이 몇 초 안에 끝난다.
 
-GitHub에 푸시하면 **CI**(GitHub Actions)가 Unity 없이 같은 테스트를 돌린다. 순수 C# 계층(Domain·Content·App)을 C# 9·.NET Standard 2.1로 컴파일하고, 그림 파일을 보는 `ArtAssetTests` 4개를 뺀 246개를 돌린다. 결과는 커밋 옆 ✅/❌로 보이고, 실패하면 테스트 이름·메시지나 컴파일 오류가 주석으로 남는다. Presentation·Editor는 CI에서 컴파일하지 않으므로 Unity에서 본다. 프로젝트 파일은 `ci/`, 워크플로는 `.github/workflows/ci.yml`이다.
+GitHub에 푸시하면 **CI**(GitHub Actions)가 Unity 없이 같은 테스트를 돌린다. 순수 C# 계층(Domain·Content·App)을 C# 9·.NET Standard 2.1로 컴파일하고, 그림 파일을 보는 `ArtAssetTests` 4개를 뺀 262개를 돌린다. 결과는 커밋 옆 ✅/❌로 보이고, 실패하면 테스트 이름·메시지나 컴파일 오류가 주석으로 남는다. Presentation은 진짜 UnityEngine 대신 손으로 적은 대역으로 컴파일해 보고(`tools/unitystub`, 없는 이름·인자·CS0120을 잡는다), 실행 중 동작과 Editor 폴더는 Unity에서 본다. 프로젝트 파일은 `ci/`, 워크플로는 `.github/workflows/ci.yml`이다.
 
 작업 환경에 .NET SDK가 있으면 푸시하지 않고도 같은 테스트를 돌릴 수 있다: `tools/localtest/run.sh`(NuGet에 못 닿는 곳을 위해 NUnit 대신 작은 대역을 쓴다. 준비와 한계는 `tools/README.md`). `tools/localtest/run.sh --sim 30`은 런 시뮬레이션을 전략마다 30판 돌린다.
 
@@ -116,6 +121,7 @@ ci/                  CI용 .NET 프로젝트: asmdef를 따라 Domain·Content·
 |---|---|
 | 규칙 수치(가격, 열기, 보상 게이지 등) | `Domain/*/…Rules.cs` (`GameRules`가 모아 둔다) |
 | 콘텐츠 수치, 부품 추가 | `Content/BuiltInParts.cs`, `BuiltInGuns.cs`, `BuiltInWorld.cs` |
+| 난이도 단계(R-84) | `Content/BuiltInDifficulties.cs`(배수 다섯). 고친 뒤 `TL_DIFFICULTY=<id>`로 런 시뮬레이션을 돌려 본다(balance-notes 9절) |
 | 새 효과 종류 | `Domain/Effects`에 클래스 추가 + `App/Models/TextFormatting.cs`에 설명 등록 ([설계 §10](docs/ooad/04-design.md#10-확장하는-방법)) |
 | UI 교체 | `App/Views/ViewContracts.cs`의 인터페이스를 새로 구현 |
 | 효과음 | `Presentation/Audio/SoundBank.cs` (Unity 없이 들어 보기·대조는 `tools/sfx`) |

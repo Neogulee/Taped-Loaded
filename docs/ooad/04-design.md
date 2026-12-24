@@ -536,6 +536,7 @@ classDiagram
     class GameStateBase {
         <<abstract>>
     }
+    class TitleState
     class StagePreviewState
     class CombatState
     class RewardState
@@ -570,6 +571,7 @@ classDiagram
 
     GameFlow o-- "1..*" IGameState : 상태 스택
     IGameState <|.. GameStateBase
+    GameStateBase <|-- TitleState
     GameStateBase <|-- StagePreviewState
     GameStateBase <|-- CombatState
     GameStateBase <|-- RewardState
@@ -799,7 +801,8 @@ classDiagram
 
 ```mermaid
 stateDiagram-v2
-    [*] --> StagePreview : StartNewRun
+    [*] --> Title : OpenTitle
+    Title --> StagePreview : 시작(StartNewRun)
     StagePreview --> Combat : 출발(EnterNextStage)
     state Combat {
         [*] --> Fighting
@@ -811,8 +814,11 @@ stateDiagram-v2
     Workbench --> Shop : 고물상 들르기
     Shop --> Workbench : 나가기
     Workbench --> StagePreview : 다음 방
-    Result --> StagePreview : 다시 시작
+    Result --> StagePreview : 같은 난이도로 다시
+    Result --> Title : 시작 화면으로
 ```
+
+시작 화면(`TitleState`, UC-11)은 런이 없는 유일한 상태다. 난이도를 고르면 `GameFlow.Difficulty`가 바뀌고(`IProgressStore.LastDifficultyId`에 남는다), 시작하면 그 난이도로 `RunSession`을 만든다. 결과 화면에 들어올 때 `ResultState`가 끝난 판을 그 난이도의 기록에 한 번 넣는다(총 정보를 열었다 닫는 것은 `Enter`를 다시 부르지 않으므로 두 번 세지 않는다).
 
 ~~방 고르기(`StageSelectState`)~~는 R-68에서 고르지 않는 **다음 방 보기**(`StagePreviewState`)로 바꿨다. 리스너는 `OnDepart` 하나뿐이고, `GameFlow.EnterNextStage`가 런이 정해 둔 방에 들어가(`RunSession.EnterNextStage`) 전투 상태로 바꾼다. 화면 모델(`StagePreviewViewModel`)에는 방 하나와 진행 줄·총 요약만 있고, 적은 많이 나오는 순서로만 싣는다(몫 % 없음). 처음에는 화면째 없앴다가 "다음 스테이지에 뭐 나오는지 UI는 유지"하자는 사용자 말에 되살렸다.
 
@@ -1062,7 +1068,8 @@ sequenceDiagram
 | UC-06 상점, R-38 고물상 들르기 | `ShopState`, `WorkbenchState.OnVisitShop`, `RunSession.CanVisitShop/OpenShop/TryBuyPart`, `EconomyRules.ShopPartCount`, `ScreenModelFactory.CreateShop`(미리보기), `WorkbenchViewModel.ShopOpen`, `WorkbenchScreen`(고물상 들르기 [S]), `ShopScreen`(단축키) | `RunSessionTests.Shop_*`(스테이지 사이에만 열림, 다음 방에 들어갈 때까지 같은 진열대, 지난 진열대로는 못 삼), `GameFlowTests.Workbench_VisitsShop_*`(3개 판매, 스테이지를 쓰지 않음, 다시 들러도 같은 진열대), `ScreenModelFactoryTests.Shop_*` |
 | UC-07 작업대, R-14 | `WorkbenchState`, `RunSession.TryAttachFromBag/TryScrapFromBag/TryReinforce`, `ScreenModelFactory.CreateBagPreviews`, `WorkbenchScreen`(가방 가로 스크롤, 단축키) | `RunSessionTests.ScrapFromBag_*`, `AttachFromBag_*`, `GameFlowTests.Workbench_Reinforce_*`, `ScreenModelFactoryTests.Workbench_*` |
 | UC-08 클리어, R-16 | `CombatState.Finish`, `RunSession.CompleteCurrentStage` | `GameFlowTests.ClearingStage_*`, `RunSessionTests.CompleteStage_PaysClearReward` |
-| UC-09 런 끝 | `ResultState` | `GameFlowTests.PlayerDeath_ShowsDefeat`, `ClearingBossStage_*` |
+| UC-09 런 끝 | `ResultState` | `GameFlowTests.PlayerDeath_ShowsDefeat`, `ClearingBossStage_*`, `Result_RecordsTheRunForItsDifficulty_AndCanGoBackToTitle` |
+| UC-11 난이도 고르기 | `TitleState`, `GameFlow.Difficulty`·`SelectDifficulty`·`OpenTitle`, `ScreenModelFactory.CreateTitle`, `ITitleView`(`TitleScreen`), `IProgressStore` | `GameFlowTests.Title_PicksADifficulty_AndTheRunKeepsIt`, `TextFormattingTests.DirectionParticle_FollowsTheLastSyllable` |
 | UC-10 총 정보, R-27 | `GameFlow.ToggleGunInfo`, `GunInfoState`, `ScreenModelFactory.CreateGunInfo`, `GunInfoScreen`, `UnityInputSource.WasGunInfoPressed` | `GameFlowTests.GunInfo_*`, `PlayerDeath_ShowsDefeat` |
 | R-01 스탯 | `StatSheet`, `StatModifier`, `PartInstance` | `StatsTests`, `GunBuildTests` |
 | R-04 무게(과적은 피해·공속) | `QuadraticOverloadPenalty`, `GunBuildCalculator`(공속에, 늦은 피해 뒤 피해에), `GunTextFormatter`("피해·공속 −n%") | `GunBuildTests.Weight_*`(`Weight_OverCapacity_CutsDamageAndFireRateBySameRatio`) |
@@ -1120,6 +1127,7 @@ sequenceDiagram
 | R-78 안정 태그는 이름을 정하지 않는다 | `GunNamer.TryDominantTag`(총 이름과 `GunLook` 탄 모양이 같이 쓴다) | `GunNamingTests.Reliability_NamesTheGun_OnlyWhenNothingElseIsAttached` |
 | R-79 한 번에 쏘는 탄 수 상한 | `GunRules.MaxProjectiles`, `GunBuildCalculator`(깔때기 R-60 앞에서 자른다) | `GunBuildTests.ProjectilesPerVolley_AreCappedByTheRules` |
 | R-81 거둘 상태가 걸린 적을 먼저 겨눈다 | `CombatWorld.FindTarget`(가장 가까운 적과 거둘 적을 한 번에 훑는다), `CombatRules.HarvestAimWindow`, `GunBuild.HarvestsWet`·`HarvestsOil`·`HarvestsSlow`(빌드를 만들 때 적중 효과를 보고 정해 둔다) | `SynergyPartTests.Aim_PrefersAMarkedEnemy_WithinTheWindow`, `Aim_StaysOnTheNearestEnemy_WhenTheMarkedOneIsTooFar_OrTheRuleIsOff`, `Aim_OnlyGunsThatHarvestAStatus_ChaseIt`. 젖음 배율 테스트(`WetEnemies_TakeDoubleChainDamage_*`)는 창을 0으로 두고 본다 |
+| R-84 고르는 난이도 | `DifficultyDefinition`(배수 다섯), `CombatSetup.Difficulty` → `CombatWorld`(체력·받는 피해·적 속도·적 탄 속도), `WaveDirector`(등장 빠르기), `RunSession.Difficulty`, `BuiltInDifficulties`(연습·보통·야근·철야), `IContentCatalog.Difficulties` | `DifficultyTests`(보통은 그대로, 체력은 스테이지 성장 위에 곱, 받는 피해, 적 속도, 적 탄 속도, 등장 빠르기, 내장 단계의 순서와 가장 빠른 적 < 주인공) |
 | ~~R-76 압박~~, ~~R-80 후반 체력~~ | 시험만 하고 넣지 않았다(fun-research 8-2) | |
 | R-75 반격 | `GunStat.RetaliateRatio`, `GunRules.RetaliateRadius`, `CombatWorld.Retaliate`, `CombatEventType.Retaliate`, `CombatRenderer`·`CombatAudio`(Retaliate), `BuiltInParts.BarbedWire` | `BodyPartTests.Retaliate_HitsEnemiesAroundThePlayer_WithThisGunsDamage` |
 | R-69 붙인 부품이 보인다 | `GunLook`(`ShapeOf`·`TrailsOf`·`TryLumpTag`·`LumpSizeOf`, 대표 부품 표), `GunCostumes`, `GunSkins.TryGetPixels`, `SpriteFactory.Bullet`, `CombatRenderer`(`DrawGuns`·`NoticeAttachments`·`AttachFlashAlpha`, `DrawProjectiles`·`RefreshLook`·`SpawnTrails`·`PlaceBullet`, `MuzzleFlash`) | `GunLookTests` 전체(`Shape_FollowsTheMostCommonTag_LikeTheGunName`, `SignatureParts_ReplaceTheShape_FirstAttachedWins`, `Trails_StackFromEveryPartsTags`, `Lump_UsesTheFirstTag_AndGrowsWithWeight`, `SignatureParts_ExistInTheContent`, `EveryTag_ChangesTheBulletOrItsTrail_ExceptSplitAndReliability`). 그림은 Unity에서 본다 |
@@ -1133,4 +1141,4 @@ sequenceDiagram
 | R-71 고정 수치 | `BuiltInParts`(범위 도우미 없음) | `ContentTests.EveryPart_EffectsAreFixed` |
 | R-26 부품별 희귀도, R-14 가격 | `PartDefinition.Rarity`, `BuiltInRarities`, `EconomyRules.ValueOf/PriceOf/SellValueOf`, `EconomyRules.ShopPriceRatio` | `GunBuildTests.Rarity_DoesNotScaleEffects`, `EffectRangeTests.RolledValue_IsAppliedAsIs`, `EconomyTests.ShopPrice_*`(희귀도 배율 뒤 0.6, 분해 가치와 부품 값 사이), `EconomyTests.SellValue_*`, `ContentTests.EveryPart_HasACatalogRarity_*` |
 | NFR-02 결정성 | `SplitMix64Random`(`Keyed`: 줄기·번호별 흐름), `RunSession`(방·보상·고물상·전투 난수 줄기를 나눔, 다음 방을 정하는 때가 행동으로만 정해짐, R-68) | `RunSessionTests.SameSeed_ProducesSameRouteAndOffers`, `RunSessionTests.SameSeed_KeepsRoomsOffersAndShop_WhateverThePlayerDoes`, `RunSessionTests.Reroll_ShowsDifferentOffersFromTheSameRewardStream`, `RunSessionTests.Route_NextRoomIsFixedBeforeEntering_AndEnteringTwiceIsRejected` |
-| NFR-03 테스트 가능성 | 순수 C# 계층 전체, CI(`ci/`의 .NET 프로젝트, `.github/workflows/ci.yml`) | Unity 없이 도는 EditMode 테스트 전체. 푸시마다 CI가 `ArtAssetTests` 4개를 뺀 246개를 돈다. 작업 환경에서는 `tools/localtest/run.sh`(NUnit 대역) |
+| NFR-03 테스트 가능성 | 순수 C# 계층 전체, CI(`ci/`의 .NET 프로젝트, `.github/workflows/ci.yml`) | Unity 없이 도는 EditMode 테스트 전체. 푸시마다 CI가 `ArtAssetTests` 4개를 뺀 262개를 돈다. 작업 환경에서는 `tools/localtest/run.sh`(NUnit 대역) |

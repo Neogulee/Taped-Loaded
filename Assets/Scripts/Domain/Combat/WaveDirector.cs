@@ -14,10 +14,10 @@ namespace TapedLoaded.Domain.Combat
         private readonly float _intervalAtEnd;
         private float _timer;
 
-        public WaveDirector(SpawnTable table, CombatRules rules, int stageIndex, float rampSeconds)
+        public WaveDirector(SpawnTable table, CombatRules rules, int stageIndex, float rampSeconds, float spawnRateMultiplier = 1f)
         {
             _table = table ?? SpawnTable.None;
-            float rate = 1f + rules.SpawnRateGrowthPerStage * stageIndex;
+            float rate = (1f + rules.SpawnRateGrowthPerStage * stageIndex) * MathUtil.Max(0.1f, spawnRateMultiplier);
             _baseInterval = _table.BaseInterval / rate;
             _rampSeconds = MathUtil.Max(1f, rampSeconds);
             _intervalAtEnd = MathUtil.Clamp(rules.SpawnIntervalAtEnd, 0.05f, 1f);

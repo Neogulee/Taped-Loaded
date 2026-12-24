@@ -399,6 +399,115 @@ namespace TapedLoaded.Tests
         }
 
         /// <summary>새 런을 시작한다. 첫 방 보기 화면(UC-02)에 멈춰 있다.</summary>
+        [Test]
+        public void Title_PicksADifficulty_AndTheRunKeepsIt()
+        {
+            // UC-11, R-84: 시작 화면에서 난이도를 고르고 시작하면 그 판은 끝까지 그 난이도다. 기본은 배수 1인 단계다.
+            var progress = new InMemoryProgressStore();
+            var flow = new GameFlow(new TestCatalog(), TestData.RichRules(), _views.ToGameViews(), _input, 1234, progress);
+            Assert.AreSame(DifficultyDefinition.Normal, flow.Difficulty, "저장된 것이 없으면 보통");
+
+            flow.OpenTitle();
+            Assert.IsInstanceOf<TitleState>(flow.CurrentState);
+            Assert.IsNull(flow.Run, "시작 화면에는 런이 없다");
+            TitleViewModel title = _views.Title.Model;
+            Assert.AreEqual(2, title.Difficulties.Length);
+            Assert.AreEqual(0, title.SelectedIndex);
+            Assert.IsTrue(title.Difficulties[0].Selected);
+            Assert.AreEqual(0, title.Difficulties[0].Changes.Length, "보통은 달라지는 것이 없다");
+            CollectionAssert.AreEqual(
+                new[] { "적 체력 +100%", "적이 나오는 빠르기 +100%", "받는 피해 +200%", "적 빠르기 +50%", "적 탄 빠르기 +100%" },
+                title.Difficulties[1].Changes);
+            Assert.AreEqual("아직 기록 없음", title.Difficulties[1].RecordLine);
+
+            // Tab(총 정보)은 런이 없을 때 아무 일도 하지 않는다.
+            _input.PressGunInfo();
+            flow.Tick(0.05f);
+            Assert.IsInstanceOf<TitleState>(flow.CurrentState);
+
+            ITitleListener listener = _views.Title.Listener;
+            listener.OnSelectDifficulty(7);
+            Assert.AreEqual(SoundCue.Denied, _views.Sounds.Last, "없는 번호");
+            Assert.AreSame(DifficultyDefinition.Normal, flow.Difficulty);
+
+            listener.OnSelectDifficulty(1);
+            Assert.AreSame(TestCatalog.Hard, flow.Difficulty);
+            Assert.AreEqual(1, _views.Title.Model.SelectedIndex);
+            Assert.AreEqual("어려움으로 시작", _views.Title.Model.StartText);
+            Assert.AreEqual("hard", progress.LastDifficultyId, "고른 것을 기억해 둔다");
+
+            listener.OnStart();
+            Assert.IsInstanceOf<StagePreviewState>(flow.CurrentState);
+            Assert.IsFalse(_views.Title.Visible);
+            Assert.AreSame(TestCatalog.Hard, flow.Run.Difficulty);
+            Assert.AreEqual("어려움", _views.StagePreview.Model.DifficultyName);
+
+            // 떠난 시작 화면에서 늦게 온 입력은 버린다.
+            RunSession run = flow.Run;
+            listener.OnSelectDifficulty(0);
+            listener.OnStart();
+            Assert.AreSame(run, flow.Run);
+            Assert.AreSame(TestCatalog.Hard, flow.Difficulty);
+
+            _views.StagePreview.Listener.OnDepart();
+            StringAssert.EndsWith(" · 어려움", _views.Hud.Model.StageTitle, "보통이 아니면 HUD에 난이도 이름이 붙는다");
+
+            // 다음에 켜면 마지막에 고른 난이도로 시작한다.
+            var next = new GameFlow(new TestCatalog(), TestData.RichRules(), new FakeViews().ToGameViews(), _input, 1, progress);
+            Assert.AreSame(TestCatalog.Hard, next.Difficulty);
+        }
+
+        [Test]
+        public void Result_RecordsTheRunForItsDifficulty_AndCanGoBackToTitle()
+        {
+            // R-84: 끝난 판은 그 난이도의 기록에 들어간다(판 수, 이긴 판, 가장 빠른 승리, 가장 멀리 간 스테이지).
+            var progress = new InMemoryProgressStore();
+            GameRules rules = TestData.RichRules();
+            rules.Map.TotalStages = 1;
+            var flow = new GameFlow(new TestCatalog(), rules, _views.ToGameViews(), _input, 1234, progress);
+            flow.OpenTitle();
+            _views.Title.Listener.OnStart();
+            _views.StagePreview.Listener.OnDepart();
+            TickUntil(flow, () => flow.CurrentState is ResultState);
+
+            Assert.IsTrue(_views.Result.Model.Victory);
+            Assert.AreEqual("보통", _views.Result.Model.DifficultyName);
+            StringAssert.StartsWith("이긴 판 1/1 · 가장 빠른 승리 0:", _views.Result.Model.RecordLine);
+            DifficultyRecord record = progress.Load("normal");
+            Assert.AreEqual(1, record.Runs);
+            Assert.AreEqual(1, record.Wins);
+            Assert.Greater(record.BestSeconds, 0f);
+            Assert.AreEqual(1, record.BestStage);
+            Assert.AreEqual(0, progress.Load("hard").Runs, "다른 난이도의 기록은 그대로다");
+
+            // 총 정보를 열었다 닫아도(결과 화면이 다시 보여도) 한 판을 두 번 세지 않는다.
+            _input.PressGunInfo();
+            flow.Tick(0.05f);
+            _input.PressGunInfo();
+            flow.Tick(0.05f);
+            Assert.IsInstanceOf<ResultState>(flow.CurrentState);
+            Assert.AreEqual(1, progress.Load("normal").Runs);
+
+            // 바로 다시: 같은 난이도. 이번에는 진다.
+            IResultListener result = _views.Result.Listener;
+            result.OnRestart();
+            result.OnBackToTitle();
+            Assert.IsInstanceOf<StagePreviewState>(flow.CurrentState, "다시 시작한 뒤에 온 '시작 화면으로'는 버린다");
+            _views.StagePreview.Listener.OnDepart();
+            ((CombatState)flow.CurrentState).World.Player.Health = 0f;
+            TickUntil(flow, () => flow.CurrentState is ResultState);
+            Assert.IsFalse(_views.Result.Model.Victory);
+            StringAssert.StartsWith("이긴 판 1/2", _views.Result.Model.RecordLine);
+
+            _views.Result.Listener.OnBackToTitle();
+            Assert.IsInstanceOf<TitleState>(flow.CurrentState);
+            Assert.IsFalse(_views.Result.Visible);
+            Assert.IsNull(flow.Run);
+            Assert.IsTrue(_views.Title.Model.Difficulties[0].Cleared);
+            StringAssert.StartsWith("이긴 판 1/2 · 가장 빠른 승리", _views.Title.Model.Difficulties[0].RecordLine);
+            Assert.IsFalse(_views.Title.Model.Difficulties[1].Cleared);
+        }
+
         private GameFlow NewFlow(TestCatalog catalog, GameRules rules = null)
         {
             var flow = new GameFlow(catalog, rules ?? TestData.RichRules(), _views.ToGameViews(), _input, 1234);
@@ -434,8 +543,9 @@ namespace TapedLoaded.Tests
         public readonly FakeResultView Result = new FakeResultView();
         public readonly FakeGunInfoView GunInfo = new FakeGunInfoView();
         public readonly FakeSounds Sounds = new FakeSounds();
+        public readonly FakeTitleView Title = new FakeTitleView();
 
-        public GameViews ToGameViews() => new GameViews(StagePreview, Combat, Hud, Reward, Workbench, Shop, Result, GunInfo, Sounds);
+        public GameViews ToGameViews() => new GameViews(StagePreview, Combat, Hud, Reward, Workbench, Shop, Result, GunInfo, Sounds, Title);
     }
 
     internal sealed class FakeSounds : ISoundEffects
@@ -563,6 +673,24 @@ namespace TapedLoaded.Tests
         public IShopListener Listener { get; private set; }
 
         public void Show(ShopViewModel model, IShopListener listener)
+        {
+            Model = model;
+            Listener = listener;
+            Visible = true;
+        }
+
+        public void Hide() => Visible = false;
+    }
+
+    internal sealed class FakeTitleView : ITitleView
+    {
+        public bool Visible { get; private set; }
+
+        public TitleViewModel Model { get; private set; }
+
+        public ITitleListener Listener { get; private set; }
+
+        public void Show(TitleViewModel model, ITitleListener listener)
         {
             Model = model;
             Listener = listener;

@@ -85,7 +85,7 @@ namespace TapedLoaded.App.Flow
         private readonly List<IGameState> _stack = new List<IGameState>();
         private readonly SplitMix64Random _seeds;
 
-        public GameFlow(IContentCatalog catalog, GameRules rules, GameViews views, IInputSource input, ulong masterSeed)
+        public GameFlow(IContentCatalog catalog, GameRules rules, GameViews views, IInputSource input, ulong masterSeed, IProgressStore progress = null)
         {
             Catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
             Rules = rules ?? throw new ArgumentNullException(nameof(rules));
@@ -93,6 +93,56 @@ namespace TapedLoaded.App.Flow
             Input = input ?? throw new ArgumentNullException(nameof(input));
             Models = new ScreenModelFactory(rules.Guns);
             _seeds = new SplitMix64Random(masterSeed);
+            Progress = progress ?? new InMemoryProgressStore();
+            Difficulty = FindDifficulty(Progress.LastDifficultyId) ?? DefaultDifficulty();
+        }
+
+        /// <summary>판과 판 사이에 남는 기록(난이도마다 이긴 판 수 등, R-84).</summary>
+        public IProgressStore Progress { get; }
+
+        /// <summary>R-84: 다음 판에 쓸 난이도. 시작 화면에서 고른다. 처음에는 마지막에 고른 것, 없으면 보통이다.</summary>
+        public DifficultyDefinition Difficulty { get; private set; }
+
+        /// <summary>난이도를 고른다(카탈로그 순서의 번호). 없는 번호면 false.</summary>
+        public bool SelectDifficulty(int index)
+        {
+            IReadOnlyList<DifficultyDefinition> all = Catalog.Difficulties;
+            if (all == null || index < 0 || index >= all.Count) return false;
+            Difficulty = all[index];
+            Progress.LastDifficultyId = Difficulty.Id;
+            return true;
+        }
+
+        /// <summary>시작 화면으로 간다. 진행 중인 런은 버린다.</summary>
+        public void OpenTitle()
+        {
+            Run = null;
+            ChangeState(new TitleState(this));
+        }
+
+        private DifficultyDefinition FindDifficulty(string id)
+        {
+            IReadOnlyList<DifficultyDefinition> all = Catalog.Difficulties;
+            if (all == null || string.IsNullOrEmpty(id)) return null;
+            for (int i = 0; i < all.Count; i++)
+            {
+                if (all[i].Id == id) return all[i];
+            }
+
+            return null;
+        }
+
+        /// <summary>배수가 모두 1인 단계. 카탈로그에 없으면 첫째, 그것도 없으면 내장 보통.</summary>
+        private DifficultyDefinition DefaultDifficulty()
+        {
+            IReadOnlyList<DifficultyDefinition> all = Catalog.Difficulties;
+            if (all == null || all.Count == 0) return DifficultyDefinition.Normal;
+            for (int i = 0; i < all.Count; i++)
+            {
+                if (all[i].IsNormal) return all[i];
+            }
+
+            return all[0];
         }
 
         public IContentCatalog Catalog { get; }
@@ -116,7 +166,7 @@ namespace TapedLoaded.App.Flow
 
         public void StartNewRun(ulong seed)
         {
-            Run = new RunSession(Catalog, Rules, seed);
+            Run = new RunSession(Catalog, Rules, seed, Difficulty);
             ChangeState(new StagePreviewState(this));
         }
 

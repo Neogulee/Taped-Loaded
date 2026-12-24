@@ -48,6 +48,15 @@ namespace TapedLoaded.Domain.Combat
 
         public float SpawnRateGrowthPerStage { get; set; } = 0.15f;
 
+        /// <summary>스테이지마다 적 탄이 빨라지는 비율(실험 손잡이, 기본 0). 탄 빠르기 × (1 + 이 값 × 스테이지 번호). balance-notes 9-1.</summary>
+        public float EnemyShotSpeedGrowthPerStage { get; set; } = 0f;
+
+        /// <summary>스테이지마다 적이 빨라지는 비율(실험 손잡이, 기본 0).</summary>
+        public float EnemySpeedGrowthPerStage { get; set; } = 0f;
+
+        /// <summary>스테이지마다 주인공이 받는 피해가 느는 비율(실험 손잡이, 기본 0).</summary>
+        public float EnemyDamageGrowthPerStage { get; set; } = 0f;
+
         public float BounceSearchRadius { get; set; } = 6f;
 
         public float HomingSearchRadius { get; set; } = 7f;

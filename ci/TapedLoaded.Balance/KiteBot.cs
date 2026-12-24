@@ -18,6 +18,11 @@ namespace TapedLoaded.Balance
         private const float WallMargin = 4f;
         private const float SafeRadius = 4f;
         private const float PickupSearch = 8f;
+        private const float DodgeSeconds = 0.6f; // 사람이 탄을 보고 비키기 시작하는 때(어림)
+        private const float DodgeMargin = 0.35f;
+
+        /// <summary>TL_BOT=sidestep이면 적 탄을 옆으로 피한다(<see cref="SidestepPush"/>). 기본은 곧장 멀어지기(지난 측정과 견줄 수 있게 그대로 둔다).</summary>
+        public static readonly bool Sidestep = System.Environment.GetEnvironmentVariable("TL_BOT") == "sidestep";
 
         public static Vec2 Decide(CombatWorld world)
         {
@@ -41,6 +46,12 @@ namespace TapedLoaded.Balance
                 if (!shot.IsAlive) continue;
                 Vec2 offset = me - shot.Position;
                 float distance = offset.Magnitude;
+                if (Sidestep)
+                {
+                    away += SidestepPush(offset, distance, shot, world.Player.Radius);
+                    continue;
+                }
+
                 if (distance > ShotRadius) continue;
                 float d = MathUtil.Max(0.3f, distance);
                 away += Direction(offset) * 2f / (d * d);
@@ -76,6 +87,26 @@ namespace TapedLoaded.Balance
             }
 
             return away.SqrMagnitude > 1e-6f ? away.Normalized : Vec2.Zero;
+        }
+
+        /// <summary>
+        /// 옆으로 피하기(TL_BOT=sidestep). 기본 봇은 탄에서 곧장 멀어지는데, 탄이 주인공보다 빠르면 그 방향이 가장 나쁘다.
+        /// 사람은 탄이 지나갈 길에서 옆으로 비킨다: 탄의 진로가 내 몸 가까이를 지나고(<see cref="DodgeMargin"/>) 곧 닿을 때만(<see cref="DodgeSeconds"/>),
+        /// 진로에서 벗어나는 쪽(진로에 수직)으로 민다. 닿을 때가 가까울수록 세게.
+        /// </summary>
+        private static Vec2 SidestepPush(Vec2 offset, float distance, EnemyShot shot, float playerRadius)
+        {
+            Vec2 velocity = shot.Velocity;
+            float speedSquared = velocity.SqrMagnitude;
+            if (speedSquared < 1e-6f) return Vec2.Zero;
+            float time = Vec2.Dot(offset, velocity) / speedSquared; // 가장 가까워질 때까지
+            if (time < 0f || time > DodgeSeconds) return Vec2.Zero; // 지나갔거나 아직 멀다
+            Vec2 miss = offset - velocity * time; // 그때 탄에서 나까지(진로에 수직)
+            float missDistance = miss.Magnitude;
+            float reach = playerRadius + shot.Radius + DodgeMargin;
+            if (missDistance > reach) return Vec2.Zero;
+            Vec2 side = missDistance > 1e-3f ? miss * (1f / missDistance) : new Vec2(-velocity.Y, velocity.X).Normalized;
+            return side * (3f / MathUtil.Max(0.1f, time));
         }
 
         /// <summary>벽까지 거리가 이 값이면 미는 세기. 4칸 밖이면 0, 벽에 붙으면 2.</summary>

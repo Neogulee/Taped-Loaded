@@ -362,8 +362,10 @@ namespace TapedLoaded.Presentation.UI
             // 1) 제목 줄: 왼쪽 제목, 오른쪽 고철·가방
             string title = room.IsBoss ? "마지막 방이다. 보스가 기다린다" : "다음 방: " + room.Title;
             GUI.Label(new Rect(left, y, width * 0.7f, 36f), title, _titleLeft);
-            GUI.Label(new Rect(left + width * 0.7f, y + 10f, width * 0.3f, 24f),
-                ImGuiDraw.Colored($"고철 {m.Scrap}", ImGuiDraw.HintHex) + ImGuiDraw.Colored($"  ·  가방 {m.BagCount}", ImGuiDraw.MutedHex), styles.BodyRight);
+            // R-84: 보통이 아니면 난이도 이름을 고철 앞에 적는다.
+            string difficulty = string.IsNullOrEmpty(m.DifficultyName) ? string.Empty : ImGuiDraw.Colored(m.DifficultyName + "  ·  ", ImGuiDraw.DrawbackHex);
+            GUI.Label(new Rect(left + width * 0.6f, y + 10f, width * 0.4f, 24f),
+                difficulty + ImGuiDraw.Colored($"고철 {m.Scrap}", ImGuiDraw.HintHex) + ImGuiDraw.Colored($"  ·  가방 {m.BagCount}", ImGuiDraw.MutedHex), styles.BodyRight);
             y += TitleHeight;
 
             // 2) 진행 줄
@@ -1514,6 +1516,7 @@ namespace TapedLoaded.Presentation.UI
             if (m == null || listener == null) return;
 
             if (ConfirmPressed()) Defer(() => listener.OnRestart());
+            else if (KeyPressed(KeyCode.Escape, KeyCode.Backspace)) Defer(() => listener.OnBackToTitle());
 
             const float width = 640f;
             const float height = 480f;
@@ -1522,16 +1525,31 @@ namespace TapedLoaded.Presentation.UI
 
             string titleHex = m.Victory ? ImGuiDraw.HintHex : ImGuiDraw.DrawbackHex;
             GUILayout.Label(ImGuiDraw.Colored(m.Title, titleHex), styles.Title);
+            if (!string.IsNullOrEmpty(m.DifficultyName))
+            {
+                // R-84: 어느 난이도였는지와 그 난이도의 기록
+                string record = string.IsNullOrEmpty(m.RecordLine) ? string.Empty : "  ·  " + m.RecordLine;
+                GUILayout.Label(ImGuiDraw.Colored("난이도 " + m.DifficultyName + record, ImGuiDraw.MutedHex), styles.Small);
+            }
+
             GUILayout.Space(8f);
             for (int i = 0; i < m.Lines.Length; i++) GUILayout.Label(m.Lines[i], styles.Body);
 
             GUILayout.FlexibleSpace();
             // 총마다 준 피해는 Tab 총 정보에만 둔다(R-50).
             GUILayout.Label(ImGuiDraw.Colored("Tab 총 정보: 총마다 준 피해", ImGuiDraw.MutedHex), styles.SmallRight);
-            if (GUILayout.Button("다시 시작 [Enter]", styles.BigButton, GUILayout.Height(44f)))
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("시작 화면 [Esc]", styles.Button, GUILayout.Height(44f), GUILayout.Width(180f)))
+            {
+                Defer(() => listener.OnBackToTitle());
+            }
+
+            if (GUILayout.Button("같은 난이도로 다시 [Enter]", styles.BigButton, GUILayout.Height(44f)))
             {
                 Defer(() => listener.OnRestart());
             }
+
+            GUILayout.EndHorizontal();
 
             GUILayout.EndArea();
         }

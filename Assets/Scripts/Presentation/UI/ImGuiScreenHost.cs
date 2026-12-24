@@ -39,6 +39,8 @@ namespace TapedLoaded.Presentation.UI
 
         public HudScreen Hud { get; private set; }
 
+        public TitleScreen Title { get; private set; }
+
         public StagePreviewScreen StagePreview { get; private set; }
 
         public RewardScreen Reward { get; private set; }
@@ -66,6 +68,7 @@ namespace TapedLoaded.Presentation.UI
             _art = art;
 
             Hud = new HudScreen(this);
+            Title = new TitleScreen(this);
             StagePreview = new StagePreviewScreen(this);
             Reward = new RewardScreen(this);
             Workbench = new WorkbenchScreen(this);
@@ -82,6 +85,7 @@ namespace TapedLoaded.Presentation.UI
             _modals.Add(Shop);
             _modals.Add(Workbench);
             _modals.Add(StagePreview);
+            _modals.Add(Title);
         }
 
         public void Enqueue(Action action)

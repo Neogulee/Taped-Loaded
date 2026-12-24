@@ -30,7 +30,7 @@ namespace TapedLoaded.Balance
             var catalog = new BuiltInContentCatalog();
             var rules = GameRules.CreateDefault();
             Tuning.Apply(rules.Combat);
-            var run = new RunSession(catalog, rules, seed);
+            var run = new RunSession(catalog, rules, seed, Tuning.Difficulty(catalog.Difficulties));
             prepare?.Invoke(run);
             var decisions = new SplitMix64Random(seed ^ 0x9E3779B97F4A7C15UL);
             var record = new RunRecord(strategy.Name, seed);

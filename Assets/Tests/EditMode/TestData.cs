@@ -199,6 +199,12 @@ namespace TapedLoaded.Tests
 
         public IReadOnlyList<RoomDefinition> BossRooms { get; }
 
+        public IReadOnlyList<DifficultyDefinition> Difficulties { get; } = new[] { DifficultyDefinition.Normal, Hard };
+
+        /// <summary>시험용 어려운 단계: 체력 2배, 등장 2배, 피해 3배, 속도 1.5배, 탄속 2배.</summary>
+        public static readonly DifficultyDefinition Hard =
+            new DifficultyDefinition("hard", "어려움", "시험용", enemyHealth: 2f, spawnRate: 2f, enemyDamage: 3f, enemySpeed: 1.5f, enemyShotSpeed: 2f);
+
         private static RoomDefinition Room(string id) =>
             new RoomDefinition(id, id, string.Empty, RoomKind.Combat, SpawnTable.None);
     }

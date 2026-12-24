@@ -1,5 +1,7 @@
 [arity] Scripts/Presentation/Audio/SfxPlayer.cs Play called with 0 args; declared [(1, 1), (1, 1), (1, 1), (1, 1), (1, 4)]
-[arity] Scripts/Presentation/UI/ImGuiStyles.cs Draw called with 5 args; declared [(1, 1), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2)]
+[arity] Scripts/Presentation/Audio/SfxPlayer.cs Save called with 0 args; declared [(2, 2), (2, 2), (2, 2)]
+[arity] Scripts/Presentation/PlayerPrefsProgressStore.cs Save called with 0 args; declared [(2, 2), (2, 2), (2, 2)]
+[arity] Scripts/Presentation/UI/ImGuiStyles.cs Draw called with 5 args; declared [(1, 1), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2)]
 [arity] Tests/EditMode/CombatWorldTests.cs InRange called with 2 args; declared [(3, 3)]
 [arity] Tests/EditMode/EffectRangeTests.cs InRange called with 2 args; declared [(3, 3)]
 [member?] Scripts/App/Models/GunNaming.cs: .MaxValue
@@ -69,7 +71,6 @@
 [member?] Scripts/Presentation/Audio/SfxPlayer.cs: .LogWarning
 [member?] Scripts/Presentation/Audio/SfxPlayer.cs: .NegativeInfinity
 [member?] Scripts/Presentation/Audio/SfxPlayer.cs: .Object
-[member?] Scripts/Presentation/Audio/SfxPlayer.cs: .Save
 [member?] Scripts/Presentation/Audio/SfxPlayer.cs: .SerializedObject
 [member?] Scripts/Presentation/Audio/SfxPlayer.cs: .SerializedProperty
 [member?] Scripts/Presentation/Audio/SfxPlayer.cs: .SerializedPropertyType
@@ -95,6 +96,12 @@
 [member?] Scripts/Presentation/Audio/SoundBank.cs: .SetData
 [member?] Scripts/Presentation/Audio/SoundSynth.cs: .PI
 [member?] Scripts/Presentation/GameBootstrapper.cs: .LogWarning
+[member?] Scripts/Presentation/PlayerPrefsProgressStore.cs: .GetFloat
+[member?] Scripts/Presentation/PlayerPrefsProgressStore.cs: .GetInt
+[member?] Scripts/Presentation/PlayerPrefsProgressStore.cs: .GetString
+[member?] Scripts/Presentation/PlayerPrefsProgressStore.cs: .SetFloat
+[member?] Scripts/Presentation/PlayerPrefsProgressStore.cs: .SetInt
+[member?] Scripts/Presentation/PlayerPrefsProgressStore.cs: .SetString
 [member?] Scripts/Presentation/Rendering/ArtLibrary.cs: .CompareTo
 [member?] Scripts/Presentation/Rendering/ArtLibrary.cs: .FullRect
 [member?] Scripts/Presentation/Rendering/ArtLibrary.cs: .Func
@@ -178,10 +185,12 @@
 [member?] Scripts/Presentation/UI/ImGuiScreenHost.cs: .keyCode
 [member?] Scripts/Presentation/UI/ImGuiScreenHost.cs: .type
 [member?] Scripts/Presentation/UI/ImGuiScreens.cs: .Alpha1
+[member?] Scripts/Presentation/UI/ImGuiScreens.cs: .Backspace
 [member?] Scripts/Presentation/UI/ImGuiScreens.cs: .CalcHeight
 [member?] Scripts/Presentation/UI/ImGuiScreens.cs: .CalcSize
 [member?] Scripts/Presentation/UI/ImGuiScreens.cs: .D
 [member?] Scripts/Presentation/UI/ImGuiScreens.cs: .DrawTextureWithTexCoords
+[member?] Scripts/Presentation/UI/ImGuiScreens.cs: .Escape
 [member?] Scripts/Presentation/UI/ImGuiScreens.cs: .ExpandWidth
 [member?] Scripts/Presentation/UI/ImGuiScreens.cs: .GetRect
 [member?] Scripts/Presentation/UI/ImGuiScreens.cs: .Keypad1
@@ -242,6 +251,8 @@
 [member?] Scripts/Presentation/UI/PixelFrames.cs: .HideAndDontSave
 [member?] Scripts/Presentation/UI/PixelFrames.cs: .Point
 [member?] Scripts/Presentation/UI/PixelFrames.cs: .RGBA32
+[member?] Scripts/Presentation/UI/TitleScreen.cs: .MiddleCenter
+[member?] Scripts/Presentation/UI/TitleScreen.cs: .none
 [member?] Scripts/Presentation/UnityInputSource.cs: .GetKeyDown
 [member?] Scripts/Presentation/UnityInputSource.cs: .I
 [member?] Scripts/Presentation/UnityInputSource.cs: .Tab
@@ -261,6 +272,7 @@
 [member?] Tests/EditMode/CombatWorldTests.cs: .Fail
 [member?] Tests/EditMode/CombatWorldTests.cs: .Math
 [member?] Tests/EditMode/ContentTests.cs: .IsNotEmpty
+[member?] Tests/EditMode/DifficultyTests.cs: .IsNotEmpty
 [member?] Tests/EditMode/EnemyBehaviorTests.cs: .Math
 [member?] Tests/EditMode/GameFlowTests.cs: .DoesNotContain
 [member?] Tests/EditMode/GameFlowTests.cs: .Func

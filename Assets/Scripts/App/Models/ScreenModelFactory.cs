@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using TapedLoaded.App.Views;
 using TapedLoaded.Domain.Combat;
 using TapedLoaded.Domain.Common;
 using TapedLoaded.Domain.Guns;
@@ -65,12 +66,90 @@ namespace TapedLoaded.App.Models
             return cards;
         }
 
+        /// <summary>UC-11, R-84: 시작 화면. 난이도마다 보통과 다른 점과 기록을 적는다.</summary>
+        public TitleViewModel CreateTitle(IReadOnlyList<DifficultyDefinition> difficulties, DifficultyDefinition selected, IProgressStore progress)
+        {
+            int count = difficulties != null ? difficulties.Count : 0;
+            var options = new DifficultyOptionViewModel[count];
+            int selectedIndex = 0;
+            for (int i = 0; i < count; i++)
+            {
+                DifficultyDefinition d = difficulties[i];
+                DifficultyRecord record = progress != null ? progress.Load(d.Id) : new DifficultyRecord();
+                bool isSelected = selected != null && d.Id == selected.Id;
+                if (isSelected) selectedIndex = i;
+                options[i] = new DifficultyOptionViewModel
+                {
+                    Id = d.Id,
+                    Name = d.DisplayName,
+                    Description = d.Description,
+                    Changes = DifficultyChanges(d),
+                    RecordLine = RecordText(record, 0),
+                    Cleared = record.Wins > 0,
+                    Selected = isSelected,
+                };
+            }
+
+            return new TitleViewModel
+            {
+                Title = "Taped & Loaded",
+                Tagline = "잡동사니를 총 세 자루에 테이프로 붙여, 로봇에게 빼앗긴 집을 되찾는다.",
+                Difficulties = options,
+                SelectedIndex = selectedIndex,
+                StartText = count > 0 ? options[selectedIndex].Name + UiText.DirectionParticle(options[selectedIndex].Name) + " 시작" : "시작",
+                Controls = new[]
+                {
+                    "이동 WASD · 방향키   총은 알아서 쏜다",
+                    "총 정보 Tab   음소거 M",
+                },
+            };
+        }
+
+        /// <summary>보통(배수 1)과 다른 것만 줄로 만든다. "적 체력 +15%".</summary>
+        private static string[] DifficultyChanges(DifficultyDefinition d)
+        {
+            var lines = new List<string>(5);
+            AddChange(lines, "적 체력", d.EnemyHealth);
+            AddChange(lines, "적이 나오는 빠르기", d.SpawnRate);
+            AddChange(lines, "받는 피해", d.EnemyDamage);
+            AddChange(lines, "적 빠르기", d.EnemySpeed);
+            AddChange(lines, "적 탄 빠르기", d.EnemyShotSpeed);
+            return lines.ToArray();
+        }
+
+        private static void AddChange(List<string> lines, string label, float multiplier)
+        {
+            int percent = MathUtil.RoundToInt((multiplier - 1f) * 100f);
+            if (percent == 0) return;
+            lines.Add(label + (percent > 0 ? " +" : " −") + (percent > 0 ? percent : -percent) + "%");
+        }
+
+        /// <summary>난이도 기록 한 줄. <paramref name="totalStages"/>가 0이면 가장 멀리 간 스테이지에 분모를 붙이지 않는다.</summary>
+        private static string RecordText(DifficultyRecord record, int totalStages)
+        {
+            if (record == null || record.Runs <= 0) return "아직 기록 없음";
+            string text = $"이긴 판 {record.Wins}/{record.Runs}";
+            if (record.Wins > 0 && record.BestSeconds > 0f) return text + " · 가장 빠른 승리 " + ClockText(record.BestSeconds);
+            if (record.BestStage > 0) text += " · 가장 멀리 " + record.BestStage + (totalStages > 0 ? "/" + totalStages : string.Empty) + "스테이지";
+            return text;
+        }
+
+        /// <summary>초를 "6:42"로.</summary>
+        private static string ClockText(float seconds)
+        {
+            int total = MathUtil.RoundToInt(seconds);
+            if (total < 0) total = 0;
+            int rest = total % 60;
+            return (total / 60) + ":" + (rest < 10 ? "0" : string.Empty) + rest;
+        }
+
         /// <summary>UC-02, R-68: 런이 정해 둔 다음 방의 카드. 런이 끝났거나 방 안이면 빈 카드다.</summary>
         public StagePreviewViewModel CreateStagePreview(RunSession run)
         {
             StageNode next = run.NextNode;
             return new StagePreviewViewModel
             {
+                DifficultyName = run.Difficulty.IsNormal ? string.Empty : run.Difficulty.DisplayName,
                 StageNumber = run.StageIndex + 1,
                 TotalStages = run.TotalStages,
                 Room = next != null ? CreateStageRoom(next.Room) : new StageRoomViewModel(),
@@ -312,7 +391,7 @@ namespace TapedLoaded.App.Models
             {
                 Health = world.Player.Health,
                 MaxHealth = world.Player.MaxHealth,
-                StageTitle = $"{run.StageIndex + 1}/{run.TotalStages} {roomName}",
+                StageTitle = $"{run.StageIndex + 1}/{run.TotalStages} {roomName}" + (run.Difficulty.IsNormal ? string.Empty : " · " + run.Difficulty.DisplayName),
                 GoalText = goal,
                 GoalProgress = world.GoalProgress,
                 RewardProgress = MathUtil.Clamp01(run.RewardProgressRatio),
@@ -341,7 +420,7 @@ namespace TapedLoaded.App.Models
             return count;
         }
 
-        public ResultViewModel CreateResult(RunSession run)
+        public ResultViewModel CreateResult(RunSession run, DifficultyRecord record = null)
         {
             bool victory = run.Status == RunStatus.Victory;
             RunStatistics stats = run.Statistics;
@@ -366,6 +445,8 @@ namespace TapedLoaded.App.Models
             {
                 Victory = victory,
                 Title = victory ? "집을 되찾았다!" : "쓰러졌다…",
+                DifficultyName = run.Difficulty.DisplayName,
+                RecordLine = record != null ? RecordText(record, run.TotalStages) : string.Empty,
                 Lines = lines.ToArray(),
             };
         }

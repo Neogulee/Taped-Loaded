@@ -81,12 +81,54 @@ namespace TapedLoaded.App.Models
         public PartCardViewModel[] Parts { get; set; } = Array.Empty<PartCardViewModel>();
     }
 
+    /// <summary>시작 화면의 난이도 카드 하나(R-84).</summary>
+    public sealed class DifficultyOptionViewModel
+    {
+        public string Id { get; set; } = string.Empty;
+
+        public string Name { get; set; } = string.Empty;
+
+        public string Description { get; set; } = string.Empty;
+
+        /// <summary>보통과 다른 점. "적 체력 +15%" 같은 줄. 보통이면 비어 있다.</summary>
+        public string[] Changes { get; set; } = Array.Empty<string>();
+
+        /// <summary>이 난이도의 기록 한 줄. 해 본 적이 없으면 "아직 기록 없음".</summary>
+        public string RecordLine { get; set; } = string.Empty;
+
+        /// <summary>이 난이도에서 이긴 적이 있다.</summary>
+        public bool Cleared { get; set; }
+
+        public bool Selected { get; set; }
+    }
+
+    /// <summary>시작 화면(UC-11).</summary>
+    public sealed class TitleViewModel
+    {
+        public string Title { get; set; } = string.Empty;
+
+        public string Tagline { get; set; } = string.Empty;
+
+        public DifficultyOptionViewModel[] Difficulties { get; set; } = Array.Empty<DifficultyOptionViewModel>();
+
+        public int SelectedIndex { get; set; }
+
+        /// <summary>시작 버튼 글. 예) "야근으로 시작".</summary>
+        public string StartText { get; set; } = string.Empty;
+
+        /// <summary>조작 안내 줄들.</summary>
+        public string[] Controls { get; set; } = Array.Empty<string>();
+    }
+
     /// <summary>
     /// UC-02 다음 방 보기(R-68). 런이 정해 둔 다음 방 하나와 스테이지 진행, 지금 총 요약.
     /// 고르는 화면이 아니라서 후보 목록이 없고, 자잘한 숫자(적이 나올 몫 % 같은 것)는 싣지 않는다.
     /// </summary>
     public sealed class StagePreviewViewModel
     {
+        /// <summary>R-84: 보통이 아닐 때만 난이도 이름. 보통이면 빈 문자열.</summary>
+        public string DifficultyName { get; set; } = string.Empty;
+
         public int StageNumber { get; set; }
 
         public int TotalStages { get; set; }
@@ -369,6 +411,12 @@ namespace TapedLoaded.App.Models
     public sealed class ResultViewModel
     {
         public bool Victory { get; set; }
+
+        /// <summary>R-84: 이 판의 난이도 이름.</summary>
+        public string DifficultyName { get; set; } = string.Empty;
+
+        /// <summary>R-84: 이 난이도의 기록 한 줄(이 판까지 넣은 뒤). 기록할 곳이 없으면 빈 문자열.</summary>
+        public string RecordLine { get; set; } = string.Empty;
 
         public string Title { get; set; } = string.Empty;
 

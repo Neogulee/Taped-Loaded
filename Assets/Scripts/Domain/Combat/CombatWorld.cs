@@ -33,6 +33,10 @@ namespace TapedLoaded.Domain.Combat
         private readonly SpatialHashGrid _grid;
         private readonly WaveDirector _waves;
         private readonly float _healthMultiplier;
+        private readonly DifficultyDefinition _difficulty;
+        private readonly float _enemyDamageMultiplier;
+        private readonly float _enemySpeedMultiplier;
+        private readonly float _enemyShotSpeedMultiplier;
 
         private readonly List<Enemy> _enemies = new List<Enemy>(256);
         private readonly Stack<Enemy> _enemyPool = new Stack<Enemy>(256);
@@ -72,12 +76,16 @@ namespace TapedLoaded.Domain.Combat
             _gunRules = setup.GunRules;
             _grid = new SpatialHashGrid(_rules.GridCellSize);
             Arena = new ArenaBounds(_rules.ArenaHalfWidth, _rules.ArenaHalfHeight);
-            _healthMultiplier = 1f + _rules.HealthGrowthPerStage * setup.StageIndex;
+            _difficulty = setup.Difficulty;
+            _enemyDamageMultiplier = _difficulty.EnemyDamage * (1f + _rules.EnemyDamageGrowthPerStage * setup.StageIndex);
+            _enemySpeedMultiplier = _difficulty.EnemySpeed * (1f + _rules.EnemySpeedGrowthPerStage * setup.StageIndex);
+            _enemyShotSpeedMultiplier = _difficulty.EnemyShotSpeed * (1f + _rules.EnemyShotSpeedGrowthPerStage * setup.StageIndex);
+            _healthMultiplier = (1f + _rules.HealthGrowthPerStage * setup.StageIndex) * _difficulty.EnemyHealth;
 
             float rampSeconds = setup.Goal.Kind == StageGoalKind.Survive
                 ? setup.Goal.SurviveSeconds
                 : _rules.OpenEndedRampSeconds;
-            _waves = new WaveDirector(setup.Spawns, _rules, setup.StageIndex, rampSeconds);
+            _waves = new WaveDirector(setup.Spawns, _rules, setup.StageIndex, rampSeconds, _difficulty.SpawnRate);
             _eliteTimes = EliteTimesFor(setup, _rules);
 
             Player = new PlayerAvatar(_rules.PlayerMaxHealth, _rules.PlayerMoveSpeed, _rules.PlayerRadius);
@@ -251,6 +259,7 @@ namespace TapedLoaded.Domain.Combat
         private void HurtPlayer(float amount)
         {
             if (amount <= 0f || Player.IsInvulnerable || !Player.IsAlive) return;
+            amount *= _enemyDamageMultiplier; // R-84
             amount *= CombatRules.DamageTakenMultiplier(Player.Defense); // R-72
             Player.Health = MathUtil.Max(0f, Player.Health - amount);
             Player.InvulnerableTimer = _rules.PlayerInvulnerableSeconds;
@@ -888,7 +897,7 @@ namespace TapedLoaded.Domain.Combat
                 Vec2 velocity = enemy.Definition.Behavior.Update(enemy, this, deltaTime);
                 if (!enemy.IsAlive) continue; // 스스로 터졌다(R-46)
                 Vec2 moved = enemy.Position
-                    + velocity * ((1f - enemy.SlowFactor) * deltaTime)
+                    + velocity * ((1f - enemy.SlowFactor) * _enemySpeedMultiplier * deltaTime)
                     + (wasBurrowed ? Vec2.Zero : ComputeSeparation(enemy))
                     + TakeKnockbackStep(enemy, deltaTime);
                 enemy.Position = Arena.Clamp(moved, enemy.Radius);
@@ -1352,7 +1361,7 @@ namespace TapedLoaded.Domain.Combat
         {
             if (direction.SqrMagnitude < 1e-6f || speed <= 0f) return;
             EnemyShot shot = _enemyShotPool.Count > 0 ? _enemyShotPool.Pop() : new EnemyShot();
-            shot.Reset(from, direction.Normalized * speed, damage, radius, _rules.EnemyShotLifetime);
+            shot.Reset(from, direction.Normalized * (speed * _enemyShotSpeedMultiplier), damage, radius, _rules.EnemyShotLifetime);
             _enemyShots.Add(shot);
             _events.Add(CombatEvent.At(CombatEventType.EnemyShot, from, damage));
         }

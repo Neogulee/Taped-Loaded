@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using TapedLoaded.Domain.Combat;
 using TapedLoaded.Domain.Guns;
 using TapedLoaded.Domain.Map;
 using TapedLoaded.Domain.Parts;
@@ -24,5 +25,8 @@ namespace TapedLoaded.Domain.Catalog
 
         /// <summary>마지막 스테이지에 나올 수 있는 보스 방. 런마다 하나를 무작위로 고른다(R-17).</summary>
         IReadOnlyList<RoomDefinition> BossRooms { get; }
+
+        /// <summary>R-84: 고를 수 있는 난이도. 쉬운 것부터. 첫째가 기본이다.</summary>
+        IReadOnlyList<DifficultyDefinition> Difficulties { get; }
     }
 }

@@ -27,7 +27,10 @@ namespace TapedLoaded.Balance
 
     public static class RunStrategies
     {
-        public static IRunStrategy[] All => new IRunStrategy[]
+        /// <summary>돌릴 전략. TL_STRATEGIES가 있으면 그 이름만(실험용, <see cref="Tuning"/>).</summary>
+        public static IRunStrategy[] All => System.Array.FindAll(Everything, s => Tuning.WantsStrategy(s.Name));
+
+        private static IRunStrategy[] Everything => new IRunStrategy[]
         {
             new SkipAllStrategy(),
             new RandomStrategy(),

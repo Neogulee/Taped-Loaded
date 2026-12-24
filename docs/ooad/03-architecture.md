@@ -86,10 +86,12 @@ flowchart LR
 | Economy | `Wallet`, `EconomyRules` |
 | Rewards | `RewardOffer`, `OfferGenerator`, `OfferRequest`, `PartSampler`, `RewardRules` |
 | Shops | `Shop`, `ShopItem` |
-| Combat | `CombatWorld`, `GunMount`, `ShotBoost`, `Enemy`, `EnemyShot`, `Projectile`, `Pickup`, `PlayerAvatar`, `CombatEvent`, `ArenaBounds`, `IEnemyBehavior`, `IEnemyContext`, `*Behavior`, `SpawnTable`, `StageGoal`, `CombatRules`, `CombatSetup` |
+| Combat | `CombatWorld`, `DifficultyDefinition`, `GunMount`, `ShotBoost`, `Enemy`, `EnemyShot`, `Projectile`, `Pickup`, `PlayerAvatar`, `CombatEvent`, `ArenaBounds`, `IEnemyBehavior`, `IEnemyContext`, `*Behavior`, `SpawnTable`, `StageGoal`, `CombatRules`, `CombatSetup` |
 | Map | `RoomDefinition`, `StageNode`, `RouteGenerator`, `MapRules` |
 | Catalog | `IContentCatalog` |
 | Runs | `RunSession`, `GameRules`, `RunStatus`, `RunActionResult`, `RunStatistics` |
+
+판과 판 사이에 남는 것(난이도마다의 기록과 마지막에 고른 난이도, R-84)은 App의 포트 `IProgressStore`를 거친다. Unity에서는 `PlayerPrefsProgressStore`(Presentation)가, 테스트와 기본값은 `InMemoryProgressStore`가 맡는다. 도메인은 기록을 모른다: `RunSession`은 난이도를 받아 그 판에 쓸 뿐이고, 끝난 판을 기록에 넣는 것은 `ResultState`다.
 
 Presentation은 폴더(네임스페이스)로 나눈다. 그림·소리·UI는 서로 모르고 각자 App의 계약을 구현한다. 예외는 하나로, UI가 M 키와 HUD 안내 때문에 Audio의 `ISoundSwitch`만 안다.
 

@@ -207,6 +207,20 @@ namespace TapedLoaded.App.Models
             if (last >= '0' && last <= '9') return "013678".IndexOf(last) >= 0 ? "을" : "를";
             return "을(를)";
         }
+
+        /// <summary>
+        /// 방향·수단 조사. 받침이 없거나 ㄹ 받침이면 "로", 그 밖의 받침이면 "으로". 예) "철야로", "연습으로", "보통으로".
+        /// 한글로 끝나지 않으면 "(으)로".
+        /// </summary>
+        public static string DirectionParticle(string word)
+        {
+            if (string.IsNullOrEmpty(word)) return "(으)로";
+
+            char last = word[word.Length - 1];
+            if (last < '\uAC00' || last > '\uD7A3') return "(으)로";
+            int final = (last - 0xAC00) % 28;
+            return final == 0 || final == 8 ? "로" : "으로"; // 8 = ㄹ
+        }
     }
 
     /// <summary>

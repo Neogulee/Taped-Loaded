@@ -37,8 +37,9 @@ namespace TapedLoaded.Domain.Runs
         private StageNode _nextNode;
         private Shop _shop;
 
-        public RunSession(IContentCatalog catalog, GameRules rules, ulong seed)
+        public RunSession(IContentCatalog catalog, GameRules rules, ulong seed, DifficultyDefinition difficulty = null)
         {
+            Difficulty = difficulty ?? DifficultyDefinition.Normal;
             Catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
             Rules = rules ?? throw new ArgumentNullException(nameof(rules));
             if (catalog.StartingGuns == null || catalog.StartingGuns.Count != Loadout.GunCount)
@@ -70,6 +71,9 @@ namespace TapedLoaded.Domain.Runs
         public GameRules Rules { get; }
 
         public ulong Seed { get; }
+
+        /// <summary>R-84: 이 판의 난이도. 판 내내 그대로다.</summary>
+        public DifficultyDefinition Difficulty { get; }
 
         public Loadout Loadout { get; }
 
@@ -119,7 +123,7 @@ namespace TapedLoaded.Domain.Runs
             StageGoal goal = room.Kind == RoomKind.Boss
                 ? StageGoal.DefeatBoss(room.Boss)
                 : StageGoal.Survive(Rules.Map.StageDurationSeconds);
-            return new CombatSetup(Loadout, room.Spawns, goal, StageIndex, Rules.Combat, Rules.Guns, room.FloorColorHex);
+            return new CombatSetup(Loadout, room.Spawns, goal, StageIndex, Rules.Combat, Rules.Guns, room.FloorColorHex, Difficulty);
         }
 
         /// <summary>

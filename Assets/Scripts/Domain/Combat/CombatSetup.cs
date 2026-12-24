@@ -14,7 +14,8 @@ namespace TapedLoaded.Domain.Combat
             int stageIndex,
             CombatRules rules,
             GunRules gunRules,
-            string floorColorHex = null)
+            string floorColorHex = null,
+            DifficultyDefinition difficulty = null)
         {
             Loadout = loadout ?? throw new ArgumentNullException(nameof(loadout));
             Spawns = spawns ?? SpawnTable.None;
@@ -23,7 +24,11 @@ namespace TapedLoaded.Domain.Combat
             Rules = rules ?? throw new ArgumentNullException(nameof(rules));
             GunRules = gunRules ?? throw new ArgumentNullException(nameof(gunRules));
             FloorColorHex = string.IsNullOrEmpty(floorColorHex) ? FloorColors.Default : floorColorHex;
+            Difficulty = difficulty ?? DifficultyDefinition.Normal;
         }
+
+        /// <summary>R-84: 이 판의 난이도. 주지 않으면 보통(배수 1).</summary>
+        public DifficultyDefinition Difficulty { get; }
 
         public Loadout Loadout { get; }
 

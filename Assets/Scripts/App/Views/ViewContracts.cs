@@ -20,6 +20,22 @@ namespace TapedLoaded.App.Views
     }
 
     /// <summary>UC-02 다음 방 보기(R-68). 고르는 것이 없고, 보고 출발하기만 한다.</summary>
+    /// <summary>시작 화면(UC-11, R-84): 난이도를 고르고 판을 시작한다.</summary>
+    public interface ITitleView
+    {
+        void Show(TitleViewModel model, ITitleListener listener);
+
+        void Hide();
+    }
+
+    public interface ITitleListener
+    {
+        /// <summary>난이도 고르기. 범위를 벗어난 번호는 무시한다.</summary>
+        void OnSelectDifficulty(int index);
+
+        void OnStart();
+    }
+
     public interface IStagePreviewView
     {
         void Show(StagePreviewViewModel model, IStagePreviewListener listener);
@@ -224,10 +240,28 @@ namespace TapedLoaded.App.Views
 
     public interface IResultListener
     {
+        /// <summary>같은 난이도로 바로 다시.</summary>
         void OnRestart();
+
+        /// <summary>시작 화면으로(난이도를 바꾸러).</summary>
+        void OnBackToTitle();
     }
 
     /// <summary>화면 묶음. 생성자 주입으로 넘겨서 상태 객체가 구체 뷰를 모르게 한다. 효과음은 빠지면 소리 없이 돈다.</summary>
+    /// <summary>시작 화면이 없는 곳(테스트 등)의 자리 채움. 아무것도 그리지 않는다.</summary>
+    public sealed class HiddenTitleView : ITitleView
+    {
+        public static readonly HiddenTitleView Instance = new HiddenTitleView();
+
+        public void Show(TitleViewModel model, ITitleListener listener)
+        {
+        }
+
+        public void Hide()
+        {
+        }
+    }
+
     public sealed class GameViews
     {
         public GameViews(
@@ -239,8 +273,10 @@ namespace TapedLoaded.App.Views
             IShopView shop,
             IResultView result,
             IGunInfoView gunInfo,
-            ISoundEffects sounds = null)
+            ISoundEffects sounds = null,
+            ITitleView title = null)
         {
+            Title = title ?? HiddenTitleView.Instance;
             StagePreview = stagePreview ?? throw new ArgumentNullException(nameof(stagePreview));
             Combat = combat ?? throw new ArgumentNullException(nameof(combat));
             Hud = hud ?? throw new ArgumentNullException(nameof(hud));
@@ -251,6 +287,8 @@ namespace TapedLoaded.App.Views
             GunInfo = gunInfo ?? throw new ArgumentNullException(nameof(gunInfo));
             Sounds = sounds ?? SilentSoundEffects.Instance;
         }
+
+        public ITitleView Title { get; }
 
         public IStagePreviewView StagePreview { get; }
 

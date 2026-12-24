@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using TapedLoaded.Domain.Catalog;
+using TapedLoaded.Domain.Combat;
 using TapedLoaded.Domain.Guns;
 using TapedLoaded.Domain.Map;
 using TapedLoaded.Domain.Parts;
@@ -24,6 +25,7 @@ namespace TapedLoaded.Content
             Rarities = rarities.All;
             CombatRooms = BuiltInRooms.CreateCombatRooms(enemies);
             BossRooms = BuiltInRooms.CreateBossRooms(enemies);
+            Difficulties = BuiltInDifficulties.All;
         }
 
         public IReadOnlyList<GunDefinition> StartingGuns { get; }
@@ -35,5 +37,7 @@ namespace TapedLoaded.Content
         public IReadOnlyList<RoomDefinition> CombatRooms { get; }
 
         public IReadOnlyList<RoomDefinition> BossRooms { get; }
+
+        public IReadOnlyList<DifficultyDefinition> Difficulties { get; }
     }
 }

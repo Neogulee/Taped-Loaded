@@ -130,6 +130,19 @@ namespace TapedLoaded.Tests
             Assert.AreEqual(0, preview.BasicChanges.Length, "기초 능력치는 그대로");
         }
 
+        [TestCase("철야", "로")]
+        [TestCase("연습", "으로")]
+        [TestCase("보통", "으로")]
+        [TestCase("야근", "으로")]
+        [TestCase("서울", "로")]
+        [TestCase("Hard", "(으)로")]
+        [TestCase("", "(으)로")]
+        public void DirectionParticle_FollowsTheLastSyllable(string word, string expected)
+        {
+            // 받침이 없거나 ㄹ 받침이면 "로", 그 밖의 받침이면 "으로".
+            Assert.AreEqual(expected, UiText.DirectionParticle(word));
+        }
+
         [Test]
         public void ObjectParticle_FollowsTheLastSyllable()
         {
