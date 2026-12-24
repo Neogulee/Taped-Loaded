@@ -218,9 +218,18 @@ namespace TapedLoaded.Presentation.UI
             {
                 var panel = new Rect(x, top + 6f, width, 40f);
                 ImGuiDraw.Panel(panel);
+                // R-85: 2단계부터 단계 이름을 붙이고, 넘어가는 중(무적)에는 그렇게 적는다.
+                string stage = m.BossShifting ? ImGuiDraw.Colored("  ·  무적", ImGuiDraw.HintHex)
+                    : string.IsNullOrEmpty(m.BossStageName) ? string.Empty : ImGuiDraw.Colored("  ·  " + m.BossStageName, ImGuiDraw.HintHex);
                 GUI.Label(new Rect(panel.x + Pad, panel.y + 4f, width - Pad * 2f, 16f),
-                    ImGuiDraw.Colored(m.BossName, ImGuiDraw.DrawbackHex), headerCenter);
-                ImGuiDraw.Bar(new Rect(panel.x + Pad, panel.y + 22f, width - Pad * 2f, 12f), m.BossHealthRatio, BossColor, BarBack);
+                    ImGuiDraw.Colored(m.BossName, ImGuiDraw.DrawbackHex) + stage, headerCenter);
+                var bar = new Rect(panel.x + Pad, panel.y + 22f, width - Pad * 2f, 12f);
+                ImGuiDraw.Bar(bar, m.BossHealthRatio, BossColor, BarBack);
+                // 단계 문턱에 금을 긋는다. 여기까지 깎으면 다음 단계다.
+                for (int i = 0; i < m.BossStageMarks.Length; i++)
+                {
+                    ImGuiDraw.Fill(new Rect(Mathf.Floor(bar.x + bar.width * m.BossStageMarks[i]) - 1f, bar.y - 2f, 2f, bar.height + 4f), PixelFrames.Ink);
+                }
             }
             else if (m.EliteAlive > 0)
             {

@@ -388,6 +388,15 @@ namespace TapedLoaded.App.Models
 
         public float BossHealthRatio { get; set; }
 
+        /// <summary>R-85: 보스의 지금 단계 이름(2단계부터). 없으면 빈 문자열.</summary>
+        public string BossStageName { get; set; } = string.Empty;
+
+        /// <summary>R-85: 보스 체력 막대에 금을 그을 자리(체력 비율, 0~1). 단계가 시작되는 문턱 전부.</summary>
+        public float[] BossStageMarks { get; set; } = Array.Empty<float>();
+
+        /// <summary>R-85: 보스가 다음 단계로 넘어가는 중(무적)이다.</summary>
+        public bool BossShifting { get; set; }
+
         /// <summary>살아 있는 엘리트 수(R-36). 0이 아니면 HUD가 알린다.</summary>
         public int EliteAlive { get; set; }
     }

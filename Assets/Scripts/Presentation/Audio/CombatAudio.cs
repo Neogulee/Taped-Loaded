@@ -138,6 +138,13 @@ namespace TapedLoaded.Presentation.Audio
                 case CombatEventType.EliteSpawned:
                     PlayAt(Sfx.Alarm, e.Position, 1f, 0f);
                     break;
+                case CombatEventType.StageShift:
+                    // R-85: 보스가 다음 단계로 넘어가기 시작한다. 엘리트 경보를 낮게.
+                    PlayAt(Sfx.Alarm, e.Position, 1f, 0f, 0.7f);
+                    break;
+                case CombatEventType.StageStarted:
+                    PlayAt(Sfx.Boom, e.Position, 1f, 0.05f, 0.7f);
+                    break;
                 case CombatEventType.EnemyExploded:
                     // R-46: 적이 스스로 터지는 소리. 부품 폭발보다 크고 낮게.
                     PlayAt(Sfx.Boom, e.Position, 1f, 0.05f, 0.8f);

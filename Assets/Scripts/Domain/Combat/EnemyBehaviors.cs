@@ -317,6 +317,9 @@ namespace TapedLoaded.Domain.Combat
         private readonly float _restSeconds;
         private readonly float _cooldown;
         private readonly float _aimLockRatio;
+        private readonly int _ringShots;
+        private readonly float _ringShotSpeed;
+        private readonly float _ringShotDamage;
 
         public ChargerBehavior(
             float triggerDistance = 6.5f,
@@ -325,8 +328,14 @@ namespace TapedLoaded.Domain.Combat
             float chargeSeconds = 0.9f,
             float restSeconds = 0.7f,
             float cooldownSeconds = 2.5f,
-            float aimLockRatio = 0.3f)
+            float aimLockRatio = 0.3f,
+            int ringShotsAfterCharge = 0,
+            float ringShotSpeed = 5f,
+            float ringShotDamage = 8f)
         {
+            _ringShots = Math.Max(0, ringShotsAfterCharge);
+            _ringShotSpeed = ringShotSpeed;
+            _ringShotDamage = ringShotDamage;
             _triggerDistance = triggerDistance;
             _windUp = Math.Max(0.01f, windUpSeconds);
             _speedMultiplier = chargeSpeedMultiplier;
@@ -364,6 +373,12 @@ namespace TapedLoaded.Domain.Combat
                     {
                         enemy.Phase = Rest;
                         enemy.PhaseTimer = _restSeconds;
+
+                        // R-85: 돌진을 멈춘 자리에서 사방으로 탄을 뿌린다(경비견 2단계의 짖기). 돌진을 피한 뒤에도 한 번 더 움직여야 한다.
+                        if (_ringShots > 0)
+                        {
+                            EnemySteering.FireRing(enemy, context, _ringShots, enemy.Heading.AngleDegrees + 180f / _ringShots, _ringShotSpeed, _ringShotDamage, 0.25f);
+                        }
                     }
 
                     return enemy.Heading * (speed * _speedMultiplier);
@@ -412,6 +427,10 @@ namespace TapedLoaded.Domain.Combat
         private readonly float _pullSpeed;
         private readonly EnemyDefinition _minion;
         private readonly int _minionCount;
+        private readonly float _trailInterval;
+        private readonly float _trailRadius;
+        private readonly float _trailSeconds;
+        private readonly float _trailDamage;
 
         public BouncerBehavior(
             EnemyDefinition minion = null,
@@ -421,8 +440,16 @@ namespace TapedLoaded.Domain.Combat
             float suctionWindUpSeconds = 0.9f,
             float suctionSeconds = 2.5f,
             float suctionRadius = 7f,
-            float pullSpeed = 2.6f)
+            float pullSpeed = 2.6f,
+            float trailIntervalSeconds = 0f,
+            float trailRadius = 0.7f,
+            float trailSeconds = 3f,
+            float trailDamage = 8f)
         {
+            _trailInterval = trailIntervalSeconds;
+            _trailRadius = trailRadius;
+            _trailSeconds = trailSeconds;
+            _trailDamage = trailDamage;
             _minion = minion;
             _minionCount = minionsPerSuction;
             _steerDegrees = steerDegreesOnBounce;
@@ -482,6 +509,17 @@ namespace TapedLoaded.Domain.Combat
                         enemy.Phase = SuctionWindUp;
                         enemy.PhaseTimer = _windUp;
                         return Vec2.Zero;
+                    }
+
+                    // R-85: 돌아다니며 지나간 자리에 위험 지대를 흘린다(로봇청소기 2단계의 먼지 자국). 간격이 0이면 안 흘린다.
+                    if (_trailInterval > 0f)
+                    {
+                        enemy.SecondaryTimer -= deltaTime;
+                        if (enemy.SecondaryTimer <= 0f)
+                        {
+                            enemy.SecondaryTimer = _trailInterval;
+                            context.LeaveHazard(enemy.Position, _trailRadius, _trailSeconds, _trailDamage);
+                        }
                     }
 
                     enemy.Heading = Bounce(enemy, context);

@@ -213,7 +213,7 @@ namespace TapedLoaded.Domain.Combat
             Enemy enemy = _enemyPool.Count > 0 ? _enemyPool.Pop() : new Enemy();
             enemy.Reset(_nextEnemyId++, definition, Arena.Clamp(position, definition.Radius), _healthMultiplier);
             _enemies.Add(enemy);
-            definition.Behavior.Begin(enemy, this);
+            enemy.Behavior.Begin(enemy, this);
             return enemy;
         }
 
@@ -759,14 +759,64 @@ namespace TapedLoaded.Domain.Combat
         /// <param name="gunIndex">피해를 준 총 자리(R-50). 총이 준 피해가 아니면 <see cref="NoGun"/>.</param>
         private void ApplyDamage(Enemy enemy, float amount, int gunIndex, bool flash = true)
         {
-            if (!enemy.IsAlive || amount <= 0f) return;
+            if (!enemy.IsAlive || amount <= 0f || enemy.IsShifting) return; // R-85: 단계가 바뀌는 동안은 무적
             if (gunIndex >= 0) enemy.LastHitGun = gunIndex; // R-55: 부순 총
+
+            // R-85: 다음 단계의 문턱을 넘는 피해는 문턱에서 멈춘다(넘친 피해는 버린다). 한 방에 잡아도 모든 단계를 본다.
+            EnemyStage next = enemy.NextStage;
+            if (next != null)
+            {
+                float floor = next.HealthFraction * enemy.MaxHealth;
+                if (enemy.Health - amount <= floor)
+                {
+                    amount = MathUtil.Max(0f, enemy.Health - floor);
+                    BeginStageShift(enemy);
+                    if (amount <= 0f) return;
+                }
+            }
             float taken = MathUtil.Min(amount, enemy.Health);
             DamageDealt += taken;
             if (gunIndex >= 0 && gunIndex < _damageByGun.Length) _damageByGun[gunIndex] += taken;
             enemy.Health -= amount;
             if (flash) enemy.HitFlashTimer = HitFlashSeconds;
             if (!enemy.IsAlive) Kill(enemy);
+        }
+
+        /// <summary>R-85: 다음 단계로 넘어가기 시작한다. 하던 공격을 그만두고 멈춰 서서 둘레에 충격파 고리를 예고한다.</summary>
+        private void BeginStageShift(Enemy enemy)
+        {
+            enemy.StageShiftTimer = MathUtil.Max(0.05f, _rules.StageShiftSeconds);
+            enemy.ResetBehaviorState();
+            enemy.KnockbackRemaining = Vec2.Zero;
+            float reach = enemy.Radius + _rules.StageShockwaveReach;
+            enemy.SetTelegraph(TelegraphKind.Ring, 0f, reach);
+            _events.Add(CombatEvent.At(CombatEventType.StageShift, enemy.Position, reach));
+        }
+
+        /// <summary>R-85: 넘어가는 중에는 서 있는다. 시간이 다 되면 충격파가 터지고 새 단계의 행동이 시작된다.</summary>
+        private Vec2 TickStageShift(Enemy enemy, float deltaTime)
+        {
+            float total = MathUtil.Max(0.05f, _rules.StageShiftSeconds);
+            float reach = enemy.Radius + _rules.StageShockwaveReach;
+            enemy.StageShiftTimer -= deltaTime;
+            if (enemy.StageShiftTimer > 0f)
+            {
+                enemy.SetTelegraph(TelegraphKind.Ring, 1f - enemy.StageShiftTimer / total, reach);
+                return Vec2.Zero;
+            }
+
+            enemy.StageShiftTimer = 0f;
+            EnemyStage stage = enemy.NextStage;
+            if (stage == null) return Vec2.Zero;
+            enemy.Stage++;
+            enemy.Behavior = stage.Behavior;
+            enemy.StageSpeedMultiplier = stage.MoveSpeedMultiplier;
+            enemy.ResetBehaviorState();
+            enemy.Behavior.Begin(enemy, this);
+            _events.Add(CombatEvent.At(CombatEventType.StageStarted, enemy.Position, reach));
+            float hit = reach + Player.Radius;
+            if (Vec2.DistanceSquared(Player.Position, enemy.Position) <= hit * hit) HurtPlayer(_rules.StageShockwaveDamage);
+            return Vec2.Zero;
         }
 
         private void Kill(Enemy enemy)
@@ -890,14 +940,15 @@ namespace TapedLoaded.Domain.Combat
                     }
                 }
 
-                if (enemy.IsBurning && TickBurn(enemy, deltaTime)) continue;
+                // R-85: 단계가 바뀌는 동안은 무적이라 화상도 멈춰 둔다(시간이 흐르지 않는다).
+                if (enemy.IsBurning && !enemy.IsShifting && TickBurn(enemy, deltaTime)) continue;
 
                 // R-30: 행동이 가고 싶은 속도를 정하고(공격도 이때 한다), 둔화·밀어내기·밀치기·벽은 여기서 적용한다.
                 bool wasBurrowed = enemy.IsBurrowed;
-                Vec2 velocity = enemy.Definition.Behavior.Update(enemy, this, deltaTime);
+                Vec2 velocity = enemy.IsShifting ? TickStageShift(enemy, deltaTime) : enemy.Behavior.Update(enemy, this, deltaTime);
                 if (!enemy.IsAlive) continue; // 스스로 터졌다(R-46)
                 Vec2 moved = enemy.Position
-                    + velocity * ((1f - enemy.SlowFactor) * _enemySpeedMultiplier * deltaTime)
+                    + velocity * ((1f - enemy.SlowFactor) * _enemySpeedMultiplier * enemy.StageSpeedMultiplier * deltaTime)
                     + (wasBurrowed ? Vec2.Zero : ComputeSeparation(enemy))
                     + TakeKnockbackStep(enemy, deltaTime);
                 enemy.Position = Arena.Clamp(moved, enemy.Radius);

@@ -91,7 +91,27 @@ namespace TapedLoaded.Domain.Combat
         public bool IsBurrowed { get; internal set; }
 
         /// <summary>총에 맞을 수 있는지: 살아 있고 숨지 않았다.</summary>
-        public bool IsTargetable => IsAlive && !IsBurrowed;
+        public bool IsTargetable => IsAlive && !IsBurrowed && !IsShifting;
+
+        /// <summary>R-85: 지금 단계(0이 처음). 단계가 없는 적은 늘 0이다.</summary>
+        public int Stage { get; internal set; }
+
+        /// <summary>R-85: 다음 단계로 넘어가는 중이면 남은 시간. 이 동안 멈춰 있고 피해를 받지 않고 겨눠지지 않는다.</summary>
+        public float StageShiftTimer { get; internal set; }
+
+        public bool IsShifting => StageShiftTimer > 0f;
+
+        /// <summary>R-85: 지금 쓰는 행동. 단계가 바뀌면 그 단계의 행동이 된다.</summary>
+        public IEnemyBehavior Behavior { get; internal set; }
+
+        /// <summary>R-85: 지금 단계의 빠르기 배수.</summary>
+        public float StageSpeedMultiplier { get; internal set; } = 1f;
+
+        /// <summary>R-85: 지금 단계의 이름(없으면 빈 문자열).</summary>
+        public string StageName => Stage > 0 && Stage <= Definition.Stages.Count ? Definition.Stages[Stage - 1].DisplayName : string.Empty;
+
+        /// <summary>R-85: 아직 안 들어간 다음 단계. 없으면 null.</summary>
+        internal EnemyStage NextStage => Stage < Definition.Stages.Count ? Definition.Stages[Stage] : null;
 
         /// <summary>0.4면 40% 느려진 상태.</summary>
         public float SlowFactor { get; internal set; }
@@ -190,6 +210,10 @@ namespace TapedLoaded.Domain.Combat
             JunkValue = definition.JunkValue;
             IsElite = false;
             IsBurrowed = false;
+            Stage = 0;
+            StageShiftTimer = 0f;
+            StageSpeedMultiplier = 1f;
+            Behavior = definition.Behavior;
             SlowFactor = 0f;
             SlowTimer = 0f;
             HitFlashTimer = 0f;
@@ -214,6 +238,18 @@ namespace TapedLoaded.Domain.Combat
             SecondaryTimer = 0f;
             Wobble = 0f;
             Heading = Vec2.Zero;
+            ClearTelegraph();
+        }
+
+        /// <summary>R-85: 행동이 쓰는 상태(단계·타이머·방향·예고·숨음)를 처음으로 돌린다. 단계가 바뀔 때 새 행동이 깨끗한 상태에서 시작하게 한다.</summary>
+        internal void ResetBehaviorState()
+        {
+            Phase = 0;
+            PhaseTimer = 0f;
+            AttackTimer = 0f;
+            SecondaryTimer = 0f;
+            Wobble = 0f;
+            IsBurrowed = false;
             ClearTelegraph();
         }
 

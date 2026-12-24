@@ -63,6 +63,12 @@ namespace TapedLoaded.Domain.Combat
         /// 그 적이 부서질 때 남은 몫을 알린다. 값은 그 합(넘친 피해 포함, Hit과 같다). 위치는 그 적. 화상은 적중이 아니라서 Hit은 없다.
         /// </summary>
         BurnDamage,
+
+        /// <summary>R-85: 적(보스)이 다음 단계로 넘어가기 시작했다(멈춰서 무적). Amount는 충격파 반경.</summary>
+        StageShift,
+
+        /// <summary>R-85: 새 단계가 시작됐다(충격파가 터진다). Amount는 충격파 반경.</summary>
+        StageStarted,
     }
 
     /// <summary>

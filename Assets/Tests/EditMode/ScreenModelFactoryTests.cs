@@ -99,6 +99,35 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
+        public void Hud_ShowsBossStage_MarksAndName()
+        {
+            // R-85: 보스 체력 막대에 단계 문턱을 긋고, 넘어가는 중에는 그렇게 알리고, 2단계부터 단계 이름을 붙인다.
+            var boss = new EnemyDefinition("boss", "보스", "#FFFFFF", 100f, 0f, 1f, 0f, 1, isBoss: true,
+                stages: new[] { new EnemyStage(0.5f, ChaseBehavior.Instance, "격분") });
+            var run = new RunSession(new BuiltInContentCatalog(), GameRules.CreateDefault(), 1);
+            CombatRules rules = TestData.QuietCombatRules();
+            rules.StageShiftSeconds = 0.3f;
+            var gunRules = new GunRules();
+            Loadout loadout = TestData.Loadout(gunRules, TestData.Gun("cannon", damage: 90f, fireRate: 20f, range: 30f, speed: 60f));
+            var world = new CombatWorld(TestData.Setup(loadout, StageGoal.DefeatBoss(boss), rules, gunRules), new SplitMix64Random(1));
+
+            HudViewModel hud = _models.CreateHud(run, world);
+            CollectionAssert.AreEqual(new[] { 0.5f }, hud.BossStageMarks);
+            Assert.AreEqual(string.Empty, hud.BossStageName);
+            Assert.IsFalse(hud.BossShifting);
+
+            Assert.IsTrue(TestData.StepUntil(world, () => world.Boss.IsShifting));
+            hud = _models.CreateHud(run, world);
+            Assert.IsTrue(hud.BossShifting);
+            Assert.AreEqual(0.5f, hud.BossHealthRatio, 0.001f);
+
+            Assert.IsTrue(TestData.StepUntil(world, () => !world.Boss.IsShifting));
+            hud = _models.CreateHud(run, world);
+            Assert.IsFalse(hud.BossShifting);
+            Assert.AreEqual("격분", hud.BossStageName);
+        }
+
+        [Test]
         public void Workbench_NamesTheNextRoom_AndSaysWhenItIsTheBoss()
         {
             // R-68: 다음 방은 런이 정해 두었고, 작업대는 고르게 하지 않고 이름만 알려 준다.

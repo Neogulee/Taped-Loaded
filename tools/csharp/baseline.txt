@@ -274,6 +274,7 @@
 [member?] Tests/EditMode/ContentTests.cs: .IsNotEmpty
 [member?] Tests/EditMode/DifficultyTests.cs: .IsNotEmpty
 [member?] Tests/EditMode/EnemyBehaviorTests.cs: .Math
+[member?] Tests/EditMode/EnemyStageTests.cs: .IsNotEmpty
 [member?] Tests/EditMode/GameFlowTests.cs: .DoesNotContain
 [member?] Tests/EditMode/GameFlowTests.cs: .Func
 [member?] Tests/EditMode/GameFlowTests.cs: .IsNotEmpty

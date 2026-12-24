@@ -66,19 +66,40 @@ namespace TapedLoaded.Content
                 maxAlive: 2);
 
             // 보스 셋. 마지막 스테이지에서 하나가 무작위로 나온다.
+            // R-85: 체력이 절반이 되면 잠깐 멈춰 충격파를 예고한 뒤 2단계로 넘어간다. 2단계는 같은 보스의 더 사나운 모습이다.
+            //  - 경비견 "사슬 풀림": 돌진이 잦아지고(쉬는 틈 2.2 → 1.0초), 돌진을 멈춘 자리에서 사방으로 탄 10발을 짖는다.
+            //  - 로봇청소기 "먼지통 파열": 지나간 자리에 먼지 자국(바닥 위험)을 흘리고, 더 자주 더 세게 빨아들이고, 먼지 뭉치를 6마리씩 뱉는다.
+            //  - 3D 프린터 "과열 출력": 미니 청소봇 대신 토스터를 찍어 내고(부서지면 식빵 둘), 탄을 9발씩 더 넓게 더 자주 쏜다.
             RobotDog = new EnemyDefinition("robot_dog", "로봇 경비견", "#E08A3C",
                 maxHealth: 1500f, moveSpeed: 2.0f, radius: 1.3f, contactDamage: 25f, junkValue: 40,
                 behavior: new ChargerBehavior(triggerDistance: 10f, windUpSeconds: 0.6f, chargeSpeedMultiplier: 4.2f,
                     chargeSeconds: 0.6f, restSeconds: 0.5f, cooldownSeconds: 2.2f),
-                isBoss: true);
+                isBoss: true,
+                stages: new[]
+                {
+                    new EnemyStage(0.5f, new ChargerBehavior(triggerDistance: 12f, windUpSeconds: 0.45f, chargeSpeedMultiplier: 4.2f,
+                        chargeSeconds: 0.6f, restSeconds: 0.3f, cooldownSeconds: 1.0f,
+                        ringShotsAfterCharge: 10, ringShotSpeed: 5f, ringShotDamage: 8f), "사슬 풀림", moveSpeedMultiplier: 1.15f),
+                });
             RobotVacuum = new EnemyDefinition("robot_vacuum", "로봇청소기", "#C9CDD2",
                 maxHealth: 1400f, moveSpeed: 3.4f, radius: 1.2f, contactDamage: 22f, junkValue: 40,
                 behavior: new BouncerBehavior(minion: DustBunny, minionsPerSuction: 4),
-                isBoss: true);
+                isBoss: true,
+                stages: new[]
+                {
+                    new EnemyStage(0.5f, new BouncerBehavior(minion: DustBunny, minionsPerSuction: 6, steerDegreesOnBounce: 70f,
+                        suctionIntervalSeconds: 4.5f, suctionWindUpSeconds: 0.7f, suctionSeconds: 2f, suctionRadius: 7.5f, pullSpeed: 3.2f,
+                        trailIntervalSeconds: 0.3f, trailRadius: 0.7f, trailSeconds: 3.5f, trailDamage: 8f), "먼지통 파열", moveSpeedMultiplier: 1.1f),
+                });
             Printer = new EnemyDefinition("printer_3d", "3D 프린터", "#7A68A6",
                 maxHealth: 1300f, moveSpeed: 1.6f, radius: 1.25f, contactDamage: 20f, junkValue: 40,
                 behavior: new SummonerBehavior(minion: MiniCleaner),
-                isBoss: true);
+                isBoss: true,
+                stages: new[]
+                {
+                    new EnemyStage(0.5f, new SummonerBehavior(minion: Toaster, minionCount: 2, summonIntervalSeconds: 5f,
+                        volleyIntervalSeconds: 2.2f, windUpSeconds: 0.6f, volleyCount: 9, volleySpreadDegrees: 130f), "과열 출력"),
+                });
         }
 
         public EnemyDefinition MiniCleaner { get; }

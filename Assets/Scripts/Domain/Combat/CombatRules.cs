@@ -89,6 +89,15 @@ namespace TapedLoaded.Domain.Combat
         /// <summary>보스가 받는 밀치기 비율.</summary>
         public float BossKnockbackTaken { get; set; } = 0.25f;
 
+        /// <summary>R-85: 다음 단계로 넘어갈 때 멈춰서 무적인 시간(초). 둘레의 고리가 다 차면 충격파가 터지고 새 단계가 시작된다.</summary>
+        public float StageShiftSeconds { get; set; } = 1.4f;
+
+        /// <summary>R-85: 단계가 바뀌는 순간의 충격파 반경(적 반지름에 더한다). 이 안에 있으면 피해를 받는다.</summary>
+        public float StageShockwaveReach { get; set; } = 3f;
+
+        /// <summary>R-85: 충격파 피해.</summary>
+        public float StageShockwaveDamage { get; set; } = 15f;
+
         /// <summary>한 적에게 쌓일 수 있는 밀림 거리의 최대값. 연사 총으로 끝없이 밀어내지 못하게 한다.</summary>
         public float MaxKnockbackDistance { get; set; } = 3f;
 

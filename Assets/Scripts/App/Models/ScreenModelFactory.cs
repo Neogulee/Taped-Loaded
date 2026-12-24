@@ -404,8 +404,19 @@ namespace TapedLoaded.App.Models
                 BossActive = boss != null && boss.IsAlive,
                 BossName = boss != null ? boss.Definition.DisplayName : string.Empty,
                 BossHealthRatio = boss != null ? MathUtil.Clamp01(boss.Health / boss.MaxHealth) : 0f,
+                BossStageName = boss != null ? boss.StageName : string.Empty,
+                BossStageMarks = boss != null ? StageMarks(boss.Definition) : Array.Empty<float>(),
+                BossShifting = boss != null && boss.IsShifting,
                 EliteAlive = CountElites(world),
             };
+        }
+
+        /// <summary>R-85: 단계가 시작되는 체력 비율들.</summary>
+        private static float[] StageMarks(EnemyDefinition definition)
+        {
+            var marks = new float[definition.Stages.Count];
+            for (int i = 0; i < marks.Length; i++) marks[i] = definition.Stages[i].HealthFraction;
+            return marks;
         }
 
         private static int CountElites(CombatWorld world)

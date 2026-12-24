@@ -508,6 +508,17 @@ namespace TapedLoaded.Presentation.Rendering
                     case CombatEventType.EnemyBurrowed:
                         SpawnDirt(e.Position, 8);
                         break;
+                    case CombatEventType.StageShift:
+                        // R-85: 보스가 멈춰 서서 충격파를 모은다. 예고 고리는 DrawTelegraphs가 그린다.
+                        AddRing(e.Position, 2.5f, EliteColor, 0.5f);
+                        SpawnSparks(e.Position, EliteColor, 10, 4f, 0.5f, 1);
+                        break;
+                    case CombatEventType.StageStarted:
+                        // R-85: 충격파가 터지고 다음 단계가 시작된다.
+                        AddRing(e.Position, e.Value * 2f, EnemyBlastColor, 0.35f);
+                        SpawnDebris(e.Position, 14, 6f);
+                        Shake(BigExplosionShake * 1.5f);
+                        break;
                     case CombatEventType.JunkCollected:
                         SpawnSparks(e.Position, SparkleColor, 2, 2f, 0.25f, 1);
                         break;
