@@ -10,7 +10,7 @@ Presentation·Editor(UnityEngine을 쓰는 코드)는 CI가 컴파일하지 않�
 ## 0. 열자마자
 
 - [ ] Console에 컴파일 오류가 없다. Presentation은 CI가 못 보므로 이게 첫 확인이다(지난번 CS0120처럼 소리가 안 나는 것으로만 드러날 수 있다).
-- [ ] Test Runner → EditMode → Run All: 286개 모두 통과. CI가 빼는 `ArtAssetTests` 4개는 여기서만 돈다.
+- [ ] Test Runner → EditMode → Run All: 287개 모두 통과. CI가 빼는 `ArtAssetTests` 4개는 여기서만 돈다.
 - [ ] 소리가 난다. 안 나면 화면 오른쪽 위와 Console(`[Taped & Loaded]`)의 진단을 본다(README "소리가 안 날 때").
 
 ## 0-1. 2026-12-25에 고친 것 (브랜치 `claude/analysis-fixes`, 05-roadmap "분석 뒤 고친 것")
@@ -64,6 +64,7 @@ Presentation·Editor(UnityEngine을 쓰는 코드)는 CI가 컴파일하지 않�
 - [ ] **느낌**: 사건마다 방이 다르게 느껴지는지. 폭주(빨리 달려든다)·떼거리(무른 적이 훨씬 많다)·중무장(단단한 적이 적게)·엘리트 순찰(세 번)·탄막(적 탄이 빠르다)·택배 사고(잡동사니 두 배).
 - [ ] 부품이 적을 때 폭주·떼거리가 너무 아픈지(무작위 봇은 이 둘에서 37~38 %를 진다. 사건 없는 방은 21 %). 아프면 `Content/BuiltInTwists.cs`의 배수를 낮추거나 `MapRules.TwistFromStage`를 3으로 늦춘다.
 - [ ] 잡동사니가 더 떨어지는 사건에서 보상 화면이 너무 자주 떠 흐름이 끊기는지(택배 사고).
+- [ ] **누전**: 6초마다 주인공 발밑에 붉은 고리가 생겨 1초 동안 안쪽 고리가 차오르고, 다 차면 번쩍하고 떨어진다(노란 고리·불똥·화면 흔들림·높은 폭발음). 고리가 바닥·적·탄 사이에서 잘 보이는지, 1초가 알맞은지, 걸어 나가면 안 맞는지. 적에게 둘러싸였을 때 억울한지(무작위 봇은 이 방에서 41 %를 진다). 센 총으로 방이 비었을 때 "움직일 까닭"이 되는지. 수치는 `CombatRules.Strike*`, 간격은 `BuiltInTwists.ShortCircuit`.
 
 ## 1. 화면 배치 (넘침·잘림, 1280×720과 1080p)
 

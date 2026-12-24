@@ -49,7 +49,7 @@ flowchart LR
     H -->|다시 / 시작 화면| T
 ```
 
-3번째 방부터는 버티기 방에 **사건**이 걸릴 수 있다(R-87, 60%): 폭주(적이 빠르다), 떼거리(무른 적이 많다), 중무장(단단한 적이 적게), 엘리트 순찰(엘리트 세 번), 탄막(적 탄이 빠르다), 택배 사고(잡동사니 두 배). 다음 방 보기가 미리 알려 준다.
+3번째 방부터는 버티기 방에 **사건**이 걸릴 수 있다(R-87, 60%): 폭주(적이 빠르다), 떼거리(무른 적이 많다), 중무장(단단한 적이 적게), 엘리트 순찰(엘리트 세 번), 탄막(적 탄이 빠르다), 택배 사고(잡동사니 두 배), 누전(바닥에 낙뢰가 예고된다. 고리 밖으로 걸어 나가야 한다). 다음 방 보기가 미리 알려 준다.
 
 난이도는 넷이다(R-84): **연습**(로봇이 무르고 덜 아프다), **보통**(기본), **야근**, **철야**. 잠긴 것은 없고, 시작 화면에 난이도마다 이긴 판 수와 가장 빠른 승리가 남는다. 어려운 단계는 적 체력·수·빠르기·받는 피해·적 탄 빠르기를 같이 올린다.
 
@@ -70,9 +70,9 @@ flowchart LR
 
 ## 테스트
 
-**Window > General > Test Runner > EditMode > Run All.** 테스트는 286개다. 규칙과 전투가 순수 C#이라 씬이나 Play 모드 없이 몇 초 안에 끝난다.
+**Window > General > Test Runner > EditMode > Run All.** 테스트는 287개다. 규칙과 전투가 순수 C#이라 씬이나 Play 모드 없이 몇 초 안에 끝난다.
 
-GitHub에 푸시하면 **CI**(GitHub Actions)가 Unity 없이 같은 테스트를 돌린다. 순수 C# 계층(Domain·Content·App)을 C# 9·.NET Standard 2.1로 컴파일하고, 그림 파일을 보는 `ArtAssetTests` 4개를 뺀 282개를 돌린다. 결과는 커밋 옆 ✅/❌로 보이고, 실패하면 테스트 이름·메시지나 컴파일 오류가 주석으로 남는다. Presentation은 진짜 UnityEngine 대신 손으로 적은 대역으로 컴파일해 보고(`tools/unitystub`, 없는 이름·인자·CS0120을 잡는다), 실행 중 동작과 Editor 폴더는 Unity에서 본다. 프로젝트 파일은 `ci/`, 워크플로는 `.github/workflows/ci.yml`이다.
+GitHub에 푸시하면 **CI**(GitHub Actions)가 Unity 없이 같은 테스트를 돌린다. 순수 C# 계층(Domain·Content·App)을 C# 9·.NET Standard 2.1로 컴파일하고, 그림 파일을 보는 `ArtAssetTests` 4개를 뺀 283개를 돌린다. 결과는 커밋 옆 ✅/❌로 보이고, 실패하면 테스트 이름·메시지나 컴파일 오류가 주석으로 남는다. Presentation은 진짜 UnityEngine 대신 손으로 적은 대역으로 컴파일해 보고(`tools/unitystub`, 없는 이름·인자·CS0120을 잡는다), 실행 중 동작과 Editor 폴더는 Unity에서 본다. 프로젝트 파일은 `ci/`, 워크플로는 `.github/workflows/ci.yml`이다.
 
 작업 환경에 .NET SDK가 있으면 푸시하지 않고도 같은 테스트를 돌릴 수 있다: `tools/localtest/run.sh`(NuGet에 못 닿는 곳을 위해 NUnit 대신 작은 대역을 쓴다. 준비와 한계는 `tools/README.md`). `tools/localtest/run.sh --sim 30`은 런 시뮬레이션을 전략마다 30판 돌린다.
 

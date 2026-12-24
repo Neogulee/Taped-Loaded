@@ -69,6 +69,12 @@ namespace TapedLoaded.Domain.Combat
 
         /// <summary>R-85: 새 단계가 시작됐다(충격파가 터진다). Amount는 충격파 반경.</summary>
         StageStarted,
+
+        /// <summary>R-87 누전: 낙뢰가 예고됐다. Amount는 반경.</summary>
+        StrikeWarned,
+
+        /// <summary>R-87 누전: 낙뢰가 떨어졌다. Amount는 반경.</summary>
+        StrikeLanded,
     }
 
     /// <summary>

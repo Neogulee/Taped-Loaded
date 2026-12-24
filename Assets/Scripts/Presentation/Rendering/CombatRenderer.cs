@@ -508,6 +508,12 @@ namespace TapedLoaded.Presentation.Rendering
                     case CombatEventType.EnemyBurrowed:
                         SpawnDirt(e.Position, 8);
                         break;
+                    case CombatEventType.StrikeLanded:
+                        // R-87 누전: 낙뢰가 떨어진 자리.
+                        AddRing(e.Position, e.Value * 2f, SparkleColor, 0.2f);
+                        SpawnSparks(e.Position, SparkleColor, 10, 6f, 0.25f, 1);
+                        Shake(BigExplosionShake);
+                        break;
                     case CombatEventType.StageShift:
                         // R-85: 보스가 멈춰 서서 충격파를 모은다. 예고 고리는 DrawTelegraphs가 그린다.
                         AddRing(e.Position, 2.5f, EliteColor, 0.5f);
@@ -918,6 +924,18 @@ namespace TapedLoaded.Presentation.Rendering
                 {
                     Place(_telegraphRings.Next(), enemy.Position, enemy.TelegraphSize * 2f, color);
                 }
+            }
+
+            // R-87 누전: 예고 중인 낙뢰. 적의 고리 예고와 같은 고리가 차오른다.
+            IReadOnlyList<GroundStrike> strikes = _world.Strikes;
+            for (int i = 0; i < strikes.Count; i++)
+            {
+                GroundStrike strike = strikes[i];
+                if (!strike.IsAlive) continue;
+                Color color = TelegraphColor;
+                color.a *= 0.35f + 0.65f * strike.Progress;
+                Place(_telegraphRings.Next(), strike.Position, strike.Radius * 2f, color);
+                Place(_telegraphRings.Next(), strike.Position, strike.Radius * 2f * Mathf.Max(0.1f, strike.Progress), color);
             }
 
             _telegraphLines.End();

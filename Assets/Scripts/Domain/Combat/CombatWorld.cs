@@ -38,6 +38,9 @@ namespace TapedLoaded.Domain.Combat
         private readonly float _enemySpeedMultiplier;
         private readonly float _enemyShotSpeedMultiplier;
         private readonly float _junkMultiplier;
+        private readonly List<GroundStrike> _strikes = new List<GroundStrike>(4);
+        private readonly float _strikeInterval;
+        private float _strikeTimer;
 
         private readonly List<Enemy> _enemies = new List<Enemy>(256);
         private readonly Stack<Enemy> _enemyPool = new Stack<Enemy>(256);
@@ -80,6 +83,8 @@ namespace TapedLoaded.Domain.Combat
             _difficulty = setup.Difficulty;
             StageTwist twist = setup.Twist; // R-87: 방 사건의 배수는 난이도 위에 곱한다
             _junkMultiplier = twist != null ? twist.Junk : 1f;
+            _strikeInterval = twist != null && setup.Goal.Kind == StageGoalKind.Survive ? twist.StrikeIntervalSeconds : 0f;
+            _strikeTimer = _rules.StrikeGraceSeconds;
             _enemyDamageMultiplier = _difficulty.EnemyDamage * (1f + _rules.EnemyDamageGrowthPerStage * setup.StageIndex);
             _enemySpeedMultiplier = _difficulty.EnemySpeed * (1f + _rules.EnemySpeedGrowthPerStage * setup.StageIndex) * (twist != null ? twist.EnemySpeed : 1f);
             _enemyShotSpeedMultiplier = _difficulty.EnemyShotSpeed * (1f + _rules.EnemyShotSpeedGrowthPerStage * setup.StageIndex) * (twist != null ? twist.EnemyShotSpeed : 1f);
@@ -127,6 +132,9 @@ namespace TapedLoaded.Domain.Combat
 
         /// <summary>바닥에 깔린 위험 지대(R-48).</summary>
         public IReadOnlyList<FloorHazard> Hazards => _hazards;
+
+        /// <summary>R-87 누전: 예고 중인 낙뢰들.</summary>
+        public IReadOnlyList<GroundStrike> Strikes => _strikes;
 
         public IReadOnlyList<GunMount> Guns => _guns;
 
@@ -240,6 +248,7 @@ namespace TapedLoaded.Domain.Combat
             ResolveKills();
             UpdateEnemyShots(deltaTime);
             UpdateHazards(deltaTime);
+            UpdateStrikes(deltaTime);
             ResolveKills(); // R-75: 적 탄·바닥에 맞아 터진 반격이 부순 적의 처치 효과
             UpdatePickups(deltaTime);
             RemoveDead();
@@ -1032,6 +1041,39 @@ namespace TapedLoaded.Domain.Combat
 
                 float reach = Player.Radius + hazard.Radius;
                 if (Vec2.DistanceSquared(Player.Position, hazard.Position) <= reach * reach) HurtPlayer(hazard.Damage);
+            }
+        }
+
+        /// <summary>
+        /// R-87 누전: 간격마다 주인공이 선 자리에 낙뢰를 예고하고, 예고가 다 찬 낙뢰를 떨어뜨린다.
+        /// 낙뢰는 적과 상관없이 온다. 화력이 아무리 세도 움직여야 한다.
+        /// </summary>
+        private void UpdateStrikes(float deltaTime)
+        {
+            if (_strikeInterval > 0f)
+            {
+                _strikeTimer -= deltaTime;
+                if (_strikeTimer <= 0f)
+                {
+                    _strikeTimer += _strikeInterval;
+                    var strike = new GroundStrike();
+                    strike.Reset(Player.Position, _rules.StrikeRadius, _rules.StrikeWarningSeconds, _rules.StrikeDamage);
+                    _strikes.Add(strike);
+                    _events.Add(CombatEvent.At(CombatEventType.StrikeWarned, strike.Position, strike.Radius));
+                }
+            }
+
+            for (int i = _strikes.Count - 1; i >= 0; i--)
+            {
+                GroundStrike strike = _strikes[i];
+                strike.Remaining -= deltaTime;
+                if (strike.Remaining > 0f) continue;
+
+                strike.IsAlive = false;
+                _strikes.RemoveAt(i);
+                _events.Add(CombatEvent.At(CombatEventType.StrikeLanded, strike.Position, strike.Radius));
+                float reach = strike.Radius + Player.Radius;
+                if (Vec2.DistanceSquared(Player.Position, strike.Position) <= reach * reach) HurtPlayer(strike.Damage);
             }
         }
 

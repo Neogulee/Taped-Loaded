@@ -423,6 +423,43 @@ namespace TapedLoaded.Domain.Combat
         }
     }
 
+    /// <summary>
+    /// R-87 누전: 바닥에 예고된 낙뢰 하나. 예고 시간 동안 고리가 차오르고, 다 차면 그 안의 주인공이 피해를 받는다.
+    /// 적이 아니라서 총으로 없앨 수 없다. 걸어서 고리 밖으로 나가면 안 맞는다.
+    /// </summary>
+    public sealed class GroundStrike
+    {
+        internal GroundStrike()
+        {
+        }
+
+        public Vec2 Position { get; private set; }
+
+        public float Radius { get; private set; }
+
+        public float Damage { get; private set; }
+
+        /// <summary>떨어질 때까지 남은 시간(초).</summary>
+        public float Remaining { get; internal set; }
+
+        public float WarningSeconds { get; private set; }
+
+        /// <summary>예고가 얼마나 찼나(0~1).</summary>
+        public float Progress => WarningSeconds > 0f ? 1f - Remaining / WarningSeconds : 1f;
+
+        public bool IsAlive { get; internal set; }
+
+        internal void Reset(Vec2 position, float radius, float warningSeconds, float damage)
+        {
+            Position = position;
+            Radius = radius;
+            Damage = damage;
+            WarningSeconds = warningSeconds > 0.01f ? warningSeconds : 0.01f;
+            Remaining = WarningSeconds;
+            IsAlive = true;
+        }
+    }
+
     /// <summary>바닥에 잠깐 남는 위험 지대(R-48, 다리미 자국). 플레이어가 밟으면 피해를 받는다. 적과 탄에는 아무 일도 안 한다.</summary>
     public sealed class FloorHazard
     {

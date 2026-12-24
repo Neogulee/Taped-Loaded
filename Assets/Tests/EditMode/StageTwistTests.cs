@@ -157,6 +157,57 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
+        public void Strikes_WarnWhereThePlayerStands_AndOnlyHurtThoseWhoStay()
+        {
+            // 누전: 봐주는 시간(6초) 뒤부터 간격마다 주인공이 선 자리에 낙뢰를 예고하고, 1초 뒤 그 고리 안에 있으면 12를 준다.
+            var storm = new StageTwist("storm", "누전", string.Empty, strikeIntervalSeconds: 3f);
+            CombatWorld still = World(storm);
+            CombatWorld moving = World(storm);
+            CombatRules rules = TestData.QuietCombatRules();
+
+            TestData.StepFor(still, rules.StrikeGraceSeconds - 0.1f);
+            Assert.AreEqual(0, still.Strikes.Count, "봐주는 동안에는 없다");
+            bool warned = false;
+            for (int i = 0; i < 20 && still.Strikes.Count == 0; i++)
+            {
+                still.Step(TestData.Step, new CombatInput(Vec2.Zero));
+                foreach (CombatEvent e in still.Events) warned |= e.Type == CombatEventType.StrikeWarned;
+            }
+
+            Assert.IsTrue(warned);
+            Assert.AreEqual(1, still.Strikes.Count);
+            GroundStrike strike = still.Strikes[0];
+            Assert.AreEqual(still.Player.Position.X, strike.Position.X, 1e-4f, "선 자리에 예고한다");
+            Assert.AreEqual(rules.StrikeRadius, strike.Radius);
+            Assert.Less(strike.Progress, 0.1f);
+            Assert.AreEqual(100f, still.Player.Health, "예고 동안은 안 아프다");
+
+            bool landed = false;
+            for (int i = 0; i < 70 && !landed; i++)
+            {
+                still.Step(TestData.Step, new CombatInput(Vec2.Zero));
+                foreach (CombatEvent e in still.Events) landed |= e.Type == CombatEventType.StrikeLanded;
+            }
+
+            Assert.IsTrue(landed);
+            Assert.AreEqual(0, still.Strikes.Count);
+            Assert.AreEqual(100f - rules.StrikeDamage, still.Player.Health, 0.01f, "그대로 서 있으면 맞는다");
+
+            // 같은 방에서 계속 걸으면(1초에 4.5칸, 고리 반경 2) 한 번도 안 맞는다.
+            for (int i = 0; i < 60 * 20; i++) moving.Step(TestData.Step, new CombatInput(new Vec2(i / 240 % 2 == 0 ? 1f : -1f, 0f)));
+            Assert.AreEqual(100f, moving.Player.Health);
+
+            // 사건이 없거나 보스 방이면 낙뢰가 없다.
+            CombatWorld plain = World(null);
+            var boss = new EnemyDefinition("boss", "보스", "#FFFFFF", 1e6f, 0f, 1f, 0f, 1, isBoss: true);
+            CombatWorld bossRoom = World(storm, goal: StageGoal.DefeatBoss(boss));
+            TestData.StepFor(plain, 12f);
+            TestData.StepFor(bossRoom, 12f);
+            Assert.AreEqual(100f, plain.Player.Health);
+            Assert.AreEqual(0, bossRoom.Strikes.Count);
+        }
+
+        [Test]
         public void Screens_TellThePlayerAboutTheTwist()
         {
             // 다음 방 보기에 사건 이름·설명·바뀌는 것, 작업대의 다음 방 이름과 HUD의 방 이름 뒤에 사건 이름.
@@ -186,8 +237,8 @@ namespace TapedLoaded.Tests
         public void BuiltInTwists_AreDistinct_Described_AndKeepEnemiesSlowerThanThePlayer()
         {
             var catalog = new BuiltInContentCatalog();
-            Assert.AreEqual(6, catalog.StageTwists.Count);
-            Assert.AreEqual(6, catalog.StageTwists.Select(t => t.Id).Distinct().Count());
+            Assert.AreEqual(7, catalog.StageTwists.Count);
+            Assert.AreEqual(7, catalog.StageTwists.Select(t => t.Id).Distinct().Count());
             float hardest = catalog.Difficulties.Max(d => d.EnemySpeed);
             float player = new CombatRules().PlayerMoveSpeed;
             var models = new ScreenModelFactory(new GunRules());

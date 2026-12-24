@@ -4,7 +4,7 @@ using TapedLoaded.Domain.Combat;
 namespace TapedLoaded.Content
 {
     /// <summary>
-    /// R-87: 방 사건 여섯. 3번째 방부터 버티기 방의 60%에 하나가 걸린다(MapRules). 수치의 근거는 docs/balance-notes.md 10절.
+    /// R-87: 방 사건 일곱. 3번째 방부터 버티기 방의 60%에 하나가 걸린다(MapRules). 수치의 근거는 docs/balance-notes.md 10절.
     /// 사건마다 덕을 보는 빌드가 다르다: 떼거리는 광역, 중무장은 한 발이 센 총, 폭주는 둔화·밀치기, 탄막은 움직임.
     /// </summary>
     public static class BuiltInTwists
@@ -33,6 +33,10 @@ namespace TapedLoaded.Content
             "windfall", "택배 사고", "터진 택배 상자 덕에 잡동사니가 두 배로 떨어진다.",
             junk: 2f);
 
-        public static IReadOnlyList<StageTwist> All { get; } = new[] { Rampage, Swarm, Armored, Patrol, Barrage, Windfall };
+        public static readonly StageTwist ShortCircuit = new StageTwist(
+            "short_circuit", "누전", "바닥에 낙뢰가 떨어진다. 붉은 고리가 차기 전에 밖으로 나가라. 잡동사니를 더 떨군다.",
+            junk: 1.4f, strikeIntervalSeconds: 6f);
+
+        public static IReadOnlyList<StageTwist> All { get; } = new[] { Rampage, Swarm, Armored, Patrol, Barrage, Windfall, ShortCircuit };
     }
 }

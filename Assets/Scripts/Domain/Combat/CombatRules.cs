@@ -122,6 +122,18 @@ namespace TapedLoaded.Domain.Combat
         /// <summary>바닥 위험 지대(R-48)가 한꺼번에 깔릴 수 있는 최대 수. 넘으면 새로 까는 것을 버린다.</summary>
         public int MaxHazards { get; set; } = 160;
 
+        /// <summary>R-87 누전: 낙뢰의 반경.</summary>
+        public float StrikeRadius { get; set; } = 2f;
+
+        /// <summary>R-87 누전: 예고에서 떨어질 때까지(초). 주인공은 이 동안 4.5칸을 걷는다.</summary>
+        public float StrikeWarningSeconds { get; set; } = 1f;
+
+        /// <summary>R-87 누전: 낙뢰 피해.</summary>
+        public float StrikeDamage { get; set; } = 12f;
+
+        /// <summary>R-87 누전: 방에 들어온 뒤 첫 낙뢰까지 봐주는 시간(초).</summary>
+        public float StrikeGraceSeconds { get; set; } = 6f;
+
         /// <summary>
         /// 방어력(R-72)이 받는 피해에 곱하는 값. 방어력 D ≥ 0이면 100 / (100 + D)(방어력 100이면 절반), D &lt; 0이면 1 + |D| / 100.
         /// 몇을 쌓아도 0이 되지 않고, 작은 피해와 큰 피해를 같은 비율로 줄인다.

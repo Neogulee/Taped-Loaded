@@ -19,8 +19,10 @@ namespace TapedLoaded.Domain.Combat
             float enemySpeed = 1f,
             float enemyShotSpeed = 1f,
             float junk = 1f,
-            float[] eliteFractions = null)
+            float[] eliteFractions = null,
+            float strikeIntervalSeconds = 0f)
         {
+            StrikeIntervalSeconds = MathUtil.Max(0f, strikeIntervalSeconds);
             if (string.IsNullOrEmpty(id)) throw new ArgumentException("id가 비어 있습니다.", nameof(id));
             Id = id;
             DisplayName = string.IsNullOrEmpty(displayName) ? id : displayName;
@@ -53,6 +55,9 @@ namespace TapedLoaded.Domain.Combat
 
         /// <summary>적이 떨구는 잡동사니 배수. 1.5면 1짜리가 절반은 2로 떨어진다(전투 난수).</summary>
         public float Junk { get; }
+
+        /// <summary>R-87 누전: 이 간격(초)마다 주인공이 선 자리에 낙뢰를 예고한다(<see cref="GroundStrike"/>). 0이면 없다.</summary>
+        public float StrikeIntervalSeconds { get; }
 
         /// <summary>엘리트가 나오는 때(버티는 시간의 비율). null이면 규칙의 기본값(R-36)을 쓴다.</summary>
         public float[] EliteFractions { get; }

@@ -66,6 +66,16 @@ namespace TapedLoaded.Balance
                 away += Direction(offset) * 1.5f / (d * d);
             }
 
+            // R-87 누전: 예고된 낙뢰의 고리 안이면 가장 가까운 바깥으로 나간다(사람은 붉은 고리를 보고 나온다).
+            foreach (GroundStrike strike in world.Strikes)
+            {
+                if (!strike.IsAlive) continue;
+                Vec2 offset = me - strike.Position;
+                float inside = strike.Radius + world.Player.Radius + 0.3f - offset.Magnitude;
+                if (inside <= 0f) continue;
+                away += Direction(offset) * (4f + 4f * inside);
+            }
+
             ArenaBounds arena = world.Arena;
             away += new Vec2(Wall(me.X + arena.HalfWidth) - Wall(arena.HalfWidth - me.X), Wall(me.Y + arena.HalfHeight) - Wall(arena.HalfHeight - me.Y));
             away += (Vec2.Zero - me) * 0.01f;

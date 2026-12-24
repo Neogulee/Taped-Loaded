@@ -130,6 +130,7 @@ namespace TapedLoaded.App.Models
             AddChange(lines, "적 탄 빠르기", twist.EnemyShotSpeed);
             AddChange(lines, "잡동사니", twist.Junk);
             if (twist.EliteFractions != null) lines.Add("엘리트 " + twist.EliteFractions.Length + "번");
+            if (twist.StrikeIntervalSeconds > 0f) lines.Add(TextUtil.Num(twist.StrikeIntervalSeconds, "0") + "초마다 낙뢰");
             return lines.ToArray();
         }
 
