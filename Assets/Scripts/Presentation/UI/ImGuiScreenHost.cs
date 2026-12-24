@@ -101,11 +101,17 @@ namespace TapedLoaded.Presentation.UI
             return true;
         }
 
-        /// <summary>쌓인 버튼 결정을 실행한다. 실행 중에 새로 들어온 것은 다음 프레임에 실행한다.</summary>
+        /// <summary>
+        /// 쌓인 버튼 결정 가운데 **첫째 하나만** 실행하고 같은 프레임에 눌린 나머지는 버린다. 실행 중에 새로 들어온 것은 다음 프레임에 실행한다.
+        /// 숫자 키 둘을 같이 누르거나 키와 클릭이 겹치면 한 프레임에 결정 둘이 쌓인다. 둘 다 실행하면 작업대에서 둘째가
+        /// 가방의 다음 부품을 다른 총에 붙였다(되돌릴 수 없다). 화면이 바뀌는 경우는 상태 쪽에서도 막는다(GameStateBase.IsCurrent).
+        /// </summary>
         public void FlushPendingActions()
         {
-            int count = _pending.Count;
-            for (int i = 0; i < count; i++) _pending.Dequeue().Invoke();
+            if (_pending.Count == 0) return;
+            Action first = _pending.Dequeue();
+            _pending.Clear();
+            first.Invoke();
         }
 
         private void OnApplicationFocus(bool hasFocus)
