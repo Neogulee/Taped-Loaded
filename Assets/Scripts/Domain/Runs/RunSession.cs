@@ -27,6 +27,7 @@ namespace TapedLoaded.Domain.Runs
         private const ulong OfferStream = 2UL;
         private const ulong ShopStream = 3UL;
         private const ulong ShopOrderStream = 5UL;
+        private const ulong TwistStream = 6UL;
         private const ulong CombatStream = 4UL;
 
         private readonly IRandom _routeRandom;
@@ -38,6 +39,7 @@ namespace TapedLoaded.Domain.Runs
         private StageNode _nextNode;
         private Shop _shop;
         private int _shopOrders;
+        private StageTwist _lastTwist;
 
         public RunSession(IContentCatalog catalog, GameRules rules, ulong seed, DifficultyDefinition difficulty = null)
         {
@@ -126,7 +128,7 @@ namespace TapedLoaded.Domain.Runs
             StageGoal goal = room.Kind == RoomKind.Boss
                 ? StageGoal.DefeatBoss(room.Boss)
                 : StageGoal.Survive(Rules.Map.StageDurationSeconds);
-            return new CombatSetup(Loadout, room.Spawns, goal, StageIndex, Rules.Combat, Rules.Guns, room.FloorColorHex, Difficulty);
+            return new CombatSetup(Loadout, room.Spawns, goal, StageIndex, Rules.Combat, Rules.Guns, room.FloorColorHex, Difficulty, CurrentNode.Twist);
         }
 
         /// <summary>
@@ -174,8 +176,15 @@ namespace TapedLoaded.Domain.Runs
             return reward;
         }
 
-        private void PickNextNode(RoomDefinition previous) =>
-            _nextNode = _routes.PickNext(StageIndex, Catalog.CombatRooms, Catalog.BossRooms, previous, _routeRandom);
+        private void PickNextNode(RoomDefinition previous)
+        {
+            StageNode node = _routes.PickNext(StageIndex, Catalog.CombatRooms, Catalog.BossRooms, previous, _routeRandom);
+
+            // R-87: 방 사건은 제 난수 줄기(스테이지 번호별)로 정한다. 방을 고르는 줄기를 건드리지 않아 같은 씨앗의 방 순서가 그대로다.
+            StageTwist twist = _routes.PickTwist(StageIndex, Catalog.StageTwists, _lastTwist, SplitMix64Random.Keyed(Seed, TwistStream, (ulong)StageIndex));
+            if (twist != null) _lastTwist = twist;
+            _nextNode = twist != null ? new StageNode(node.Room, node.StageIndex, twist) : node;
+        }
 
         public void MarkDefeat()
         {

@@ -291,6 +291,8 @@
 [member?] Tests/EditMode/GunNamingTests.cs: .Enum
 [member?] Tests/EditMode/RunSessionTests.cs: .DoesNotContain
 [member?] Tests/EditMode/ScreenModelFactoryTests.cs: .Fail
+[member?] Tests/EditMode/StageTwistTests.cs: .IsNotEmpty
+[member?] Tests/EditMode/StageTwistTests.cs: .Skip
 [member?] Tests/EditMode/TestData.cs: .Inventory
 [using] Scripts/Domain/Combat/CombatEvent.cs uses 'Type' without using System
 [visibility] Scripts/App/Models/ViewModels.cs: Bag needs using ['TapedLoaded.Domain.Inventory']

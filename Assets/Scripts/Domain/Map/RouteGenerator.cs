@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using TapedLoaded.Domain.Combat;
 using TapedLoaded.Domain.Common;
 
 namespace TapedLoaded.Domain.Map
@@ -13,6 +14,12 @@ namespace TapedLoaded.Domain.Map
         /// <summary>생존 스테이지 길이(초).</summary>
         public float StageDurationSeconds { get; set; } = 60f;
 
+        /// <summary>R-87: 방 사건이 걸리기 시작하는 스테이지 번호(0부터). 그 앞 방과 보스 방에는 걸리지 않는다.</summary>
+        public int TwistFromStage { get; set; } = 2;
+
+        /// <summary>R-87: 버티기 방 하나에 사건이 걸릴 확률.</summary>
+        public float TwistChance { get; set; } = 0.6f;
+
         public bool IsBossStage(int stageIndex) => stageIndex >= TotalStages - 1;
     }
 
@@ -22,6 +29,28 @@ namespace TapedLoaded.Domain.Map
     /// </summary>
     public sealed class RouteGenerator
     {
+        /// <summary>
+        /// R-87: 이 스테이지에 걸릴 방 사건을 정한다. 보스 스테이지, 너무 이른 스테이지, 확률에 안 든 때는 null.
+        /// 바로 앞 방의 사건은 다시 고르지 않는다(둘 이상 있을 때).
+        /// </summary>
+        public StageTwist PickTwist(int stageIndex, IReadOnlyList<StageTwist> twists, StageTwist previous, IRandom random)
+        {
+            if (random == null) throw new ArgumentNullException(nameof(random));
+            if (twists == null || twists.Count == 0) return null;
+            if (_rules.IsBossStage(stageIndex) || stageIndex < _rules.TwistFromStage) return null;
+            if (random.NextFloat() >= _rules.TwistChance) return null;
+            int skip = -1;
+            for (int i = 0; i < twists.Count; i++)
+            {
+                if (twists[i] == previous) skip = i;
+            }
+
+            if (skip < 0 || twists.Count == 1) return twists[random.NextInt(0, twists.Count)];
+            int pick = random.NextInt(0, twists.Count - 1);
+            if (pick >= skip) pick++;
+            return twists[pick];
+        }
+
         private readonly MapRules _rules;
 
         public RouteGenerator(MapRules rules)

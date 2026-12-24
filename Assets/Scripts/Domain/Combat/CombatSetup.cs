@@ -15,8 +15,10 @@ namespace TapedLoaded.Domain.Combat
             CombatRules rules,
             GunRules gunRules,
             string floorColorHex = null,
-            DifficultyDefinition difficulty = null)
+            DifficultyDefinition difficulty = null,
+            StageTwist twist = null)
         {
+            Twist = twist;
             Loadout = loadout ?? throw new ArgumentNullException(nameof(loadout));
             Spawns = spawns ?? SpawnTable.None;
             Goal = goal ?? throw new ArgumentNullException(nameof(goal));
@@ -26,6 +28,9 @@ namespace TapedLoaded.Domain.Combat
             FloorColorHex = string.IsNullOrEmpty(floorColorHex) ? FloorColors.Default : floorColorHex;
             Difficulty = difficulty ?? DifficultyDefinition.Normal;
         }
+
+        /// <summary>R-87: 이 방에 걸린 사건. 없으면 null.</summary>
+        public StageTwist Twist { get; }
 
         /// <summary>R-84: 이 판의 난이도. 주지 않으면 보통(배수 1).</summary>
         public DifficultyDefinition Difficulty { get; }

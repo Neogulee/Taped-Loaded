@@ -60,11 +60,15 @@ namespace TapedLoaded.Domain.Map
     /// <summary>경로 위의 한 칸: 몇 번째 스테이지의 어떤 방인지.</summary>
     public sealed class StageNode
     {
-        public StageNode(RoomDefinition room, int stageIndex)
+        public StageNode(RoomDefinition room, int stageIndex, StageTwist twist = null)
         {
             Room = room ?? throw new ArgumentNullException(nameof(room));
             StageIndex = stageIndex;
+            Twist = twist;
         }
+
+        /// <summary>R-87: 이 방에 걸린 사건. 없으면 null.</summary>
+        public StageTwist Twist { get; }
 
         public RoomDefinition Room { get; }
 

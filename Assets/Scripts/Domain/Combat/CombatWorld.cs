@@ -37,6 +37,7 @@ namespace TapedLoaded.Domain.Combat
         private readonly float _enemyDamageMultiplier;
         private readonly float _enemySpeedMultiplier;
         private readonly float _enemyShotSpeedMultiplier;
+        private readonly float _junkMultiplier;
 
         private readonly List<Enemy> _enemies = new List<Enemy>(256);
         private readonly Stack<Enemy> _enemyPool = new Stack<Enemy>(256);
@@ -77,15 +78,17 @@ namespace TapedLoaded.Domain.Combat
             _grid = new SpatialHashGrid(_rules.GridCellSize);
             Arena = new ArenaBounds(_rules.ArenaHalfWidth, _rules.ArenaHalfHeight);
             _difficulty = setup.Difficulty;
+            StageTwist twist = setup.Twist; // R-87: 방 사건의 배수는 난이도 위에 곱한다
+            _junkMultiplier = twist != null ? twist.Junk : 1f;
             _enemyDamageMultiplier = _difficulty.EnemyDamage * (1f + _rules.EnemyDamageGrowthPerStage * setup.StageIndex);
-            _enemySpeedMultiplier = _difficulty.EnemySpeed * (1f + _rules.EnemySpeedGrowthPerStage * setup.StageIndex);
-            _enemyShotSpeedMultiplier = _difficulty.EnemyShotSpeed * (1f + _rules.EnemyShotSpeedGrowthPerStage * setup.StageIndex);
-            _healthMultiplier = (1f + _rules.HealthGrowthPerStage * setup.StageIndex) * _difficulty.EnemyHealth;
+            _enemySpeedMultiplier = _difficulty.EnemySpeed * (1f + _rules.EnemySpeedGrowthPerStage * setup.StageIndex) * (twist != null ? twist.EnemySpeed : 1f);
+            _enemyShotSpeedMultiplier = _difficulty.EnemyShotSpeed * (1f + _rules.EnemyShotSpeedGrowthPerStage * setup.StageIndex) * (twist != null ? twist.EnemyShotSpeed : 1f);
+            _healthMultiplier = (1f + _rules.HealthGrowthPerStage * setup.StageIndex) * _difficulty.EnemyHealth * (twist != null ? twist.EnemyHealth : 1f);
 
             float rampSeconds = setup.Goal.Kind == StageGoalKind.Survive
                 ? setup.Goal.SurviveSeconds
                 : _rules.OpenEndedRampSeconds;
-            _waves = new WaveDirector(setup.Spawns, _rules, setup.StageIndex, rampSeconds, _difficulty.SpawnRate);
+            _waves = new WaveDirector(setup.Spawns, _rules, setup.StageIndex, rampSeconds, _difficulty.SpawnRate * (twist != null ? twist.SpawnRate : 1f));
             _eliteTimes = EliteTimesFor(setup, _rules);
 
             Player = new PlayerAvatar(_rules.PlayerMaxHealth, _rules.PlayerMoveSpeed, _rules.PlayerRadius);
@@ -342,7 +345,7 @@ namespace TapedLoaded.Domain.Combat
         /// </summary>
         private static float[] EliteTimesFor(CombatSetup setup, CombatRules rules)
         {
-            float[] fractions = rules.EliteSpawnFractions;
+            float[] fractions = setup.Twist != null && setup.Twist.EliteFractions != null ? setup.Twist.EliteFractions : rules.EliteSpawnFractions;
             if (setup.Goal.Kind != StageGoalKind.Survive || setup.Spawns == null || setup.Spawns.IsEmpty || fractions == null)
             {
                 return Array.Empty<float>();
@@ -1168,6 +1171,16 @@ namespace TapedLoaded.Domain.Combat
         private void DropPickup(Vec2 position, int value)
         {
             if (value <= 0) return;
+
+            // R-87: 방 사건의 잡동사니 배수. 소수 부분은 그 확률로 1을 더 준다(1.5배면 1짜리가 절반은 2).
+            if (_junkMultiplier != 1f)
+            {
+                float scaled = value * _junkMultiplier;
+                int whole = (int)scaled;
+                if (_random.NextFloat() < scaled - whole) whole++;
+                value = whole;
+                if (value <= 0) return;
+            }
 
             if (_pickups.Count >= _rules.MaxPickups)
             {

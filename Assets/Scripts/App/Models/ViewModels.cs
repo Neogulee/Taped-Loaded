@@ -164,6 +164,14 @@ namespace TapedLoaded.App.Models
 
         public bool IsBoss { get; set; }
 
+        /// <summary>R-87: 이 방에 걸린 사건의 이름. 없으면 빈 문자열.</summary>
+        public string TwistName { get; set; } = string.Empty;
+
+        public string TwistDescription { get; set; } = string.Empty;
+
+        /// <summary>R-87: 사건이 바꾸는 것. "적 빠르기 +20%" 같은 줄.</summary>
+        public string[] TwistChanges { get; set; } = Array.Empty<string>();
+
         /// <summary>전투 때 깔리는 바닥 색(R-29). 카드 머리띠를 이 색으로 칠한다.</summary>
         public string FloorColorHex { get; set; } = "#FFFFFF";
 

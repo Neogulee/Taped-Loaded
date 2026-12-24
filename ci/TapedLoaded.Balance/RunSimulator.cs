@@ -47,7 +47,10 @@ namespace TapedLoaded.Balance
                 bool boss = world.Goal.Kind == StageGoalKind.DefeatBoss;
                 float cap = boss ? BossTimeLimit : rules.Map.StageDurationSeconds + 5f;
                 bool timedOut = false;
-                var log = new StageLog(run.StageIndex, room.DisplayName, boss);
+                var log = new StageLog(run.StageIndex, room.DisplayName, boss)
+                {
+                    Twist = run.CurrentNode.Twist != null ? run.CurrentNode.Twist.DisplayName : null,
+                };
                 int steps = 0;
 
                 while (true)
@@ -319,6 +322,9 @@ namespace TapedLoaded.Balance
         public int Index { get; }
 
         public string Room { get; }
+
+        /// <summary>R-87: 이 방에 걸린 사건의 이름. 없으면 null.</summary>
+        public string Twist { get; set; }
 
         public bool Boss { get; }
 

@@ -201,6 +201,9 @@ namespace TapedLoaded.Tests
 
         public IReadOnlyList<DifficultyDefinition> Difficulties { get; } = new[] { DifficultyDefinition.Normal, Hard };
 
+        /// <summary>시험 카탈로그에는 방 사건이 없다(있어야 하는 시험은 따로 만든다).</summary>
+        public IReadOnlyList<StageTwist> StageTwists { get; set; } = Array.Empty<StageTwist>();
+
         /// <summary>시험용 어려운 단계: 체력 2배, 등장 2배, 피해 3배, 속도 1.5배, 탄속 2배.</summary>
         public static readonly DifficultyDefinition Hard =
             new DifficultyDefinition("hard", "어려움", "시험용", enemyHealth: 2f, spawnRate: 2f, enemyDamage: 3f, enemySpeed: 1.5f, enemyShotSpeed: 2f);

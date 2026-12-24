@@ -28,5 +28,8 @@ namespace TapedLoaded.Domain.Catalog
 
         /// <summary>R-84: 고를 수 있는 난이도. 쉬운 것부터. 첫째가 기본이다.</summary>
         IReadOnlyList<DifficultyDefinition> Difficulties { get; }
+
+        /// <summary>R-87: 방 사건들. 비어 있으면 사건이 없다.</summary>
+        IReadOnlyList<StageTwist> StageTwists { get; }
     }
 }

@@ -490,6 +490,17 @@ namespace TapedLoaded.Presentation.UI
                 DrawEnemies(column, y + 18f, room.Enemies, styles);
             }
 
+            // R-87: 방 사건. 출발 안내 위 왼쪽에 이름과 바뀌는 것을 적는다.
+            if (!string.IsNullOrEmpty(room.TwistName))
+            {
+                float top = rect.yMax - CardPad - 18f - 62f;
+                ImGuiDraw.Fill(new Rect(column.x, top, column.width, 1f), PixelFrames.Slate);
+                GUI.Label(new Rect(column.x, top + 6f, column.width, 18f),
+                    ImGuiDraw.Colored("이번 방의 사건  ", ImGuiDraw.MutedHex) + ImGuiDraw.Colored(room.TwistName, ImGuiDraw.HintHex)
+                    + ImGuiDraw.Colored("   " + string.Join(" · ", room.TwistChanges), ImGuiDraw.MutedHex), _oneLine);
+                GUI.Label(new Rect(column.x, top + 26f, column.width, 34f), room.TwistDescription, styles.Small);
+            }
+
             // 맨 아래: 출발 안내
             string go = room.IsBoss ? "▶ 보스에게 간다  [Enter]" : "▶ 출발  [Enter]";
             GUI.Label(new Rect(column.x, rect.yMax - CardPad - 18f, column.width, 18f), ImGuiDraw.Colored(go, ImGuiDraw.HintHex), _headerRight);

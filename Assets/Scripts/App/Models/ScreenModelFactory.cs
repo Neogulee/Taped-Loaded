@@ -120,6 +120,19 @@ namespace TapedLoaded.App.Models
             };
         }
 
+        /// <summary>R-87: 방 사건이 바꾸는 것만 줄로 만든다.</summary>
+        private static string[] TwistChanges(StageTwist twist)
+        {
+            var lines = new List<string>(6);
+            AddChange(lines, "적 체력", twist.EnemyHealth);
+            AddChange(lines, "적이 나오는 빠르기", twist.SpawnRate);
+            AddChange(lines, "적 빠르기", twist.EnemySpeed);
+            AddChange(lines, "적 탄 빠르기", twist.EnemyShotSpeed);
+            AddChange(lines, "잡동사니", twist.Junk);
+            if (twist.EliteFractions != null) lines.Add("엘리트 " + twist.EliteFractions.Length + "번");
+            return lines.ToArray();
+        }
+
         /// <summary>보통(배수 1)과 다른 것만 줄로 만든다. "적 체력 +15%".</summary>
         private static string[] DifficultyChanges(DifficultyDefinition d)
         {
@@ -167,7 +180,7 @@ namespace TapedLoaded.App.Models
                 DifficultyName = run.Difficulty.IsNormal ? string.Empty : run.Difficulty.DisplayName,
                 StageNumber = run.StageIndex + 1,
                 TotalStages = run.TotalStages,
-                Room = next != null ? CreateStageRoom(next.Room) : new StageRoomViewModel(),
+                Room = next != null ? CreateStageRoom(next.Room, next.Twist) : new StageRoomViewModel(),
                 Scrap = run.Wallet.Scrap,
                 BagCount = run.Bag.Count,
                 Guns = CreateGunCards(run),
@@ -175,11 +188,14 @@ namespace TapedLoaded.App.Models
         }
 
         /// <summary>방 카드 하나. 나오는 적은 등장 표의 가중치가 큰 순서(같으면 적힌 순서)로 늘어놓고, 몫은 싣지 않는다.</summary>
-        public StageRoomViewModel CreateStageRoom(RoomDefinition room)
+        public StageRoomViewModel CreateStageRoom(RoomDefinition room, StageTwist twist = null)
         {
             if (room == null) throw new ArgumentNullException(nameof(room));
             return new StageRoomViewModel
             {
+                TwistName = twist != null ? twist.DisplayName : string.Empty,
+                TwistDescription = twist != null ? twist.Description : string.Empty,
+                TwistChanges = twist != null ? TwistChanges(twist) : Array.Empty<string>(),
                 Title = room.DisplayName,
                 KindLabel = UiText.KindLabel(room.Kind),
                 Description = room.Description,
@@ -294,7 +310,9 @@ namespace TapedLoaded.App.Models
             ShopOpen = run.CanVisitShop,
             NextStageNumber = run.StageIndex + 1,
             TotalStages = run.TotalStages,
-            NextRoomName = run.NextNode != null ? run.NextNode.Room.DisplayName : string.Empty,
+            NextRoomName = run.NextNode != null
+                ? run.NextNode.Room.DisplayName + (run.NextNode.Twist != null ? " (" + run.NextNode.Twist.DisplayName + ")" : string.Empty)
+                : string.Empty,
             NextIsBoss = run.NextNode != null && run.NextNode.Kind == RoomKind.Boss,
             Message = message,
         };
@@ -447,7 +465,8 @@ namespace TapedLoaded.App.Models
             {
                 Health = world.Player.Health,
                 MaxHealth = world.Player.MaxHealth,
-                StageTitle = $"{run.StageIndex + 1}/{run.TotalStages} {roomName}" + (run.Difficulty.IsNormal ? string.Empty : " · " + run.Difficulty.DisplayName),
+                StageTitle = $"{run.StageIndex + 1}/{run.TotalStages} {roomName}" + (run.CurrentNode != null && run.CurrentNode.Twist != null ? " · " + run.CurrentNode.Twist.DisplayName : string.Empty)
+                    + (run.Difficulty.IsNormal ? string.Empty : " · " + run.Difficulty.DisplayName),
                 GoalText = goal,
                 GoalProgress = world.GoalProgress,
                 RewardProgress = MathUtil.Clamp01(run.RewardProgressRatio),

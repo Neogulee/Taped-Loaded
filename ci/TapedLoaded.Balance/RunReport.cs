@@ -6,6 +6,7 @@ using System.Text;
 using System.Threading.Tasks;
 using TapedLoaded.Content;
 using TapedLoaded.Domain.Inventory;
+using TapedLoaded.Domain.Map;
 using TapedLoaded.Domain.Parts;
 
 namespace TapedLoaded.Balance
@@ -48,6 +49,7 @@ namespace TapedLoaded.Balance
             AppendPairedTable(sb, strategies, records);
             AppendDeathTable(sb, strategies, records);
             AppendRoomTable(sb, strategies, records);
+            AppendTwistTable(sb, strategies, records);
             AppendBuildTable(sb, strategies, records);
             AppendTopBuilds(sb, strategies, records);
             AppendFavorites(sb, strategies, records);
@@ -160,6 +162,42 @@ namespace TapedLoaded.Balance
 
                 var first = records[s].Where(r => !r.Victory && r.DeathStage == 0).GroupBy(r => r.DeathRoom).OrderByDescending(g => g.Count());
                 sb.Append(' ').Append(string.Join(", ", first.Select(g => $"{g.Key} {g.Count()}"))).Append(" |\n");
+            }
+        }
+
+        /// <summary>
+        /// R-87: 방 사건마다 그 방에서 진 비율과 최저 체력(중앙값). 사건이 걸릴 수 있는 스테이지(보스가 아닌 3번째 방부터)만 센다.
+        /// "없음"이 견줄 기준이다.
+        /// </summary>
+        private static void AppendTwistTable(StringBuilder sb, IRunStrategy[] strategies, RunRecord[][] records)
+        {
+            var names = new List<string> { "없음" };
+            names.AddRange(new BuiltInContentCatalog().StageTwists.Select(t => t.DisplayName));
+            if (names.Count == 1) return;
+            int fromStage = new MapRules().TwistFromStage;
+            sb.Append("\n### 방 사건마다 진 비율 · 최저 체력 중앙값 (그 사건이 걸린 방에 들어간 횟수)\n\n| 전략 |");
+            foreach (string name in names) sb.Append(' ').Append(name).Append(" |");
+            sb.Append("\n|---|");
+            foreach (string _ in names) sb.Append("---|");
+            sb.Append('\n');
+            for (int s = 0; s < strategies.Length; s++)
+            {
+                sb.Append($"| {strategies[s].Name} |");
+                foreach (string name in names)
+                {
+                    List<StageLog> logs = records[s].SelectMany(r => r.Stages)
+                        .Where(l => !l.Boss && l.Index >= fromStage && (l.Twist ?? "없음") == name).ToList();
+                    if (logs.Count == 0)
+                    {
+                        sb.Append(" · |");
+                        continue;
+                    }
+
+                    List<float> lows = logs.Select(l => l.MinHealthRatio).OrderBy(x => x).ToList();
+                    sb.Append($" {logs.Count(l => l.Died) / (float)logs.Count:P0} · {lows[lows.Count / 2]:P0} ({logs.Count}) |");
+                }
+
+                sb.Append('\n');
             }
         }
 

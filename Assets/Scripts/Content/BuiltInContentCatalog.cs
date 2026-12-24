@@ -26,6 +26,7 @@ namespace TapedLoaded.Content
             CombatRooms = BuiltInRooms.CreateCombatRooms(enemies);
             BossRooms = BuiltInRooms.CreateBossRooms(enemies);
             Difficulties = BuiltInDifficulties.All;
+            StageTwists = BuiltInTwists.All;
         }
 
         public IReadOnlyList<GunDefinition> StartingGuns { get; }
@@ -39,5 +40,7 @@ namespace TapedLoaded.Content
         public IReadOnlyList<RoomDefinition> BossRooms { get; }
 
         public IReadOnlyList<DifficultyDefinition> Difficulties { get; }
+
+        public IReadOnlyList<StageTwist> StageTwists { get; }
     }
 }
