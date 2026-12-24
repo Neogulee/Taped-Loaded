@@ -599,6 +599,7 @@ namespace TapedLoaded.Presentation.Rendering
 
         private void Shake(float strength)
         {
+            if (!ViewOptions.ScreenShake) return; // 설정에서 껐다(일시 정지 화면)
             if (_shakeTime > 0f && _shakeStrength > strength) return;
             _shakeStrength = strength;
             _shakeTime = ShakeSeconds;

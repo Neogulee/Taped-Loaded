@@ -11,7 +11,7 @@ namespace TapedLoaded.Presentation.UI
     public sealed class PauseScreen : ImGuiScreen, IPauseView
     {
         private const float Width = 420f;
-        private const float Height = 300f;
+        private const float Height = 340f;
 
         private PauseViewModel _model;
         private IPauseListener _listener;
@@ -64,6 +64,21 @@ namespace TapedLoaded.Presentation.UI
                 if (_armed == 2) Finish(() => listener.OnQuitToTitle());
                 else _armed = 2;
             }
+
+            // 설정: 화면 흔들림과 소리. 누르면 바로 바뀌고 다음 실행에도 남는다.
+            GUILayout.Space(8f);
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("화면 흔들림 " + (ViewOptions.ScreenShake ? "켬" : "끔"), styles.Button, GUILayout.Height(30f)))
+            {
+                ViewOptions.ScreenShake = !ViewOptions.ScreenShake;
+            }
+
+            if (Host.Sound != null && GUILayout.Button("소리 " + (Host.Sound.Muted ? "끔" : "켬") + " [M]", styles.Button, GUILayout.Height(30f)))
+            {
+                Host.Sound.ToggleMute();
+            }
+
+            GUILayout.EndHorizontal();
 
             GUILayout.FlexibleSpace();
             for (int i = 0; i < m.Controls.Length; i++) GUILayout.Label(ImGuiDraw.Colored(m.Controls[i], ImGuiDraw.MutedHex), styles.Small);
