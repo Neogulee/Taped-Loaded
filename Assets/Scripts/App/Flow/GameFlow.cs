@@ -116,8 +116,9 @@ namespace TapedLoaded.App.Flow
         /// <summary>시작 화면으로 간다. 진행 중인 런은 버린다.</summary>
         public void OpenTitle()
         {
-            Run = null;
+            // 떠나는 상태들이 Exit에서 런을 볼 수 있게, 상태를 먼저 바꾸고 런을 놓는다.
             ChangeState(new TitleState(this));
+            Run = null;
         }
 
         private DifficultyDefinition FindDifficulty(string id)
