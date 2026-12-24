@@ -42,6 +42,15 @@ namespace TapedLoaded.Domain.Economy
         /// <summary>상점 부품은 몇 스테이지 뒤의 상태 분포로 뽑을지(R-18).</summary>
         public int ShopRarityStageBonus { get; set; } = 2;
 
+        /// <summary>R-86: 고물상 주문의 첫 값.</summary>
+        public int ShopOrderBaseCost { get; set; } = 4;
+
+        /// <summary>R-86: 같은 스테이지 사이에 주문할 때마다 오르는 값.</summary>
+        public int ShopOrderCostStep { get; set; } = 3;
+
+        /// <summary>R-86: 주문 값 = 첫 값 + 오름 × (이번 스테이지 사이에 주문한 횟수).</summary>
+        public int ShopOrderCost(int ordersSoFar) => ShopOrderBaseCost + ShopOrderCostStep * MathUtil.Max(0, ordersSoFar);
+
         /// <summary>R-12</summary>
         public int RerollCost(int rerollsSoFar) => RerollBaseCost + RerollCostStep * MathUtil.Max(0, rerollsSoFar);
 

@@ -235,6 +235,9 @@ namespace TapedLoaded.App.Views
 
     public interface IShopListener
     {
+        /// <summary>R-86: 주문. 번호는 <see cref="ShopViewModel.Orders"/>의 자리다.</summary>
+        void OnOrder(int orderIndex);
+
         void OnBuyPart(int itemIndex);
 
         void OnLeave();

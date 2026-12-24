@@ -186,6 +186,9 @@ namespace TapedLoaded.Balance
 
         public int ShopBuys { get; set; }
 
+        /// <summary>R-86: 고물상에 주문한 횟수.</summary>
+        public int ShopOrders { get; set; }
+
         public int Reinforces { get; set; }
 
         public int Scrapped { get; set; }

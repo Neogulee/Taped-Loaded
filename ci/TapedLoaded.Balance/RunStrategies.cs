@@ -36,6 +36,7 @@ namespace TapedLoaded.Balance
             new RandomStrategy(),
             new GreedyStrategy("탐욕", "총 셋의 예상 DPS(R-28, 과열로 멈추는 시간을 뺌) 합이 가장 오르는 부품·총을 고른다. 오르는 것이 없으면 건너뛴다", ScoreMode.Dps, GunChoice.Any),
             new GreedyStrategy("탐욕+몸", "탐욕과 같되 몸 능력치(체력·방어력·재생·흡혈·처치 회복)도 어림값으로 쳐 준다", ScoreMode.DpsAndBody, GunChoice.Any),
+            new GreedyStrategy("탐욕+주문", "탐욕+몸과 같되 고물상에서 살 것이 없으면 한 스테이지에 한 번 주문한다(R-86): 내 갈래 가운데 붙였을 때 평균 이득이 가장 큰 것", ScoreMode.DpsAndBody, GunChoice.Any, orders: true),
             new GreedyStrategy("고르게", "부품이 가장 적은 총에 붙인다. 그 총에서 탐욕+몸 점수가 가장 오르는 부품을 고른다", ScoreMode.DpsAndBody, GunChoice.Fewest),
             new GreedyStrategy("몰빵", "모든 부품을 첫 총에 붙인다. 그 총에서 탐욕+몸 점수가 가장 오르는 부품을 고르고, 건너뛰지 않는다", ScoreMode.DpsAndBody, GunChoice.First, alwaysTake: true),
             new GreedyStrategy("한 총에(가려서)", "첫 총에만 붙이되 오르는 것이 없으면 건너뛴다. 탐욕+몸(총을 자유로)·고르게(가장 적은 총)와 점수·건너뛰기 규칙이 같고 총 고르는 법만 다른 대조군", ScoreMode.DpsAndBody, GunChoice.First),
@@ -128,10 +129,13 @@ namespace TapedLoaded.Balance
         private readonly ScoreMode _mode;
         private readonly GunChoice _choice;
         private readonly bool _alwaysTake;
+        private readonly bool _orders;
+        private static readonly bool EagerOrders = Environment.GetEnvironmentVariable("TL_ORDER") == "eager";
 
-        public GreedyStrategy(string name, string description, ScoreMode mode, GunChoice choice, bool alwaysTake = false)
+        public GreedyStrategy(string name, string description, ScoreMode mode, GunChoice choice, bool alwaysTake = false, bool orders = false)
         {
             _alwaysTake = alwaysTake;
+            _orders = orders;
             Name = name;
             Description = description;
             _mode = mode;
@@ -190,6 +194,15 @@ namespace TapedLoaded.Balance
         public void BetweenStages(RunSession run, IRandom random, RunRecord record)
         {
             Shop shop = run.OpenShop();
+            bool ordered = false;
+
+            // 실험(TL_ORDER=eager): 살 것이 있든 없든 스테이지마다 먼저 주문부터 한다. 주문을 마구 써도 판이 쉬워지지 않는지 보는 용도다.
+            if (_orders && EagerOrders && TryOrder(run, shop, Score(run.Loadout, -1, null), reserve: 0))
+            {
+                ordered = true;
+                record.ShopOrders++;
+            }
+
             while (true)
             {
                 float current = Score(run.Loadout, -1, null);
@@ -233,7 +246,19 @@ namespace TapedLoaded.Balance
                     }
                 }
 
-                if (bestGun < 0) return;
+                if (bestGun < 0)
+                {
+                    // R-86: 살 것이 없으면 한 스테이지에 한 번, 내 갈래 가운데 기대 이득이 가장 큰 것을 주문해 본다.
+                    if (_orders && !ordered && TryOrder(run, shop, current))
+                    {
+                        ordered = true;
+                        record.ShopOrders++;
+                        continue;
+                    }
+
+                    return;
+                }
+
                 if (reinforce)
                 {
                     if (run.TryReinforce(bestGun) != RunActionResult.Success) return;
@@ -247,6 +272,46 @@ namespace TapedLoaded.Balance
                 record.ShopBuys++;
                 record.CountTaken(part);
             }
+        }
+
+        /// <summary>
+        /// R-86: 주문할 갈래를 고른다. 갈래마다 그 태그가 붙은 부품을 하나씩 붙여 보고(가장 좋은 총에), 이득의 평균이 가장 큰 갈래를 주문한다.
+        /// 주문 값에 더해 평균 값의 부품 하나를 살 고철(8)은 남아야 한다. 평균 이득이 살 만한 문턱에 못 미치면 주문하지 않는다.
+        /// </summary>
+        private bool TryOrder(RunSession run, Shop shop, float current, int reserve = 8)
+        {
+            if (!run.Wallet.CanAfford(run.ShopOrderCost + reserve)) return false;
+            IReadOnlyList<PartTag> tags = run.ShopOrderTags;
+            float bestAverage = BuyAtLeast;
+            int bestTag = -1;
+            for (int t = 0; t < tags.Count; t++)
+            {
+                float total = 0f;
+                int count = 0;
+                foreach (PartDefinition definition in run.Catalog.Parts)
+                {
+                    if (!definition.HasTag(tags[t])) continue;
+                    var sample = new PartInstance(1000000 + count, definition);
+                    float best = 0f;
+                    foreach (int g in Guns(run.Loadout))
+                    {
+                        best = MathUtil.Max(best, Gain(current, Score(run.Loadout, g, run.Loadout[g].PreviewWith(sample))));
+                    }
+
+                    total += best;
+                    count++;
+                }
+
+                if (count == 0) continue;
+                float average = total / count;
+                if (average > bestAverage)
+                {
+                    bestAverage = average;
+                    bestTag = t;
+                }
+            }
+
+            return bestTag >= 0 && run.TryOrderShop(shop, tags[bestTag]) == RunActionResult.Success;
         }
 
         private static float Gain(float current, float next) => current > 0f ? next / current - 1f : next;

@@ -444,6 +444,81 @@ namespace TapedLoaded.Tests
             Assert.IsTrue(changed, "리롤은 같은 후보를 되풀이하지 않는다");
         }
 
+        [Test]
+        public void ShopOrder_RestocksWithTheTagYouOwn_ForARisingPrice()
+        {
+            // R-86: 내 총에 붙은 갈래 가운데 하나를 주문하면 진열대가 그 갈래 부품으로 바뀐다. 값은 4, 7, 10…이고 다음 스테이지에 처음 값으로 돌아간다.
+            var catalog = new BuiltInContentCatalog();
+            var run = new RunSession(catalog, TestData.RichRules(20), 7);
+            run.EnterNextStage();
+            run.CompleteCurrentStage();
+            Shop shop = run.OpenShop();
+            int scrap = run.Wallet.Scrap;
+            Assert.AreEqual(0, run.ShopOrderTags.Count, "붙인 것이 없으면 주문할 갈래가 없다");
+            Assert.AreEqual(RunActionResult.InvalidSelection, run.TryOrderShop(shop, PartTag.Electric));
+
+            PartDefinition battery = catalog.Parts.First(p => p.Id == "battery");
+            PartDefinition glue = catalog.Parts.First(p => p.Id == "glue");
+            run.Loadout[0].Attach(TestData.Instance(battery, 9001));
+            run.Loadout[1].Attach(TestData.Instance(battery, 9002));
+            run.Loadout[2].Attach(TestData.Instance(glue, 9003));
+            Assert.AreEqual(PartTag.Electric, run.ShopOrderTags[0], "많이 붙은 갈래부터");
+            CollectionAssert.Contains(run.ShopOrderTags, PartTag.Sticky);
+            CollectionAssert.DoesNotContain(run.ShopOrderTags, PartTag.Fire);
+            Assert.AreEqual(RunActionResult.InvalidSelection, run.TryOrderShop(shop, PartTag.Fire), "안 붙인 갈래는 주문할 수 없다");
+            Assert.AreEqual(scrap, run.Wallet.Scrap);
+
+            Assert.AreEqual(4, run.ShopOrderCost);
+            Assert.AreEqual(RunActionResult.Success, run.TryOrderShop(shop, PartTag.Electric));
+            Assert.AreEqual(scrap - 4, run.Wallet.Scrap);
+            Assert.AreSame(shop, run.OpenShop(), "같은 진열대의 물건만 바뀐다");
+            Assert.AreEqual(3, shop.Items.Count);
+            Assert.IsTrue(shop.Items.All(item => item.Part.Definition.HasTag(PartTag.Electric)));
+            Assert.AreEqual(3, shop.Items.Select(item => item.Part.Definition.Id).Distinct().Count());
+            Assert.IsFalse(shop.Items.Any(item => item.IsSold));
+            Assert.AreEqual(1, run.Statistics.ShopOrders);
+
+            Assert.AreEqual(7, run.ShopOrderCost);
+            Assert.AreEqual(RunActionResult.Success, run.TryOrderShop(shop, PartTag.Sticky));
+            Assert.IsTrue(shop.Items.All(item => item.Part.Definition.HasTag(PartTag.Sticky)));
+            Assert.AreEqual(scrap - 11, run.Wallet.Scrap);
+
+            // 고철이 모자라면 아무것도 바뀌지 않는다.
+            Assert.AreEqual(10, run.ShopOrderCost);
+            run.Wallet.TrySpend(run.Wallet.Scrap - 9);
+            string before = string.Join(",", shop.Items.Select(item => item.Part.Definition.Id));
+            Assert.AreEqual(RunActionResult.NotEnoughScrap, run.TryOrderShop(shop, PartTag.Electric));
+            Assert.AreEqual(before, string.Join(",", shop.Items.Select(item => item.Part.Definition.Id)));
+            Assert.AreEqual(9, run.Wallet.Scrap);
+
+            run.EnterNextStage();
+            Assert.AreEqual(RunActionResult.InvalidSelection, run.TryOrderShop(shop, PartTag.Electric), "지난 진열대에는 주문할 수 없다");
+            run.CompleteCurrentStage();
+            Assert.AreEqual(4, run.ShopOrderCost, "다음 스테이지에는 처음 값");
+        }
+
+        [Test]
+        public void ShopOrder_IsDeterministic_AndSmallTagsGiveWhatExists()
+        {
+            // 같은 씨앗·같은 스테이지·같은 번째 주문이면 같은 물건이 온다(NFR-02). 부품이 둘뿐인 갈래(유도)는 둘만 온다.
+            var catalog = new BuiltInContentCatalog();
+            string Order(PartTag tag, string partId)
+            {
+                var run = new RunSession(catalog, TestData.RichRules(50), 11);
+                run.EnterNextStage();
+                run.CompleteCurrentStage();
+                run.Loadout[0].Attach(TestData.Instance(catalog.Parts.First(p => p.Id == partId), 9001));
+                Shop shop = run.OpenShop();
+                Assert.AreEqual(RunActionResult.Success, run.TryOrderShop(shop, tag));
+                return string.Join(",", shop.Items.Select(item => item.Part.Definition.Id));
+            }
+
+            Assert.AreEqual(Order(PartTag.Electric, "battery"), Order(PartTag.Electric, "battery"));
+            int homing = catalog.Parts.Count(p => p.HasTag(PartTag.Homing));
+            Assert.Less(homing, 3, "유도 부품이 셋 이상이 되면 이 시험의 갈래를 바꾼다");
+            Assert.AreEqual(homing, Order(PartTag.Homing, "fridge_magnet").Split(',').Length);
+        }
+
         private RunSession NewRun(int startingScrap = 100) => new RunSession(_catalog, TestData.RichRules(startingScrap), 7);
     }
 }

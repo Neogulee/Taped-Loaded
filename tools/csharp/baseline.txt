@@ -33,6 +33,8 @@
 [member?] Scripts/Domain/Inventory/Bag.cs: .NotNull
 [member?] Scripts/Domain/Parts/PartAwareEffects.cs: .Expect
 [member?] Scripts/Domain/Rewards/RewardOffer.cs: .NotNull
+[member?] Scripts/Domain/Runs/RunSession.cs: .CompareTo
+[member?] Scripts/Domain/Runs/RunSession.cs: .Sort
 [member?] Scripts/Editor/PrototypeSceneMenu.cs: .EmptyScene
 [member?] Scripts/Editor/PrototypeSceneMenu.cs: .Single
 [member?] Scripts/Editor/PrototypeSceneMenu.cs: .SolidColor
@@ -287,6 +289,7 @@
 [member?] Tests/EditMode/GunBuildTests.cs: .IsPositiveInfinity
 [member?] Tests/EditMode/GunLookTests.cs: .Enum
 [member?] Tests/EditMode/GunNamingTests.cs: .Enum
+[member?] Tests/EditMode/RunSessionTests.cs: .DoesNotContain
 [member?] Tests/EditMode/ScreenModelFactoryTests.cs: .Fail
 [member?] Tests/EditMode/TestData.cs: .Inventory
 [using] Scripts/Domain/Combat/CombatEvent.cs uses 'Type' without using System

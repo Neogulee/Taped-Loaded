@@ -26,6 +26,7 @@ namespace TapedLoaded.Domain.Runs
         private const ulong RouteStream = 1UL;
         private const ulong OfferStream = 2UL;
         private const ulong ShopStream = 3UL;
+        private const ulong ShopOrderStream = 5UL;
         private const ulong CombatStream = 4UL;
 
         private readonly IRandom _routeRandom;
@@ -36,6 +37,7 @@ namespace TapedLoaded.Domain.Runs
         private readonly RouteGenerator _routes;
         private StageNode _nextNode;
         private Shop _shop;
+        private int _shopOrders;
 
         public RunSession(IContentCatalog catalog, GameRules rules, ulong seed, DifficultyDefinition difficulty = null)
         {
@@ -109,6 +111,7 @@ namespace TapedLoaded.Domain.Runs
             CurrentNode = _nextNode;
             _nextNode = null;
             _shop = null;
+            _shopOrders = 0;
             return RunActionResult.Success;
         }
 
@@ -357,6 +360,80 @@ namespace TapedLoaded.Domain.Runs
 
             item.MarkSold();
             Bag.Add(item.Part);
+            return RunActionResult.Success;
+        }
+
+        /// <summary>
+        /// R-86: 고물상에 주문할 수 있는 갈래(태그). 지금 총 세 자루에 붙은 부품의 태그들이다. 많이 붙은 것부터, 같으면 태그 순서대로.
+        /// 붙인 것이 없으면 비어 있다(주문할 것이 없다).
+        /// </summary>
+        public IReadOnlyList<PartTag> ShopOrderTags
+        {
+            get
+            {
+                var counts = new Dictionary<PartTag, int>();
+                for (int g = 0; g < Loadout.GunCount; g++)
+                {
+                    IReadOnlyList<PartInstance> parts = Loadout[g].Parts;
+                    for (int i = 0; i < parts.Count; i++)
+                    {
+                        IReadOnlyList<PartTag> tags = parts[i].Definition.Tags;
+                        for (int t = 0; t < tags.Count; t++)
+                        {
+                            counts.TryGetValue(tags[t], out int count);
+                            counts[tags[t]] = count + 1;
+                        }
+                    }
+                }
+
+                var result = new List<PartTag>(counts.Keys);
+                result.Sort((a, b) => counts[a] != counts[b] ? counts[b].CompareTo(counts[a]) : ((int)a).CompareTo((int)b));
+                return result;
+            }
+        }
+
+        /// <summary>R-86: 지금 주문하면 드는 고철. 같은 스테이지 사이에 주문할수록 오른다.</summary>
+        public int ShopOrderCost => Rules.Economy.ShopOrderCost(_shopOrders);
+
+        /// <summary>
+        /// R-86: 고물상에 "이 갈래로 구해 달라"고 주문한다. 고철을 내면 진열대가 통째로 그 태그가 붙은 부품들로 바뀐다
+        /// (희귀도 가중치는 상점과 같다, R-18. 그 태그의 부품이 진열 칸보다 적으면 있는 만큼만).
+        /// 내 총에 붙은 부품의 태그만 주문할 수 있다. 보상 후보는 여전히 무작위다(R-11).
+        /// </summary>
+        public RunActionResult TryOrderShop(Shop shop, PartTag tag)
+        {
+            if (shop == null || shop != _shop) return RunActionResult.InvalidSelection;
+            bool owned = false;
+            IReadOnlyList<PartTag> tags = ShopOrderTags;
+            for (int i = 0; i < tags.Count; i++) owned |= tags[i] == tag;
+            if (!owned) return RunActionResult.InvalidSelection;
+
+            var pool = new List<PartDefinition>();
+            var weights = new List<float>();
+            int rarityStage = StageIndex + Rules.Economy.ShopRarityStageBonus;
+            for (int i = 0; i < Catalog.Parts.Count; i++)
+            {
+                PartDefinition part = Catalog.Parts[i];
+                if (!part.HasTag(tag)) continue;
+                pool.Add(part);
+                weights.Add(_offers.WeightOf(part, rarityStage));
+            }
+
+            if (pool.Count == 0) return RunActionResult.InvalidSelection;
+            if (!Wallet.TrySpend(ShopOrderCost)) return RunActionResult.NotEnoughScrap;
+
+            IRandom random = SplitMix64Random.Keyed(Seed, ShopOrderStream, ((ulong)StageIndex << 8) | (ulong)_shopOrders);
+            List<PartDefinition> picks = PartSampler.DrawDistinct(pool, weights, Rules.Economy.ShopPartCount, random);
+            var items = new List<ShopItem>(picks.Count);
+            for (int i = 0; i < picks.Count; i++)
+            {
+                PartInstance part = _minter.Mint(picks[i], random);
+                items.Add(new ShopItem(part, Rules.Economy.PriceOf(part)));
+            }
+
+            shop.Restock(items);
+            _shopOrders++;
+            Statistics.ShopOrders++;
             return RunActionResult.Success;
         }
 

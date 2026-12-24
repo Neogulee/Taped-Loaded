@@ -1349,7 +1349,10 @@ namespace TapedLoaded.Presentation.UI
                 y += (guns > 0 ? TileHeight : 0f) + Gap;
             }
 
-            // 4) 나가기
+            // 4) 주문(R-86): 내 총에 붙은 갈래 가운데 하나로 진열대를 새로 채운다.
+            y = DrawOrders(left, width, y, m, listener, styles);
+
+            // 5) 나가기
             const float buttonWidth = 300f;
             if (GUI.Button(new Rect(left, y, buttonWidth, ActionHeight), "나가기 (작업대로) [Enter]", styles.BigButton))
             {
@@ -1361,6 +1364,41 @@ namespace TapedLoaded.Presentation.UI
         }
 
         /// <summary>←/→ 고르기, 1·2·3 그 부품 사기, Enter/Space 나가기.</summary>
+        /// <summary>
+        /// R-86: 주문 줄. 갈래마다 버튼 하나("전기 ×2")이고, 누르면 고철을 내고 그 갈래 부품으로 진열대가 바뀐다.
+        /// 버튼이 한 줄에 안 들어가면 둘째 줄로 넘긴다(두 줄까지). 붙인 부품이 없으면 줄을 그리지 않는다. 다음 y를 돌려준다.
+        /// </summary>
+        private float DrawOrders(float left, float width, float y, ShopViewModel m, IShopListener listener, ImGuiStyles styles)
+        {
+            int count = m.Orders.Length;
+            if (count == 0) return y;
+
+            string costHex = m.CanAffordOrder ? ImGuiDraw.HintHex : ImGuiDraw.DrawbackHex;
+            GUI.Label(new Rect(left, y, width, 22f),
+                "주문 " + ImGuiDraw.Colored($"(고철 {m.OrderCost})", costHex)
+                + ImGuiDraw.Colored("  내 총에 붙은 갈래를 고르면 진열대를 그 갈래 부품으로 새로 채워 준다", ImGuiDraw.MutedHex), styles.Small);
+            y += 24f;
+
+            const float chipWidth = 124f;
+            const float chipHeight = 30f;
+            const float chipGap = 8f;
+            int perRow = Mathf.Max(1, Mathf.FloorToInt((width + chipGap) / (chipWidth + chipGap)));
+            int shown = Mathf.Min(count, perRow * 2);
+            for (int i = 0; i < shown; i++)
+            {
+                int orderIndex = i;
+                ShopOrderViewModel order = m.Orders[i];
+                var rect = new Rect(left + (i % perRow) * (chipWidth + chipGap), y + (i / perRow) * (chipHeight + 6f), chipWidth, chipHeight);
+                if (Button(rect, $"{order.Name} ×{order.Owned}", styles.Button, m.CanAffordOrder))
+                {
+                    Defer(() => listener.OnOrder(orderIndex));
+                }
+            }
+
+            int rows = (shown + perRow - 1) / perRow;
+            return y + rows * (chipHeight + 6f) + 8f;
+        }
+
         private void HandleKeys(ShopViewModel m, IShopListener listener)
         {
             int count = m.Items.Length;

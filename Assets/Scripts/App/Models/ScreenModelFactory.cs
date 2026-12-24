@@ -336,12 +336,53 @@ namespace TapedLoaded.App.Models
                 };
             }
 
+            IReadOnlyList<PartTag> tags = run.ShopOrderTags;
+            var orders = new ShopOrderViewModel[tags.Count];
+            for (int i = 0; i < orders.Length; i++)
+            {
+                orders[i] = new ShopOrderViewModel
+                {
+                    Name = UiText.TagName(tags[i]),
+                    Owned = CountOwned(run, tags[i]),
+                    Available = CountInCatalog(run, tags[i]),
+                };
+            }
+
             return new ShopViewModel
             {
                 Items = items,
                 Scrap = run.Wallet.Scrap,
                 Message = message,
+                Orders = orders,
+                OrderCost = run.ShopOrderCost,
+                CanAffordOrder = run.Wallet.CanAfford(run.ShopOrderCost),
             };
+        }
+
+        private static int CountOwned(RunSession run, PartTag tag)
+        {
+            int count = 0;
+            for (int g = 0; g < Loadout.GunCount; g++)
+            {
+                IReadOnlyList<PartInstance> parts = run.Loadout[g].Parts;
+                for (int i = 0; i < parts.Count; i++)
+                {
+                    if (parts[i].Definition.HasTag(tag)) count++;
+                }
+            }
+
+            return count;
+        }
+
+        private static int CountInCatalog(RunSession run, PartTag tag)
+        {
+            int count = 0;
+            for (int i = 0; i < run.Catalog.Parts.Count; i++)
+            {
+                if (run.Catalog.Parts[i].HasTag(tag)) count++;
+            }
+
+            return count;
         }
 
         /// <param name="liveWorld">총 정보를 연 아래에 진행 중인 전투. 없으면 null.</param>

@@ -335,11 +335,32 @@ namespace TapedLoaded.App.Models
         public GunPreviewViewModel[] Previews { get; set; } = Array.Empty<GunPreviewViewModel>();
     }
 
+    /// <summary>R-86: 고물상에 주문할 수 있는 갈래 하나.</summary>
+    public sealed class ShopOrderViewModel
+    {
+        /// <summary>태그 이름. 예) "전기".</summary>
+        public string Name { get; set; } = string.Empty;
+
+        /// <summary>내 총에 이 태그가 붙은 부품 수.</summary>
+        public int Owned { get; set; }
+
+        /// <summary>이 태그가 붙은 부품이 모두 몇 종인지(고물상이 구해 올 수 있는 가짓수).</summary>
+        public int Available { get; set; }
+    }
+
     public sealed class ShopViewModel
     {
         public ShopItemViewModel[] Items { get; set; } = Array.Empty<ShopItemViewModel>();
 
         public int Scrap { get; set; }
+
+        /// <summary>R-86: 주문할 수 있는 갈래(내 총에 붙은 부품의 태그). 붙인 것이 없으면 비어 있다.</summary>
+        public ShopOrderViewModel[] Orders { get; set; } = Array.Empty<ShopOrderViewModel>();
+
+        /// <summary>R-86: 지금 주문하면 드는 고철.</summary>
+        public int OrderCost { get; set; }
+
+        public bool CanAffordOrder { get; set; }
 
         public string Message { get; set; }
     }

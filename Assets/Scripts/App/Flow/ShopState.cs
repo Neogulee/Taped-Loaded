@@ -1,5 +1,7 @@
+using System.Collections.Generic;
 using TapedLoaded.App.Models;
 using TapedLoaded.App.Views;
+using TapedLoaded.Domain.Parts;
 using TapedLoaded.Domain.Runs;
 using TapedLoaded.Domain.Shops;
 
@@ -29,6 +31,24 @@ namespace TapedLoaded.App.Flow
         {
             if (!IsCurrent) return;
             Handle(Run.TryBuyPart(_shop, itemIndex));
+        }
+
+        public void OnOrder(int orderIndex)
+        {
+            if (!IsCurrent) return;
+            IReadOnlyList<PartTag> tags = Run.ShopOrderTags;
+            if (orderIndex < 0 || orderIndex >= tags.Count)
+            {
+                Handle(RunActionResult.InvalidSelection);
+                return;
+            }
+
+            RunActionResult result = Run.TryOrderShop(_shop, tags[orderIndex]);
+            PlayResult(result, SoundCue.Rerolled);
+            _message = result == RunActionResult.Success
+                ? UiText.TagName(tags[orderIndex]) + " 갈래로 새로 들여왔어요."
+                : UiText.For(result);
+            Refresh();
         }
 
         public void OnLeave()

@@ -61,6 +61,13 @@ namespace TapedLoaded.Balance
             return sb.ToString();
         }
 
+        /// <summary>R-86: 주문을 쓴 전략만 고물상 칸 뒤에 "(주문 1.2)"를 붙인다.</summary>
+        private static string OrdersText(RunRecord[] rs)
+        {
+            double orders = rs.Average(r => r.ShopOrders);
+            return orders > 0.0 ? $" (주문 {orders:0.0})" : string.Empty;
+        }
+
         private static ulong SeedOf(int run) => 0xC0FFEEUL + (ulong)run * 7919UL;
 
         private static void AppendStrategyTable(StringBuilder sb, IRunStrategy[] strategies, RunRecord[][] records)
@@ -74,7 +81,7 @@ namespace TapedLoaded.Balance
                 float winError = (float)Math.Sqrt(win * (1f - win) / rs.Length);
                 Stat progress = Stat.Of(rs.Select(r => r.Progress));
                 sb.Append($"| {strategies[s].Name} | {win:P0} ±{winError * 100f:0} | {progress.Mean:0.00} ±{progress.Error:0.00} | {rs.Average(r => r.Rewards):0.0} | ");
-                sb.Append($"{rs.Average(r => r.AllParts.Count()):0.0} | {rs.Average(r => r.Skips):0.0} | {rs.Average(r => r.Rerolls):0.0} | {rs.Average(r => r.ShopBuys):0.0} | ");
+                sb.Append($"{rs.Average(r => r.AllParts.Count()):0.0} | {rs.Average(r => r.Skips):0.0} | {rs.Average(r => r.Rerolls):0.0} | {rs.Average(r => r.ShopBuys):0.0}{OrdersText(rs)} | ");
                 sb.Append($"{rs.Average(r => r.Reinforces):0.0} | {rs.Average(r => r.ScrapLeft):0} | {rs.Average(r => r.DamageTaken):0} | {rs.Average(r => r.Kills):0} |\n");
             }
         }

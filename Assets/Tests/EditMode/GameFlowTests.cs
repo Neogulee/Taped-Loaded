@@ -354,6 +354,12 @@ namespace TapedLoaded.Tests
             Assert.AreEqual(1, flow.Run.Bag.Count, "산 부품은 가방으로 간다");
             Assert.AreEqual(SoundCue.Bought, _views.Sounds.Last);
 
+            // R-86: 붙인 부품이 없으면 주문할 갈래가 없다. 없는 번호는 거절한다.
+            Assert.AreEqual(0, _views.Shop.Model.Orders.Length);
+            Assert.AreEqual(4, _views.Shop.Model.OrderCost);
+            _views.Shop.Listener.OnOrder(0);
+            Assert.AreEqual(SoundCue.Denied, _views.Sounds.Last);
+
             _views.Shop.Listener.OnLeave();
             Assert.IsInstanceOf<WorkbenchState>(flow.CurrentState);
             Assert.IsFalse(_views.Shop.Visible);

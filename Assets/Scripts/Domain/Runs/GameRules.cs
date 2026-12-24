@@ -72,5 +72,8 @@ namespace TapedLoaded.Domain.Runs
         public int PartsScrapped { get; internal set; }
 
         public int RerollsUsed { get; internal set; }
+
+        /// <summary>R-86: 고물상에 주문한 횟수.</summary>
+        public int ShopOrders { get; internal set; }
     }
 }

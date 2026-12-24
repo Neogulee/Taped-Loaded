@@ -40,5 +40,12 @@ namespace TapedLoaded.Domain.Shops
         public IReadOnlyList<ShopItem> Items => _items;
 
         public bool IsValidIndex(int index) => index >= 0 && index < _items.Count;
+
+        /// <summary>R-86: 진열대를 통째로 새 물건으로 바꾼다(주문). 팔린 칸도 없어진다.</summary>
+        internal void Restock(IReadOnlyList<ShopItem> items)
+        {
+            _items.Clear();
+            _items.AddRange(items);
+        }
     }
 }
