@@ -1,0 +1,7 @@
+<Project>
+  <!-- 만든 파일은 모두 ci/out(.gitignore) 아래로 보낸다. -->
+  <PropertyGroup>
+    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)../../ci/out/obj/UnityStub/</BaseIntermediateOutputPath>
+    <BaseOutputPath>$(MSBuildThisFileDirectory)../../ci/out/bin/UnityStub/</BaseOutputPath>
+  </PropertyGroup>
+</Project>

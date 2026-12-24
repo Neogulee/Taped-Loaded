@@ -66,4 +66,5 @@ __pycache__/
 # CI용 .NET 프로젝트(ci/)는 올린다. Unity가 만드는 *.csproj·*.sln만 무시한다.
 !/ci/**/*.csproj
 !/tools/localtest/*.csproj
+!/tools/unitystub/*.csproj
 /ci/out/

@@ -31,7 +31,20 @@ python3 tools/check_csharp.py --update   # 지금 지적을 모두 오탐으로 
 이 환경에는 C# 컴파일러가 없어서 만든 어림 점검이다. 괄호 짝, Unity가 못 쓰는 문법(record·init·파일 범위 네임스페이스),
 우리 타입을 쓰는데 using이 없는 곳, 인터페이스 멤버 누락, MonoBehaviour 이름과 파일 이름, asmdef JSON, 인자 개수 등을 본다.
 통과해도 컴파일된다는 보장은 없다. 순수 C# 계층(Domain·Content·App)의 실제 컴파일과 테스트는 CI와 `localtest/run.sh`가 하고,
-Presentation·Editor는 Unity에서 본다.
+Presentation은 아래 `unitystub/`이 대역으로 컴파일해 본다. Editor와 실행 중 동작은 Unity에서 본다.
+
+## Presentation 대역 컴파일(`unitystub/`)
+
+```bash
+tools/unitystub/check.sh    # 오류가 없으면 "Build succeeded" 한 줄
+```
+
+Presentation(UnityEngine을 쓰는 코드 23개 파일)을 진짜 C# 컴파일러로 컴파일한다. UnityEngine 자리에는 `UnityStub/UnityEngine.cs`를 넣는다:
+이 코드가 쓰는 Unity 멤버만 손으로 적은 빈 껍데기다(본문은 형식만 맞추고 실행하지 않는다). CI의 "컴파일과 EditMode 테스트" 작업도 이것을 돌린다.
+
+- 잡는 것: 없는 이름, 인자 개수·형식, 빠진 using, `static` 메서드에서 인스턴스 멤버 부르기(CS0120), 우리 코드끼리의 형식 어긋남. 정적 점검기가 못 잡던 것들이다.
+- 못 잡는 것: 대역에 잘못 적은 Unity API(진짜에는 없는 멤버를 적으면 거짓 통과), 실행 중 동작(그림·소리·입력), Editor 폴더(UnityEditor 대역은 없다), 새 입력 시스템 쪽 `#if`(옛 입력 쪽만 컴파일한다).
+- 대역에 없는 Unity 멤버를 새로 쓰면 CS0117·CS1061이 난다. **진짜 Unity API에 그 이름과 인자로 있는지 확인한 뒤** 대역에 더한다. 확인 없이 더하면 이 점검의 뜻이 없어진다.
 
 ## 로컬 테스트(`localtest/`)
 

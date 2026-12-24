@@ -36,6 +36,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: python3 tools/ci/trx_annotations.py ci/out/test/results.trx
 
+      - name: Presentation 컴파일(UnityEngine 대역)
+        if: ${{ !cancelled() }}
+        run: dotnet build tools/unitystub/TapedLoaded.Presentation.csproj -c Release -nologo -clp:NoSummary
+
       - name: C# 정적 점검(Presentation 포함, 어림)
         if: ${{ !cancelled() }}
         shell: bash

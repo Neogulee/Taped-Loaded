@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Presentation(UnityEngine을 쓰는 코드)을 Unity 없이 컴파일해 보는 프로젝트(tools/unitystub/check.sh).
+    UnityEngine 대신 UnityStub/*.cs(이 코드가 쓰는 멤버만 손으로 적은 빈 껍데기)를 참조한다.
+    잡는 것: 없는 이름, 인자 개수·형식, static에서 인스턴스 멤버 부르기(CS0120), 빠진 using. 못 잡는 것: 대역에 잘못 적은 Unity API, 실행 중 동작.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <AssemblyName>TapedLoaded.Presentation</AssemblyName>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <DefineConstants>$(DefineConstants);TL_INPUT_SYSTEM;ENABLE_LEGACY_INPUT_MANAGER;UNITY_STUB</DefineConstants>
+    <NoWarn>$(NoWarn);CS0649;CS0169;CS0414;CS0067</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="UnityStub/**/*.cs" />
+    <Compile Include="../../Assets/Scripts/Presentation/**/*.cs" />
+    <ProjectReference Include="../../ci/TapedLoaded.Domain/TapedLoaded.Domain.csproj" />
+    <ProjectReference Include="../../ci/TapedLoaded.Content/TapedLoaded.Content.csproj" />
+    <ProjectReference Include="../../ci/TapedLoaded.App/TapedLoaded.App.csproj" />
+  </ItemGroup>
+</Project>
