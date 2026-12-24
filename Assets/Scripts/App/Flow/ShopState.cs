@@ -25,10 +25,15 @@ namespace TapedLoaded.App.Flow
 
         public override void Exit() => Views.Shop.Hide();
 
-        public void OnBuyPart(int itemIndex) => Handle(Run.TryBuyPart(_shop, itemIndex));
+        public void OnBuyPart(int itemIndex)
+        {
+            if (!IsCurrent) return;
+            Handle(Run.TryBuyPart(_shop, itemIndex));
+        }
 
         public void OnLeave()
         {
+            if (!IsCurrent) return;
             Sounds.Play(SoundCue.Confirm);
             Flow.ChangeState(new WorkbenchState(Flow, "고물상에서 나왔어요."));
         }

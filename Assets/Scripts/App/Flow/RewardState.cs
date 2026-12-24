@@ -26,15 +26,27 @@ namespace TapedLoaded.App.Flow
 
         public override void Exit() => Views.Reward.Hide();
 
-        public void OnTakeToGun(int optionIndex, int gunIndex) =>
+        public void OnTakeToGun(int optionIndex, int gunIndex)
+        {
+            if (!IsCurrent) return;
             Resolve(Run.TakeRewardToGun(_offer, optionIndex, gunIndex), SoundCue.PartAttached);
+        }
 
-        public void OnTakeToBag(int optionIndex) => Resolve(Run.TakeRewardToBag(_offer, optionIndex), SoundCue.PartBagged);
+        public void OnTakeToBag(int optionIndex)
+        {
+            if (!IsCurrent) return;
+            Resolve(Run.TakeRewardToBag(_offer, optionIndex), SoundCue.PartBagged);
+        }
 
-        public void OnSkip() => Resolve(Run.SkipReward(_offer), SoundCue.ScrapGained);
+        public void OnSkip()
+        {
+            if (!IsCurrent) return;
+            Resolve(Run.SkipReward(_offer), SoundCue.ScrapGained);
+        }
 
         public void OnReroll()
         {
+            if (!IsCurrent) return;
             RunActionResult result = Run.TryReroll(_offer);
             PlayResult(result, SoundCue.Rerolled);
             _message = result == RunActionResult.Success ? null : UiText.For(result);

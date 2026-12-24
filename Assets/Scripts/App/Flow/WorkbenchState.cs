@@ -23,15 +23,27 @@ namespace TapedLoaded.App.Flow
 
         public override void Exit() => Views.Workbench.Hide();
 
-        public void OnAttachFromBag(int bagIndex, int gunIndex) =>
+        public void OnAttachFromBag(int bagIndex, int gunIndex)
+        {
+            if (!IsCurrent) return;
             Handle(Run.TryAttachFromBag(bagIndex, gunIndex), SoundCue.PartAttached);
+        }
 
-        public void OnScrap(int bagIndex) => Handle(Run.TryScrapFromBag(bagIndex), SoundCue.ScrapGained);
+        public void OnScrap(int bagIndex)
+        {
+            if (!IsCurrent) return;
+            Handle(Run.TryScrapFromBag(bagIndex), SoundCue.ScrapGained);
+        }
 
-        public void OnReinforce(int gunIndex) => Handle(Run.TryReinforce(gunIndex), SoundCue.Reinforced);
+        public void OnReinforce(int gunIndex)
+        {
+            if (!IsCurrent) return;
+            Handle(Run.TryReinforce(gunIndex), SoundCue.Reinforced);
+        }
 
         public void OnVisitShop()
         {
+            if (!IsCurrent) return;
             if (!Run.CanVisitShop)
             {
                 Sounds.Play(SoundCue.Denied);
@@ -44,6 +56,7 @@ namespace TapedLoaded.App.Flow
 
         public void OnContinue()
         {
+            if (!IsCurrent) return;
             Sounds.Play(SoundCue.Confirm);
             Flow.ChangeState(new StagePreviewState(Flow));
         }

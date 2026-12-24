@@ -382,6 +382,68 @@ namespace TapedLoaded.Tests
                 b.CreateRewardOffer().Options.Select(p => p.Definition.Id).ToArray());
         }
 
+        [Test]
+        public void SameSeed_KeepsRoomsOffersAndShop_WhateverThePlayerDoes()
+        {
+            // NFR-02: 방·보상·고물상·전투 난수는 따로 논다. 한쪽이 리롤하고 고물상에서 사고 다른 것을 골라도,
+            // 같은 씨앗이면 방 순서, n번째 보상의 첫 후보, 그 스테이지의 고물상 진열대가 같다(런 시뮬레이션의 "같은 씨앗" 비교가 기대는 성질).
+            RunSession busy = new RunSession(_catalog, TestData.RichRules(500), 42);
+            RunSession quiet = new RunSession(_catalog, TestData.RichRules(500), 42);
+
+            for (int stage = 0; stage < 3; stage++)
+            {
+                Assert.AreEqual(busy.NextNode.Room.Id, quiet.NextNode.Room.Id, "방 " + stage);
+                busy.EnterNextStage();
+                quiet.EnterNextStage();
+
+                for (int reward = 0; reward < 2; reward++)
+                {
+                    busy.AddJunk(1000);
+                    quiet.AddJunk(1000);
+                    RewardOffer busyOffer = busy.CreateRewardOffer();
+                    RewardOffer quietOffer = quiet.CreateRewardOffer();
+                    CollectionAssert.AreEqual(
+                        busyOffer.Options.Select(p => p.Definition.Id).ToArray(),
+                        quietOffer.Options.Select(p => p.Definition.Id).ToArray(),
+                        "스테이지 " + stage + " 보상 " + reward);
+
+                    Assert.AreEqual(RunActionResult.Success, busy.TryReroll(busyOffer));
+                    Assert.AreEqual(RunActionResult.Success, busy.TakeRewardToGun(busyOffer, 0, stage % 3));
+                    Assert.AreEqual(RunActionResult.Success, quiet.SkipReward(quietOffer));
+                }
+
+                Assert.AreEqual(busy.CreateCombatRandom().NextInt(0, 1000000), quiet.CreateCombatRandom().NextInt(0, 1000000), "전투 난수 " + stage);
+                busy.CompleteCurrentStage();
+                quiet.CompleteCurrentStage();
+
+                Shop busyShop = busy.OpenShop();
+                CollectionAssert.AreEqual(
+                    busyShop.Items.Select(i => i.Part.Definition.Id).ToArray(),
+                    quiet.OpenShop().Items.Select(i => i.Part.Definition.Id).ToArray(),
+                    "고물상 " + stage);
+                busy.TryBuyPart(busyShop, 0);
+            }
+        }
+
+        [Test]
+        public void Reroll_ShowsDifferentOffersFromTheSameRewardStream()
+        {
+            RunSession run = NewRun(100);
+            run.EnterNextStage();
+            run.AddJunk(8);
+            RewardOffer offer = run.CreateRewardOffer();
+            string first = string.Join(",", offer.Options.Select(p => p.Definition.Id));
+
+            bool changed = false;
+            for (int i = 0; i < 5 && !changed; i++)
+            {
+                run.TryReroll(offer);
+                changed = string.Join(",", offer.Options.Select(p => p.Definition.Id)) != first;
+            }
+
+            Assert.IsTrue(changed, "리롤은 같은 후보를 되풀이하지 않는다");
+        }
+
         private RunSession NewRun(int startingScrap = 100) => new RunSession(_catalog, TestData.RichRules(startingScrap), 7);
     }
 }

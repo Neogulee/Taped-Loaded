@@ -30,7 +30,25 @@ python3 tools/check_csharp.py --update   # 지금 지적을 모두 오탐으로 
 
 이 환경에는 C# 컴파일러가 없어서 만든 어림 점검이다. 괄호 짝, Unity가 못 쓰는 문법(record·init·파일 범위 네임스페이스),
 우리 타입을 쓰는데 using이 없는 곳, 인터페이스 멤버 누락, MonoBehaviour 이름과 파일 이름, asmdef JSON, 인자 개수 등을 본다.
-통과해도 컴파일된다는 보장은 없다. 실제 컴파일과 테스트는 Unity에서 한다.
+통과해도 컴파일된다는 보장은 없다. 순수 C# 계층(Domain·Content·App)의 실제 컴파일과 테스트는 CI와 `localtest/run.sh`가 하고,
+Presentation·Editor는 Unity에서 본다.
+
+## 로컬 테스트(`localtest/`)
+
+작업 환경에 .NET SDK를 깔 수 있으면 푸시하지 않고 컴파일과 테스트를 돌린다.
+
+```
+apt-get update && apt-get install -y --no-install-recommends dotnet-sdk-8.0   # 한 번
+tools/localtest/run.sh              # 순수 C# 계층 컴파일 + EditMode 테스트 전부(ArtAssetTests 빼고)
+tools/localtest/run.sh GameFlow     # 이름에 GameFlow가 든 테스트만
+tools/localtest/run.sh --sim 30     # 런 시뮬레이션, 전략마다 30판(10판에 30초쯤). 결과는 ci/out/sim.md
+```
+
+- nuget.org에 못 닿는 곳에서 돌리려고 패키지 원본을 빈 폴더로 준다. `.NET Standard 2.1` 참조는 Ubuntu의 SDK 패키지에 딸려 온다.
+- NUnit을 못 받으므로 `NUnitShim.cs`가 테스트에서 쓰는 것만 흉내 낸다(`Assert`·`CollectionAssert`·`StringAssert`·`Is.InRange`, `[Test]`·`[TestCase]`·`[SetUp]`).
+  새 테스트가 다른 NUnit 기능을 쓰면 여기서 컴파일 오류가 난다. 대역에 더하거나 CI에 맡긴다.
+- 대역의 비교 규칙이 진짜 NUnit과 다를 수 있다. 여기서 통과해도 마지막 확인은 CI다.
+- 만든 파일은 모두 `ci/out/` 아래에 생긴다(.gitignore).
 
 새 지적은 하나씩 보고, 진짜 문제면 고치고, 오탐이 확실할 때만 `--update`한다. 지금까지 나온 오탐 유형:
 

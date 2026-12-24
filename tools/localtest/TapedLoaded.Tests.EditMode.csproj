@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    로컬 전용 테스트 실행기(tools/localtest/run.sh). CI의 테스트 프로젝트(ci/TapedLoaded.Tests.EditMode)와 같은 소스를 같은 참조로 컴파일하되,
+    NuGet 패키지(NUnit·Test SDK) 대신 NUnitShim.cs를 쓴다. 어셈블리 이름이 같아서 Domain의 InternalsVisibleTo가 그대로 통한다.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>TapedLoaded.Tests.EditMode</AssemblyName>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <StartupObject>LocalRunner.Program</StartupObject>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="NUnitShim.cs" />
+    <Compile Include="../../Assets/Tests/EditMode/**/*.cs" />
+    <Compile Remove="../../Assets/Tests/EditMode/ArtAssetTests.cs" />
+    <ProjectReference Include="../../ci/TapedLoaded.Domain/TapedLoaded.Domain.csproj" />
+    <ProjectReference Include="../../ci/TapedLoaded.Content/TapedLoaded.Content.csproj" />
+    <ProjectReference Include="../../ci/TapedLoaded.App/TapedLoaded.App.csproj" />
+  </ItemGroup>
+</Project>

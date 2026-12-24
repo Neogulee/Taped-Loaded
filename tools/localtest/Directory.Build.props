@@ -1,0 +1,7 @@
+<Project>
+  <!-- 만든 파일은 모두 ci/out(.gitignore) 아래로 보낸다. obj 경로는 복원 전에 정해져야 해서 csproj가 아니라 여기에 둔다. -->
+  <PropertyGroup>
+    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)../../ci/out/obj/LocalTests/</BaseIntermediateOutputPath>
+    <BaseOutputPath>$(MSBuildThisFileDirectory)../../ci/out/bin/LocalTests/</BaseOutputPath>
+  </PropertyGroup>
+</Project>

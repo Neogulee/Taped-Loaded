@@ -304,7 +304,7 @@ namespace TapedLoaded.App.Models
 
             string goal = world.Goal.Kind == StageGoalKind.Survive
                 ? "버티기 " + TextUtil.Num(MathUtil.Max(0f, world.Goal.SurviveSeconds - world.Elapsed), "0") + "초"
-                : world.Goal.Boss.DisplayName + "를 잡아라";
+                : world.Goal.Boss.DisplayName + UiText.ObjectParticle(world.Goal.Boss.DisplayName) + " 잡아라";
 
             Enemy boss = world.Boss;
             string roomName = run.CurrentNode != null ? run.CurrentNode.Room.DisplayName : string.Empty;

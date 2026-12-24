@@ -21,6 +21,7 @@ namespace TapedLoaded.App.Flow
 
         public void OnRestart()
         {
+            if (!IsCurrent) return;
             Sounds.Play(SoundCue.Confirm);
             Flow.StartNewRun();
         }

@@ -19,6 +19,7 @@ namespace TapedLoaded.App.Flow
 
         public void OnDepart()
         {
+            if (!IsCurrent) return;
             Sounds.Play(SoundCue.Confirm);
             if (!Flow.EnterNextStage()) Refresh();
         }

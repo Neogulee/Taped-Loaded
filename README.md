@@ -62,9 +62,11 @@ flowchart LR
 
 ## 테스트
 
-**Window > General > Test Runner > EditMode > Run All.** 테스트는 241개다. 규칙과 전투가 순수 C#이라 씬이나 Play 모드 없이 몇 초 안에 끝난다.
+**Window > General > Test Runner > EditMode > Run All.** 테스트는 247개다. 규칙과 전투가 순수 C#이라 씬이나 Play 모드 없이 몇 초 안에 끝난다.
 
-GitHub에 푸시하면 **CI**(GitHub Actions)가 Unity 없이 같은 테스트를 돌린다. 순수 C# 계층(Domain·Content·App)을 C# 9·.NET Standard 2.1로 컴파일하고, 그림 파일을 보는 `ArtAssetTests` 4개를 뺀 234개를 돌린다. 결과는 커밋 옆 ✅/❌로 보이고, 실패하면 테스트 이름·메시지나 컴파일 오류가 주석으로 남는다. Presentation·Editor는 CI에서 컴파일하지 않으므로 Unity에서 본다. 프로젝트 파일은 `ci/`, 워크플로는 `.github/workflows/ci.yml`이다.
+GitHub에 푸시하면 **CI**(GitHub Actions)가 Unity 없이 같은 테스트를 돌린다. 순수 C# 계층(Domain·Content·App)을 C# 9·.NET Standard 2.1로 컴파일하고, 그림 파일을 보는 `ArtAssetTests` 4개를 뺀 243개를 돌린다. 결과는 커밋 옆 ✅/❌로 보이고, 실패하면 테스트 이름·메시지나 컴파일 오류가 주석으로 남는다. Presentation·Editor는 CI에서 컴파일하지 않으므로 Unity에서 본다. 프로젝트 파일은 `ci/`, 워크플로는 `.github/workflows/ci.yml`이다.
+
+작업 환경에 .NET SDK가 있으면 푸시하지 않고도 같은 테스트를 돌릴 수 있다: `tools/localtest/run.sh`(NuGet에 못 닿는 곳을 위해 NUnit 대신 작은 대역을 쓴다. 준비와 한계는 `tools/README.md`). `tools/localtest/run.sh --sim 30`은 런 시뮬레이션을 전략마다 30판 돌린다.
 
 커밋 메시지에 `[sim]`을 넣으면 CI가 **런 시뮬레이션**도 돌린다: 고르는 법이 다른 봇 일곱(건너뛰기·무작위·탐욕·탐욕+몸·고르게·몰빵·시험 사격)이 같은 씨앗 묶음으로 한 판 전체를 돌고, 승률·진행도·끝난 빌드·부품 값을 표로 남긴다(`docs/balance-notes.md` 7절). 끝에는 출시작 리뷰에서 뽑은 **재미 지표**(긴장과 흐름, 스테이지별 곡선, 운이 정한 판, 빌드 다양성)도 붙는다(`docs/fun-research.md`). 무거워서 푸시마다 돌리지 않는다. main에 올라온 푸시가 바로 앞 커밋들이 넣은 줄을 지우면 "main 덮어쓰기 점검"이 경고를 남긴다(`tools/git/push_check.py`).
 

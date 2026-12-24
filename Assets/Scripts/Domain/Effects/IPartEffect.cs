@@ -9,7 +9,7 @@ namespace TapedLoaded.Domain.Effects
     public interface IPartEffect
     {
         /// <param name="sink">빌드 계산 중인 총</param>
-        /// <param name="scale">부품 상태(희귀도)에 따른 크기 배율(R-02)</param>
+        /// <param name="scale">효과 크기 배율. 부품 상태를 없앤 뒤(R-26)로 기본 콘텐츠에서는 늘 1이다. 희귀도는 수치를 곱하지 않는다</param>
         void ApplyTo(IBuildSink sink, float scale);
     }
 

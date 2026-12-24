@@ -76,6 +76,29 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
+        public void Hud_BossGoal_UsesTheRightObjectParticle()
+        {
+            // "로봇 경비견를 잡아라"로 나오던 것: 받침이 있으면 "을", 없으면 "를".
+            var catalog = new BuiltInContentCatalog();
+            var expected = new Dictionary<string, string>
+            {
+                { "robot_dog", "로봇 경비견을 잡아라" },
+                { "robot_vacuum", "로봇청소기를 잡아라" },
+                { "printer_3d", "3D 프린터를 잡아라" },
+            };
+            int seen = 0;
+            foreach (RoomDefinition room in catalog.BossRooms)
+            {
+                var run = new RunSession(catalog, GameRules.CreateDefault(), 1);
+                var world = new CombatWorld(TestData.Setup(run.Loadout, StageGoal.DefeatBoss(room.Boss)), new SplitMix64Random(1));
+                Assert.AreEqual(expected[room.Boss.Id], _models.CreateHud(run, world).GoalText);
+                seen++;
+            }
+
+            Assert.AreEqual(expected.Count, seen, "보스가 늘면 이 표에도 더한다");
+        }
+
+        [Test]
         public void Workbench_NamesTheNextRoom_AndSaysWhenItIsTheBoss()
         {
             // R-68: 다음 방은 런이 정해 두었고, 작업대는 고르게 하지 않고 이름만 알려 준다.

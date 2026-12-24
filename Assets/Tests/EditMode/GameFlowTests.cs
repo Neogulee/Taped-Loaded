@@ -258,6 +258,85 @@ namespace TapedLoaded.Tests
         }
 
         [Test]
+        public void Reward_SecondActionQueuedInTheSameFrame_IsDropped()
+        {
+            // 숫자 키 둘을 같이 누르거나 키와 클릭이 겹치면 한 프레임에 행동 둘이 온다. 첫째가 보상을 끝냈으면 둘째는 버린다.
+            // 예전에는 둘째가 "이미 처리했어요"와 함께 보상 화면을 전투 위에 다시 띄웠고, 다음 보상이 올 때까지 안 사라졌다.
+            GameFlow flow = NewFlowInCombat(new TestCatalog());
+            flow.Run.AddJunk(8);
+            flow.Tick(0.016f);
+            IRewardListener listener = _views.Reward.Listener;
+
+            listener.OnTakeToGun(0, 1);
+            listener.OnTakeToGun(1, 2);
+            listener.OnTakeToBag(1);
+            listener.OnSkip();
+            listener.OnReroll();
+
+            Assert.IsInstanceOf<CombatState>(flow.CurrentState);
+            Assert.IsFalse(_views.Reward.Visible, "끝난 보상 화면이 다시 뜨지 않는다");
+            Assert.AreEqual(1, flow.Run.Loadout[1].Parts.Count);
+            Assert.AreEqual(0, flow.Run.Loadout[2].Parts.Count);
+            Assert.AreEqual(0, flow.Run.Bag.Count);
+            Assert.AreEqual(SoundCue.PartAttached, _views.Sounds.Last, "버린 행동은 거절음도 내지 않는다");
+        }
+
+        [Test]
+        public void Reward_ActionsWhileGunInfoCoversIt_AreDropped()
+        {
+            GameFlow flow = NewFlowInCombat(new TestCatalog());
+            flow.Run.AddJunk(8);
+            flow.Tick(0.016f);
+            IRewardListener listener = _views.Reward.Listener;
+            flow.ToggleGunInfo();
+
+            listener.OnTakeToGun(0, 0);
+
+            Assert.IsInstanceOf<GunInfoState>(flow.CurrentState);
+            Assert.AreEqual(0, flow.Run.Loadout[0].Parts.Count, "총 정보에 덮인 보상은 행동을 받지 않는다");
+
+            flow.ToggleGunInfo();
+            listener.OnTakeToGun(0, 0);
+            Assert.AreEqual(1, flow.Run.Loadout[0].Parts.Count, "닫으면 다시 받는다");
+        }
+
+        [Test]
+        public void EndedScreens_DropLateActions()
+        {
+            // 작업대·고물상·다음 방 보기·결과도 같다: 화면을 떠난 뒤에 온 행동은 버린다(끝난 화면이 새 화면 위에 다시 뜨지 않는다).
+            GameFlow flow = NewFlowInCombat(new TestCatalog());
+            TickUntil(flow, () => flow.CurrentState is WorkbenchState);
+            IWorkbenchListener workbench = _views.Workbench.Listener;
+
+            workbench.OnVisitShop();
+            IShopListener shop = _views.Shop.Listener;
+            workbench.OnReinforce(0);
+            Assert.IsInstanceOf<ShopState>(flow.CurrentState);
+            Assert.IsFalse(_views.Workbench.Visible, "고물상으로 간 뒤에 온 보강은 버린다");
+            Assert.AreEqual(0, flow.Run.Loadout[0].Reinforcements);
+
+            shop.OnLeave();
+            shop.OnBuyPart(0);
+            Assert.IsInstanceOf<WorkbenchState>(flow.CurrentState);
+            Assert.IsFalse(_views.Shop.Visible, "나간 뒤에 온 구매는 버린다");
+            Assert.AreEqual(0, flow.Run.Bag.Count);
+
+            workbench = _views.Workbench.Listener;
+            workbench.OnContinue();
+            workbench.OnContinue();
+            workbench.OnVisitShop();
+            Assert.IsInstanceOf<StagePreviewState>(flow.CurrentState);
+            Assert.IsFalse(_views.Workbench.Visible);
+
+            IStagePreviewListener preview = _views.StagePreview.Listener;
+            preview.OnDepart();
+            preview.OnDepart();
+            Assert.IsInstanceOf<CombatState>(flow.CurrentState);
+            Assert.IsFalse(_views.StagePreview.Visible, "출발을 두 번 눌러도 다음 방 화면이 전투 위에 다시 뜨지 않는다");
+            Assert.AreEqual(1, flow.Run.StageIndex);
+        }
+
+        [Test]
         public void Workbench_VisitsShop_AndLeavingReturnsWithoutUsingAStage()
         {
             // UC-06, R-38: 스테이지를 끝낸 작업대에서 고물상에 들렀다 돌아온다. 다음 방에 들어갈 때까지 진열대는 그대로다.

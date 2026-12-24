@@ -20,7 +20,17 @@ namespace TapedLoaded.Domain.Runs
     /// </summary>
     public sealed class RunSession
     {
-        private readonly IRandom _random;
+        // 난수 줄기(NFR-02). 방은 스테이지마다 한 번 차례로 뽑고, 나머지는 (줄기, 번호)로 그때그때 만든다(SplitMix64Random.Keyed).
+        // 그래서 같은 씨앗이면 무엇을 고르든 방 순서, n번째 보상의 첫 후보, s번째 스테이지의 고물상·전투 난수가 같다.
+        // 예전에는 줄기 하나를 차례로 써서 리롤 한 번, 고물상 한 번이 그 뒤의 방과 후보를 모두 바꿨다.
+        private const ulong RouteStream = 1UL;
+        private const ulong OfferStream = 2UL;
+        private const ulong ShopStream = 3UL;
+        private const ulong CombatStream = 4UL;
+
+        private readonly IRandom _routeRandom;
+        private IRandom _offerRandom;
+        private int _offersCreated;
         private readonly PartMinter _minter = new PartMinter();
         private readonly OfferGenerator _offers;
         private readonly RouteGenerator _routes;
@@ -37,7 +47,7 @@ namespace TapedLoaded.Domain.Runs
             }
 
             Seed = seed;
-            _random = new SplitMix64Random(seed);
+            _routeRandom = SplitMix64Random.Keyed(seed, RouteStream, 0UL);
             _offers = new OfferGenerator(rules.Rewards);
             _routes = new RouteGenerator(rules.Map);
 
@@ -112,8 +122,11 @@ namespace TapedLoaded.Domain.Runs
             return new CombatSetup(Loadout, room.Spawns, goal, StageIndex, Rules.Combat, Rules.Guns, room.FloorColorHex);
         }
 
-        /// <summary>전투용 난수. 전투가 몇 번 굴리든 보상·경로 난수 흐름은 흔들리지 않는다(NFR-02).</summary>
-        public IRandom CreateCombatRandom() => _random.Fork();
+        /// <summary>
+        /// 전투용 난수. 전투가 몇 번 굴리든 보상·경로 난수 흐름은 흔들리지 않는다(NFR-02).
+        /// 스테이지 번호로 정해지므로 같은 씨앗의 같은 스테이지는 언제나 같은 흐름으로 시작한다.
+        /// </summary>
+        public IRandom CreateCombatRandom() => SplitMix64Random.Keyed(Seed, CombatStream, (ulong)StageIndex);
 
         public void RecordCombat(CombatWorld world)
         {
@@ -155,7 +168,7 @@ namespace TapedLoaded.Domain.Runs
         }
 
         private void PickNextNode(RoomDefinition previous) =>
-            _nextNode = _routes.PickNext(StageIndex, Catalog.CombatRooms, Catalog.BossRooms, previous, _random);
+            _nextNode = _routes.PickNext(StageIndex, Catalog.CombatRooms, Catalog.BossRooms, previous, _routeRandom);
 
         public void MarkDefeat()
         {
@@ -204,7 +217,10 @@ namespace TapedLoaded.Domain.Runs
         {
             EnsureInProgress();
             Guard.That(PendingRewards > 0, "받을 보상이 없습니다.");
-            return new RewardOffer(_offers.Generate(BuildOfferRequest(), _minter, _random));
+            // n번째 보상은 제 줄기에서 뽑는다. 리롤은 같은 줄기를 이어 쓴다.
+            _offerRandom = SplitMix64Random.Keyed(Seed, OfferStream, (ulong)_offersCreated);
+            _offersCreated++;
+            return new RewardOffer(_offers.Generate(BuildOfferRequest(), _minter, _offerRandom));
         }
 
         public int RerollCostOf(RewardOffer offer) => Rules.Economy.RerollCost(offer.RerollCount);
@@ -217,7 +233,7 @@ namespace TapedLoaded.Domain.Runs
             if (offer.IsResolved) return RunActionResult.AlreadyResolved;
             if (!Wallet.TrySpend(RerollCostOf(offer))) return RunActionResult.NotEnoughScrap;
 
-            offer.ReplaceOptions(_offers.Generate(BuildOfferRequest(), _minter, _random));
+            offer.ReplaceOptions(_offers.Generate(BuildOfferRequest(), _minter, _offerRandom ?? SplitMix64Random.Keyed(Seed, OfferStream, (ulong)_offersCreated)));
             Statistics.RerollsUsed++;
             return RunActionResult.Success;
         }
@@ -348,11 +364,12 @@ namespace TapedLoaded.Domain.Runs
             var weights = new List<float>(pool.Count);
             for (int i = 0; i < pool.Count; i++) weights.Add(_offers.WeightOf(pool[i], rarityStage));
 
-            List<PartDefinition> picks = PartSampler.DrawDistinct(pool, weights, Rules.Economy.ShopPartCount, _random);
+            IRandom shopRandom = SplitMix64Random.Keyed(Seed, ShopStream, (ulong)StageIndex);
+            List<PartDefinition> picks = PartSampler.DrawDistinct(pool, weights, Rules.Economy.ShopPartCount, shopRandom);
             var items = new List<ShopItem>(picks.Count);
             for (int i = 0; i < picks.Count; i++)
             {
-                PartInstance part = _minter.Mint(picks[i], _random);
+                PartInstance part = _minter.Mint(picks[i], shopRandom);
                 items.Add(new ShopItem(part, Rules.Economy.PriceOf(part)));
             }
 

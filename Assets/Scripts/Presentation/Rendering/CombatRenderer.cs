@@ -92,6 +92,12 @@ namespace TapedLoaded.Presentation.Rendering
         // 화면 흔들림. 세기는 유닛, 시간은 초.
         private const float HurtShake = 0.18f;
         private const float BossKillShake = 0.35f;
+
+        /// <summary>잡동사니를 이만큼 이상 떨구는 적은 크게 부서진다(엘리트·보스). CombatAudio.BigKillJunk와 같은 값으로 둔다.</summary>
+        private const float BigKillJunk = 6f;
+
+        /// <summary>이만큼 이상이면 보스처럼 터진다(파편 36개, 화면 흔들림). 보스는 40, 무거운 엘리트(쇠공 로봇 24)도 든다.</summary>
+        private const float BossKillJunk = 20f;
         private const float BigExplosionShake = 0.08f;
         private const float ShakeSeconds = 0.22f;
 
@@ -455,9 +461,11 @@ namespace TapedLoaded.Presentation.Rendering
                         break;
                     case CombatEventType.EnemyKilled:
                         AddRing(e.Position, 0.6f, KillColor, 0.18f);
-                        // 값은 떨어뜨린 잡동사니 양이다. 보스(40)는 크게 터진다.
-                        bool boss = e.Value >= 20f;
-                        SpawnDebris(e.Position, boss ? 36 : 8, boss ? 7f : 4f);
+                        // 값은 떨어뜨린 잡동사니 양이다. 엘리트(보통 적의 6배라 6 이상)는 파편이 많고, 보스(40)와 무거운 엘리트는 더 크게 터지며 화면이 흔들린다.
+                        // 6은 CombatAudio.BigKillJunk와 같은 금이다. 예전에는 20 하나만 봐서 가벼운 엘리트는 큰 소리만 나고 연출은 보통 적과 같았다.
+                        bool big = e.Value >= BigKillJunk;
+                        bool boss = e.Value >= BossKillJunk;
+                        SpawnDebris(e.Position, boss ? 36 : (big ? 18 : 8), boss ? 7f : (big ? 5.5f : 4f));
                         if (boss) Shake(BossKillShake);
                         break;
                     case CombatEventType.BurnDamage:

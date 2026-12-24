@@ -42,6 +42,14 @@ namespace TapedLoaded.App.Flow
 
         protected ISoundEffects Sounds => Views.Sounds;
 
+        /// <summary>
+        /// 이 상태가 지금 맨 위에 있는가. 화면이 보내는 행동(리스너 메서드)은 이것부터 본다.
+        /// 한 프레임에 눌린 행동은 큐에 쌓였다가 차례로 실행되므로, 첫 행동이 이 상태를 끝냈는데 둘째 행동이 뒤따라올 수 있다
+        /// (숫자 키 둘을 같이 누름, 키와 클릭이 겹침). 끝났거나 다른 상태에 덮인 상태는 그런 행동을 조용히 버린다.
+        /// 버리지 않으면 끝난 보상 화면이 전투 위에 다시 떠서 다음 보상까지 안 사라졌다.
+        /// </summary>
+        protected bool IsCurrent => ReferenceEquals(Flow.CurrentState, this);
+
         /// <summary>행동 결과에 맞는 소리를 낸다. 성공이면 그 행동의 소리, 실패면 거절음.</summary>
         protected void PlayResult(RunActionResult result, SoundCue success) =>
             Sounds.Play(result == RunActionResult.Success ? success : SoundCue.Denied);
